@@ -1,0 +1,2 @@
+*.html -text
+*.md text eol=lf
