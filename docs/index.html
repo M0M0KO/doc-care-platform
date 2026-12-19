@@ -896,12 +896,12 @@ const CareCloud = (() => {
   };
   function login(t){
     if(!enabled)return '';
-    if(auth)return '<p>'+t('已连接模拟库，请登录演示账号。','Connected. Sign in with a demo account.')+'</p><button type="button" id="cloud-off">'+t('断开连接','Disconnect')+'</button>';
-    return `<details><summary>${t('同步两个网站的模拟记录','Sync demo records across sites')}</summary>
-    <div class="v-stack"><small>${t('仅限虚构资料。两站使用同一个测试邮箱和独立的测试密码。不会上传已有本地记录。','Synthetic only. Use the same test login on both sites. Existing local records stay here.')}</small>
+    if(auth)return '<div class="v-between" style="padding:16px 24px;background:#eaf6f1"><p>'+t('已连接模拟库，请登录演示账号。','Connected. Sign in with a demo account.')+'</p><button type="button" id="cloud-off">'+t('断开连接','Disconnect')+'</button></div>';
+    return `<details style="padding:18px 24px;border-top:1px solid #dceae4;background:#f5faf8"><summary style="cursor:pointer;font-weight:700;color:#126858">${t('同步两个网站的模拟记录','Sync demo records across sites')}</summary>
+    <div class="v-stack" style="padding-top:16px"><small>${t('仅限虚构资料。两站使用同一个测试邮箱和独立的测试密码。不会上传已有本地记录。','Synthetic only. Use the same test login on both sites. Existing local records stay here.')}</small>
     <input id="cloud-mail" type="email" placeholder="${t('测试邮箱','Test email')}" autocomplete="off">
     <input id="cloud-pass" type="password" placeholder="${t('测试密码','Test password')}" autocomplete="off">
-    <button type="button" class="v-btn" id="cloud-on">${t('连接模拟库','Connect')}</button><small role="status" id="cloud-result"></small></div></details>`;
+    <button type="button" class="v-btn solid" id="cloud-on">${t('连接模拟库','Connect')}</button><small role="status" id="cloud-result"></small></div></details>`;
   }
   if(enabled)document.addEventListener('click',async e=>{
     if(e.target.id==='cloud-off'){clear();location.reload();return;}
@@ -924,14 +924,15 @@ const CareCloud = (() => {
   function start(t){
     if(!active)return;
     const status=document.createElement('div');
-    status.className='v-between';
-    status.style.cssText='padding:8px 4%;background:#e2f5ec;color:#124539';
+    status.className='v-area v-between';
+    status.style.cssText='width:min(calc(100% - 2 * var(--v-pad)),var(--v-width));margin:14px auto 0;padding:10px 16px;border-radius:14px;background:#e2f5ec;color:#124539';
     const label=document.createElement('span'),refresh=document.createElement('button');
-    refresh.id='cloud-read';refresh.className='v-btn';refresh.type='button';refresh.hidden=true;refresh.style.display='none';
+    refresh.id='cloud-read';refresh.className='v-btn solid';refresh.type='button';refresh.hidden=true;refresh.style.display='none';
     refresh.textContent=t('读取云端版本','Load cloud version');
     let editing=false;
     document.addEventListener('input',()=>{editing=true;},true);
     refresh.onclick=async()=>{
+      if(busy)return;
       if(dirty&&!confirm(t('本页未同步的修改将被替换。继续吗？','Replace unsaved local changes?')))return;
       try{
         const row=await read();
@@ -4652,7 +4653,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
         <small class="v-muted">${h(r.id)}${r.createdAt?' · '+h(r.createdAt):''}</small>
       </article>`;
     };
-    return more(t('我的求助进度与回复','My requests and replies')+' ('+list.length+')',list.map(progress).join('')+hint(t('演示记录仅保存在当前浏览器，不会通知真实工作人员。','Demo records stay in this browser. No staff are contacted.')),true,'phone');
+    return more(t('我的求助进度与回复','My requests and replies')+' ('+list.length+')',list.map(progress).join('')+hint(CareCloud.active?t('求助和回复将同步到模拟库，不会通知真实工作人员。','Demo requests and replies sync to the sandbox. No staff are contacted.'):t('演示记录仅保存在当前浏览器，不会通知真实工作人员。','Demo records stay in this browser. No staff are contacted.')),true,'phone');
   }
   function alertBlock(c){
     const a=c.alerts.find(a=>!a.familyResponse&&a.status!=='review');
@@ -4778,7 +4779,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
       <div class="v-choices v-two">${items.map(([value,art,cn,en])=>choice('reason',value,art,t(cn,en),'required')).join('')}</div>
       <div class="v-sensitive">${more(t('其他重要情况','Other important changes'),`<label class="v-tick"><input name="reason" type="radio" value="death">${t('家属报告患者已去世，需人工核实','Report a death for staff verification')}</label>`,false,'info')}</div>
       ${field(t('补充说明（选填）','Note (optional)'),area('notes','','','maxlength="1000"'))}
-      ${hint(t('这条反馈会保存在当前设备上。','Your reply stays on this device.'))}</form>`,'family-response-form',t('确认反馈','Save reply'));
+      ${hint(CareCloud.active?t('这条反馈将同步到模拟库，请勿填写真实信息。','This feedback syncs to the sandbox. Use fictional information only.'):t('这条反馈会保存在当前设备上。','Your reply stays on this device.'))}</form>`,'family-response-form',t('确认反馈','Save reply'));
   };
   // Closing the extra panel cancels that selection and its confirmation.
   document.addEventListener('toggle',e=>{
