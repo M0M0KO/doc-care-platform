@@ -854,6 +854,138 @@ body:not(.care-ready) .app-shell{visibility:hidden}
   <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script>'use strict';
+// Only a publishable key can go here, after provisioning the isolated demo.
+const CareCloud = (() => {
+  const url = 'https://uizilyuvkdossgfalyiv.supabase.co', key = 'sb_publishable_Hd76WjMksHnppvAXo0LREg_tyanWiny';
+  const enabled = /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && key.startsWith('sb_publishable_');
+  const authKey = 'care.cloud.auth', cache = 'care.cloud.workspace';
+  const storage = sessionStorage;
+  const auth = enabled && JSON.parse(storage.getItem(authKey)||'null');
+  const active = !!auth && ['demo-admin','demo-family','demo-staff','demo-volunteer'].includes(storage.getItem('care.access.v2'));
+  const fields = ['patients','devices','careAlerts','assessments','outcomeRecords','serviceRequests',
+    'careEvents','informationReports','informationDrafts','dailyCareRecords','personalCarePlans',
+    'reportUpdates','handledTasks','taskAssignments'];
+  const clear = () => {stopped=true;storage.removeItem(authKey);storage.removeItem(cache);storage.removeItem('care.cloud.pending');};
+  const snapshot = () => {
+    const result = {visits:state.imaging.visits};
+    for(const k of fields) if(state[k]!==undefined) result[k]=state[k];
+    return result;
+  };
+  function restore(data) {
+    const result = initialState();
+    if(!data)return result;
+    if(!Array.isArray(data.patients)||data.patients.length!==24||
+       !result.patients.every((p,i)=>p.id===data.patients[i]?.id))throw Error('patients');
+    for(const k of fields)if(Object.hasOwn(data,k))result[k]=data[k];
+    result.imaging={visits:data.visits,assets:[],jobs:[],connectors:[]};
+    result.sampleTasksAdded=true;
+    return result;
+  }
+  async function api(path,body,token=auth?.token) {
+    const headers={apikey:key,'Content-Type':'application/json'};
+    if(token)headers.Authorization='Bearer '+token;
+    const r=await fetch(url+path,{method:body?'POST':'GET',headers,cache:'no-store',
+      body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(35000)});
+    if(!r.ok)throw Error(String(r.status));
+    return r.json();
+  }
+  const read = async (token,full=true) => {
+    const rows=await api('/rest/v1/care_demo?select=revision'+(full?',payload':''),null,token);
+    if(rows.length!==1)throw Error('access');
+    return rows[0];
+  };
+  function login(t){
+    if(!enabled)return '';
+    if(auth)return '<p>'+t('已连接模拟库，请登录演示账号。','Connected. Sign in with a demo account.')+'</p><button type="button" id="cloud-off">'+t('断开连接','Disconnect')+'</button>';
+    return `<details><summary>${t('同步两个网站的模拟记录','Sync demo records across sites')}</summary>
+    <div class="v-stack"><small>${t('仅限虚构资料。两站使用同一个测试邮箱和独立的测试密码。不会上传已有本地记录。','Synthetic only. Use the same test login on both sites. Existing local records stay here.')}</small>
+    <input id="cloud-mail" type="email" placeholder="${t('测试邮箱','Test email')}" autocomplete="off">
+    <input id="cloud-pass" type="password" placeholder="${t('测试密码','Test password')}" autocomplete="off">
+    <button type="button" class="v-btn" id="cloud-on">${t('连接模拟库','Connect')}</button><small role="status" id="cloud-result"></small></div></details>`;
+  }
+  if(enabled)document.addEventListener('click',async e=>{
+    if(e.target.id==='cloud-off'){clear();location.reload();return;}
+    if(e.target.id!=='cloud-on')return;
+    const mail=document.getElementById('cloud-mail'),pass=document.getElementById('cloud-pass');
+    const msg=document.getElementById('cloud-result');
+    e.target.disabled=true;msg.textContent=document.documentElement.lang==='en'?'Connecting…':'正在连接模拟库…';
+    try{
+      const res=await api('/auth/v1/token?grant_type=password',{email:mail.value.trim(),password:pass.value});
+      if(!res.access_token)throw Error('auth');
+      const row=await read(res.access_token);
+      storage.removeItem('care.cloud.pending');storage.setItem(cache,JSON.stringify(restore(row.payload)));
+      storage.setItem(authKey,JSON.stringify({token:res.access_token,revision:row.revision}));
+      location.reload();
+    }catch{
+      msg.textContent=document.documentElement.lang==='en'?'Check test login, access and network.':'连接失败，请检查测试账号、授权和网络。';
+    }finally{pass.value='';e.target.disabled=false;}
+  });
+  let dirty=false,busy=false,stopped=false,last='';
+  function start(t){
+    if(!active)return;
+    const status=document.createElement('div');
+    status.className='v-between';
+    status.style.cssText='padding:8px 4%;background:#e2f5ec;color:#124539';
+    const label=document.createElement('span'),refresh=document.createElement('button');
+    refresh.id='cloud-read';refresh.className='v-btn';refresh.type='button';refresh.hidden=true;refresh.style.display='none';
+    refresh.textContent=t('读取云端版本','Load cloud version');
+    let editing=false;
+    document.addEventListener('input',()=>{editing=true;},true);
+    refresh.onclick=async()=>{
+      if(dirty&&!confirm(t('本页未同步的修改将被替换。继续吗？','Replace unsaved local changes?')))return;
+      try{
+        const row=await read();
+        if(busy||!storage.getItem(authKey))return;
+        storage.removeItem('care.cloud.pending');storage.setItem(cache,JSON.stringify(restore(row.payload)));
+        auth.revision=row.revision;storage.setItem(authKey,JSON.stringify(auth));
+        dirty=false;location.reload();
+      }catch{label.textContent=t('读取失败，请检查网络或重新登录','Check network or sign in again');}
+    };
+    status.append(label,refresh);main.before(status);
+    const ok=()=>label.textContent=t('模拟库已连接 · 仅限虚构资料','Demo connected · Synthetic data only')+' · v'+auth.revision;
+    last=auth.revision&&!storage.getItem('care.cloud.pending')?JSON.stringify(snapshot()):'';
+    ok();
+    async function sync(){
+      if(busy||stopped)return;
+      busy=true;
+      try{
+        const data=snapshot(),serialized=JSON.stringify(data);
+        if(last===serialized){dirty=false;return;}
+        dirty=true;storage.setItem('care.cloud.pending','1');
+        restore(data);
+        label.textContent=t('正在同步模拟记录…','Saving demo…');
+        auth.revision=await api('/rest/v1/rpc/save_care_demo',{expected:auth.revision,snapshot:data});
+        if(stopped||!storage.getItem(authKey))return;
+        storage.setItem(authKey,JSON.stringify(auth));
+        storage.removeItem('care.cloud.pending');
+        last=serialized;dirty=last!==JSON.stringify(snapshot());ok();
+      }catch(err){
+        stopped=true;refresh.hidden=false;refresh.style.display='';
+        label.textContent=err.message==='409'?t('两站同时修改，已保留云端版本。本页未同步。','Conflict. Local changes not saved.'):
+          t('未同步，请检查网络、登录状态和模拟档案。','Not synced. Check network, session and demo records.');
+      }finally{busy=false;if(dirty&&!stopped)sync();}
+    }
+    window.addEventListener('care-save',sync);
+    window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true;}});
+    async function check(){
+      if(document.hidden||busy||stopped)return;
+      try{
+        const row=await read(auth.token,false);
+        if(busy||dirty||row.revision<=auth.revision)return;
+        if(editing||dialog.open||document.activeElement?.matches('input,textarea,select')){
+          refresh.hidden=false;refresh.style.display='';label.textContent=t('云端有更新，请在填写完后读取','Cloud update available');return;
+        }
+        refresh.hidden=false;refresh.style.display='';label.textContent=t('另一网站有新记录，请读取云端版本','Updates available on the other site');
+      }catch{label.textContent=t('无法检查更新，请检查网络或重新登录','Cannot check updates. Check network or sign in again.');}
+    }
+    if(auth.revision)check();
+    setInterval(check,30000);window.addEventListener('focus',check);
+    sync();
+  }
+  return {active,login,start,clear,records:active?cache:'care.demo.records'};
+})();
+</script>
+  <script>'use strict';
 
 // This flag selects synthetic fixtures only. It must never authorize a backend request.
 const demoWorkspace = ['demo-admin','demo-family','demo-staff','demo-volunteer'].includes(sessionStorage.getItem('care.access.v2'));
@@ -905,7 +1037,7 @@ function initialState() {
 
 function readState() {
   if(demoWorkspace){
-    try{return JSON.parse(sessionStorage.getItem('care.demo.records'))||initialState();}catch{return initialState();}
+    try{return JSON.parse(sessionStorage.getItem(CareCloud.records))||initialState();}catch{return initialState();}
   }
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -921,7 +1053,7 @@ function escapeHtml(value) {
 }
 
 function save() {
-  if(demoWorkspace){sessionStorage.setItem('care.demo.records',JSON.stringify(state));updateNavCount();return;}
+  if(demoWorkspace){sessionStorage.setItem(CareCloud.records,JSON.stringify(state));window.dispatchEvent(new Event('care-save'));updateNavCount();return;}
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
   catch { toast('浏览器存储不可用，本次修改仅在当前页面保留'); }
   updateNavCount();
@@ -3865,7 +3997,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
     document.getElementById('toast').classList.remove('visible');
     endReview();
     if(demoWorkspace&&!id){
-      sessionStorage.removeItem(sessionKey);
+      CareCloud.clear();sessionStorage.removeItem(sessionKey);
       main.replaceChildren();document.getElementById('v-top').replaceChildren();
       history.replaceState(null,'','#login');location.reload();return;
     }
@@ -3891,7 +4023,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
           <b>${t('一键填入','Fill in')}</b>
           <small>${t('账号','ID')} ${demoLogin.account}　${t('密码','Password')} ${demoLogin.password}</small>
         </button>
-      </form></section>`;
+      </form>${CareCloud.login(t)}</section>`;
   }
   // Synthetic identities only. Keep them outside records, exports and local storage.
   const issuedKey='care.issued.v1', activeKey='care.issued.current';
@@ -4000,7 +4132,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
     const r={callId:crypto.randomUUID(),volunteerId:a.id,patientId:id,result,notes,
       date:new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10),
       text:t('志愿者','Volunteer')+' '+(a.sample?sampleName(a):a.alias)+' · '+t(...item.slice(2))+' · '+notes};
-    if(demoWorkspace)sessionStorage.setItem(callKey,JSON.stringify([...demoCalls(),r]));
+    if(demoWorkspace&&!CareCloud.active)sessionStorage.setItem(callKey,JSON.stringify([...demoCalls(),r]));
     appendCall(p,r);save();dialog.close();render();toast(t('随访记录已保存','Call saved'));
   };
   function issuedCard(a){
@@ -4118,6 +4250,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
     const block=()=>{e.stopImmediatePropagation();e.preventDefault()};
     if(role&&!enabled(role)){block();enter('');return;}
     if(!allowed(currentRoute())){block();render();return;}
+    if(event==='click'&&el.id==='cloud-read'&&CareCloud.active)return;
     if(role==='volunteer'){
       if(event==='submit'){
         if(el.id!=='vol-note'||el.dataset.uiForm!=='volNote'||!canCall(el.dataset.id))block();
@@ -4139,6 +4272,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
       return;
     }
     if(!role||role==='admin'){
+      if(!role&&el.closest('.sign-panel details,#cloud-off'))return;
       if(el.closest('.family-profile summary')&&admin())return;
       if(!el.closest('#account-login')&&!['rail-toggle','language','logout','toggle','add-account','toggle-issued','volAssign','account-filter','admin-view','try-role'].includes(op)&&!el.closest('dialog'))block();
       return;
@@ -4234,7 +4368,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
         sessionStorage.removeItem('care.openAdmin');
         history.replaceState(null,'','#'+start());
       }
-      for(const r of demoCalls()){
+      for(const r of CareCloud.active?[]:demoCalls()){
         const p=state.patients.find(row=>row.id===r.patientId);
         if(p)appendCall(p,r);
       }
@@ -4263,7 +4397,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
       seedDemoTasks();
       for(const [patientId,visitId] of newReports)updatePatientInformationReport(patientId,visitId,'家属日常照护记录');
     }
-    if(demoWorkspace)sessionStorage.setItem('care.demo.records',JSON.stringify(state));
+    if(demoWorkspace)sessionStorage.setItem(CareCloud.records,JSON.stringify(state));
     const originalSave=save;
     let previousTasks=staffTasks();
     save=function(){
@@ -4335,7 +4469,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
     });
     window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();});
     render();
-    document.body.classList.add('care-ready');
+    document.body.classList.add('care-ready');CareCloud.start(t);
   }
   return {familyActions,checkPrompt,requestDetails,admin,reviewButton,displayName,accountName,patientOption,patientMatches,h,t,staff,home,ctx,routes,handlers,forms,titles,icon,pic,pair,action,go,tile,btn,tag,opt,field,input,area,date,tick,submit,
     modal,error,choice,intro,empty,more,hint,register,show,install};
