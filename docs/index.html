@@ -894,17 +894,17 @@ const CareCloud = (() => {
     if(rows.length!==1)throw Error('access');
     return rows[0];
   };
-  function login(t){
+  function settings(t){
     if(!enabled)return '';
-    if(auth)return '<div class="v-between" style="padding:16px 24px;background:#eaf6f1"><p>'+t('已连接模拟库，请登录演示账号。','Connected. Sign in with a demo account.')+'</p><button type="button" id="cloud-off">'+t('断开连接','Disconnect')+'</button></div>';
-    return `<details style="padding:18px 24px;border-top:1px solid #dceae4;background:#f5faf8"><summary style="cursor:pointer;font-weight:700;color:#126858">${t('同步两个网站的模拟记录','Sync demo records across sites')}</summary>
+    if(auth)return '<div class="v-between" style="padding:16px 24px;background:#eaf6f1"><p>'+t('已连接模拟库，可选择演示角色。','Connected. Choose a demo role.')+'</p><button type="button" id="cloud-off">'+t('断开连接','Disconnect')+'</button></div>';
+    return `<details id="cloud-settings" style="padding:18px 24px;border-top:1px solid #dceae4;background:#f5faf8"><summary style="cursor:pointer;font-weight:700;color:#126858">${t('模拟库同步设置','Demo sync settings')}</summary>
     <div class="v-stack" style="padding-top:16px"><small>${t('仅限虚构资料。两站使用同一个测试邮箱和独立的测试密码。不会上传已有本地记录。','Synthetic only. Use the same test login on both sites. Existing local records stay here.')}</small>
     <input id="cloud-mail" type="email" placeholder="${t('测试邮箱','Test email')}" autocomplete="off">
     <input id="cloud-pass" type="password" placeholder="${t('测试密码','Test password')}" autocomplete="off">
     <button type="button" class="v-btn solid" id="cloud-on">${t('连接模拟库','Connect')}</button><small role="status" id="cloud-result"></small></div></details>`;
   }
   if(enabled)document.addEventListener('click',async e=>{
-    if(e.target.id==='cloud-off'){clear();location.reload();return;}
+    if(e.target.id==='cloud-off'){clear();storage.setItem('care.openSettings','1');location.reload();return;}
     if(e.target.id!=='cloud-on')return;
     const mail=document.getElementById('cloud-mail'),pass=document.getElementById('cloud-pass');
     const msg=document.getElementById('cloud-result');
@@ -915,7 +915,7 @@ const CareCloud = (() => {
       const row=await read(res.access_token);
       storage.removeItem('care.cloud.pending');storage.setItem(cache,JSON.stringify(restore(row.payload)));
       storage.setItem(authKey,JSON.stringify({token:res.access_token,revision:row.revision}));
-      location.reload();
+      storage.setItem('care.openSettings','1');location.reload();
     }catch{
       msg.textContent=document.documentElement.lang==='en'?'Check test login, access and network.':'连接失败，请检查测试账号、授权和网络。';
     }finally{pass.value='';e.target.disabled=false;}
@@ -983,7 +983,7 @@ const CareCloud = (() => {
     setInterval(check,30000);window.addEventListener('focus',check);
     sync();
   }
-  return {active,login,start,clear,records:active?cache:'care.demo.records'};
+  return {active,settings,start,clear,records:active?cache:'care.demo.records'};
 })();
 </script>
   <script>'use strict';
@@ -4024,7 +4024,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
           <b>${t('一键填入','Fill in')}</b>
           <small>${t('账号','ID')} ${demoLogin.account}　${t('密码','Password')} ${demoLogin.password}</small>
         </button>
-      </form>${CareCloud.login(t)}</section>`;
+      </form></section>`;
   }
   // Synthetic identities only. Keep them outside records, exports and local storage.
   const issuedKey='care.issued.v1', activeKey='care.issued.current';
@@ -4197,7 +4197,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
     return `<section class="v-area v-stack"><div class="v-between account-title"><h1>${t('账号管理','Account management')}</h1><div class="v-row">${reviewButton('home','','管理首页','Admin home','home')}${btn('plus',t('新增账号','New account'),action('add-account'),'solid')}</div></div>
       ${demoWorkspace?accountFilters():''}
       ${myAccounts().filter(a=>!a.sample&&(accountFilter==='all'||a.role===accountFilter)).map(issuedCard).join('')}
-      ${['family','staff','volunteer'].filter(id=>accountFilter==='all'||accountFilter===id).map(id=>id==='volunteer'?myAccounts().filter(a=>a.sample&&volunteer(a)).map(issuedCard).join(''):`<div class="v-box v-between"><div class="v-stack"><div class="v-row"><h2>${accountName(id)} · ${roleName(id)}</h2>${tag(enabled(id)?t('使用中','Active'):t('已停用','Disabled'),enabled(id)?'':'warm')}</div><p>${demoWorkspace&&id==='family'?'DOC-0001 · '+t(...examples[0].summary):scope(id)}</p></div><div class="v-row">${demoWorkspace?(id==='family'?reviewButton('family','DOC-0001','只读查看家属端','Preview family view'):reviewButton('staff','','只读查看工作台','Preview workspace')):''}${btn('',enabled(id)?t('停用账号','Disable account'):t('恢复账号','Enable account'),action('toggle',id))}</div>${demoEntry(id)}</div>${myAccounts().filter(a=>a.sample&&a.role===id).map(issuedCard).join('')}`).join('')}<section class="v-box v-stack"><h2>${t('权限变更记录','Access history')}</h2>${[...JSON.parse(sessionStorage.getItem(issuedKey+'.log.'+demoWorkspace)||'[]'),...(p.log||[])].sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,100).map(row=>row.issued?`<p>${h(row.date)} · ${accountName('admin')} · ${row.event==='assign'?t('调整分配','Reassigned'):row.event==='create'?t('创建','Created'):row.event==='enable'?t('恢复','Enabled'):t('停用','Disabled')} · ${roleName(row.kind)} ${h(row.issued)}</p>`:`<p>${h(row.date)} · ${accountName('admin')} · ${row.on?t('恢复','Enabled'):t('停用','Disabled')} · ${accountName(row.id)}</p>`).join('')||t('暂无变更','No changes yet')}</section></section>`;
+      ${['family','staff','volunteer'].filter(id=>accountFilter==='all'||accountFilter===id).map(id=>id==='volunteer'?myAccounts().filter(a=>a.sample&&volunteer(a)).map(issuedCard).join(''):`<div class="v-box v-between"><div class="v-stack"><div class="v-row"><h2>${accountName(id)} · ${roleName(id)}</h2>${tag(enabled(id)?t('使用中','Active'):t('已停用','Disabled'),enabled(id)?'':'warm')}</div><p>${demoWorkspace&&id==='family'?'DOC-0001 · '+t(...examples[0].summary):scope(id)}</p></div><div class="v-row">${demoWorkspace?(id==='family'?reviewButton('family','DOC-0001','只读查看家属端','Preview family view'):reviewButton('staff','','只读查看工作台','Preview workspace')):''}${btn('',enabled(id)?t('停用账号','Disable account'):t('恢复账号','Enable account'),action('toggle',id))}</div>${demoEntry(id)}</div>${myAccounts().filter(a=>a.sample&&a.role===id).map(issuedCard).join('')}`).join('')}${demoWorkspace?CareCloud.settings(t):''}<section class="v-box v-stack"><h2>${t('权限变更记录','Access history')}</h2>${[...JSON.parse(sessionStorage.getItem(issuedKey+'.log.'+demoWorkspace)||'[]'),...(p.log||[])].sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,100).map(row=>row.issued?`<p>${h(row.date)} · ${accountName('admin')} · ${row.event==='assign'?t('调整分配','Reassigned'):row.event==='create'?t('创建','Created'):row.event==='enable'?t('恢复','Enabled'):t('停用','Disabled')} · ${roleName(row.kind)} ${h(row.issued)}</p>`:`<p>${h(row.date)} · ${accountName('admin')} · ${row.on?t('恢复','Enabled'):t('停用','Disabled')} · ${accountName(row.id)}</p>`).join('')||t('暂无变更','No changes yet')}</section></section>`;
   }
   handlers.toggle=id=>{
     if(role!=='admin'||!['family','staff'].includes(id))return;
@@ -4273,7 +4273,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
       return;
     }
     if(!role||role==='admin'){
-      if(!role&&el.closest('.sign-panel details,#cloud-off'))return;
+      if(admin()&&demoWorkspace&&currentRoute()==='account-settings'&&el.closest('#cloud-settings,#cloud-off'))return;
       if(el.closest('.family-profile summary')&&admin())return;
       if(!el.closest('#account-login')&&!['rail-toggle','language','logout','toggle','add-account','toggle-issued','volAssign','account-filter','admin-view','try-role'].includes(op)&&!el.closest('dialog'))block();
       return;
@@ -4365,7 +4365,10 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
     head.id='v-top';document.querySelector('.app-shell').before(head);
     document.body.classList.add('v-mode');
     if(demoWorkspace){
-      if(sessionStorage.getItem('care.openAdmin')){
+      if(admin()&&sessionStorage.getItem('care.openSettings')){
+        sessionStorage.removeItem('care.openSettings');
+        history.replaceState(null,'','#account-settings');
+      }else if(sessionStorage.getItem('care.openAdmin')){
         sessionStorage.removeItem('care.openAdmin');
         history.replaceState(null,'','#'+start());
       }
