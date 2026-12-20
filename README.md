@@ -2,7 +2,7 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-第 45 版 · 中文 / English
+第 46 版 · 中文 / English
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 

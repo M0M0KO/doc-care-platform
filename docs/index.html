@@ -821,6 +821,13 @@ body:not(.care-ready) .app-shell{visibility:hidden}
 
 .family-reply{padding:14px 16px;border-radius:12px;background:#eef8f4;border-left:4px solid #268672}
 .family-reply p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}
+
+.sec-sheet header{padding:16px 18px;border-radius:16px;background:#e6f5ef;color:#164e43}
+.sec-sheet header h3{margin:6px 0}
+.sec-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(244px,100%),1fr));gap:12px}
+.sec-items article{border:1px solid #d6e7e2;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
+.sec-items article p,.sec-items article small{display:block;margin:8px 0 0;line-height:1.6}
+.sec-items small{color:#476460}
 </style>
 
   <div class="app-shell">
@@ -1729,7 +1736,10 @@ document.addEventListener('submit',event=>{
     const type=form.dataset.type;
     const scores=type==='CRS-R'?Object.fromEntries(CRS_R_FIELDS.map(([key])=>[key,value(key)===''?null:Number(value(key))])):{};
     const score=type==='SECONDs'?Number(value('score')):null;
-    state.assessments.push({id:newCareId('ASSESS',state.assessments),patientId:value('patient'),type,date:value('date'),source:value('source'),examiner:value('examiner'),evidence:value('evidence'),notes:value('notes'),scores,score,index:value('index')===''?null:Number(value('index')),reviewed:false});
+    state.assessments.push({id:newCareId('ASSESS',state.assessments),patientId:value('patient'),type,date:value('date'),source:value('source'),examiner:value('examiner'),evidence:value('evidence'),notes:value('notes'),scores,score,
+      ...(type==='SECONDs'?{seconds:{state:value('secState'),items:Array.from({length:8},(_,i)=>({
+        text:value('obs'+i).slice(0,240),count:value('count'+i).slice(0,60),flag:Number(value('flag'+i))||0
+      }))}}:{}),index:value('index')===''?null:Number(value('index')),reviewed:false});
     save();render();if(form.dataset.family==='yes')familyPreview();else dialog.close();toast('量表已保存，等待专业核对');return;
   }
   if(form.id==='review-assessment-form'){
@@ -2020,7 +2030,7 @@ function canonicalReportInput(value){
 function inReportWindow(record,visit){
   if(!visit || (record.visitId && record.visitId!==visit.id))return false;
   const days=(Date.parse(visit.date)-Date.parse(record.date))/86400000;
-  return days===0 || (record.type==='CRS-R' && record.visitId===visit.id && days>0 && days<=6);
+  return days===0 || (['CRS-R','SECONDs'].includes(record.type) && record.visitId===visit.id && days>0 && days<=6);
 }
 function informationInputSignature(patientId,visitId,draft){
   const visit=state.imaging.visits.find(item=>item.id===visitId&&item.patientId===patientId);
@@ -4398,6 +4408,11 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
         if(i<5)add('SECONDs',date,{score:4});
         newReports.push([patientId,visitId]);
       });
+      const upgraded=CareUI.seedSeconds();
+      if(upgraded.length&&CareCloud.active)sessionStorage.setItem('care.cloud.pending','1');
+      for(const pair of upgraded){
+        if(!newReports.some(([id])=>id===pair[0]))newReports.push(pair);
+      }
       seedDemoTasks();
       for(const [patientId,visitId] of newReports)updatePatientInformationReport(patientId,visitId,'家属日常照护记录');
     }
@@ -4653,10 +4668,10 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
         <div class="v-between"><h3>${h(title)}</h3>${tag(status,r.status==='已完成'?'':'warm')}</div>
         ${question?`<p>${h(question)}</p>`:''}
         ${history.slice().reverse().map(x=>`<div class="family-reply"><div class="v-between"><strong>${t('工作人员回复','Staff reply')} · ${h(label(x.status))}</strong><small>${h(x.date)}</small></div><p>${h(x.notes)}</p></div>`).join('')}
-        <small class="v-muted">${h(r.id)}${r.createdAt?' · '+h(r.createdAt):''}</small>
+        ${r.createdAt?`<small class="v-muted">${t('提交时间','Submitted')} · ${h(r.createdAt)}</small>`:''}
       </article>`;
     };
-    return more(t('我的求助进度与回复','My requests and replies')+' ('+list.length+')',list.map(progress).join('')+hint(CareCloud.active?t('求助和回复将同步到模拟库，不会通知真实工作人员。','Demo requests and replies sync to the sandbox. No staff are contacted.'):t('演示记录仅保存在当前浏览器，不会通知真实工作人员。','Demo records stay in this browser. No staff are contacted.')),true,'phone');
+    return more(t('我的求助进度与回复','My requests and replies')+' ('+list.length+')',list.map(progress).join(''),true,'phone');
   }
   function alertBlock(c){
     const a=c.alerts.find(a=>!a.familyResponse&&a.status!=='review');
@@ -4807,7 +4822,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
     const c=familyContext(),d=helpNotes.get(noteKey(c))||{};
     if(ui.pendingHelp?.patientId===c.patient.id){d.details=ui.pendingHelp.question||d.details;d.attach=false;helpNotes.set(noteKey(c),d);ui.pendingHelp=null;}
     if(!ui.admin())sessionStorage.setItem(seenKey(c.patient.id),String(replyCount(c.patient.id)));
-    return `${intro('care-help','call')}${requests(c.patient.id)}<section class="callback-info">${pic('call')}<div><h2>${t('请工作人员给您打电话','Ask staff to call you')}</h2><p>${t('如有非紧急问题，请在下方选择需要的帮助。工作人员收到后会按顺序给您打电话。','For non-urgent questions, choose a topic below. Staff call back in the order requests arrive.')}</p></div></section>
+    return `${intro('care-help','call')}${requests(c.patient.id)}<section class="callback-info">${pic('call')}<div><h2>${t('提交非紧急问题','Submit a non-urgent question')}</h2><p>${t('选择需要的帮助，提交后可在本页查看进度和回复。演示期间不会实际回电。','Choose a topic and check back here for progress and replies. No calls are made in the demo.')}</p></div></section>
       ${hint(t('如遇紧急情况，请立即联系现场医护人员或当地急救服务，不要等回电。','In an emergency, contact on-site medical staff or local emergency services immediately. Do not wait for a call.'),true)}
       <form class="v-box v-stack" id="v-help" data-ui-form="help"><h2>${t('需要什么帮助？','How can we help?')}</h2>
       <div class="v-choices v-four">${helpOptions.map(([word,art])=>choice('topic',word,art,label(word),(helpTopic||d.topic)===word?'checked':'')).join('')}</div>
@@ -4831,9 +4846,9 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
     const id=newCareId('SRV',state.serviceRequests);
     state.serviceRequests.push({id,patientId:c.patient.id,type:'照护助手转人工',localCallback:true,createdAt:companionNow(),notes:text,quickTopic:v('topic'),details:v('details'),status:'待工作人员处理',chatMessageId:messages.at(-1)?.id||'general',handoffSignature:sig,
       contextSnapshot:attach?{date:companionNow(),reportId:c.matchingReport?.id||'',visitId:c.visit.id,messages:messages.slice(-6).map(m=>({role:m.role,text:ui.chatText(m,c),date:m.date}))}:null});
-    addCompanionMessage(c.patient.id,'assistant',`已登记协助请求 ${id}`,{intent:'help',requestId:id,visitId:c.visit.id,actions:[]});
+    addCompanionMessage(c.patient.id,'assistant',t('已提交求助，可在「联系工作人员」查看回复。','Request saved. Check Contact staff for replies.'),{intent:'help',requestId:id,visitId:c.visit.id,actions:[]});
     helpTopic='';helpNotes.delete(noteKey(c));
-    save();render();ui.success(t('已保存回电登记','Callback request saved'),`${h(id)} · ${t('可在本页查看进度与回复。演示不会发出真实通知。','Check this page for updates. No real notification is sent.')}`);
+    save();render();ui.success(t('已保存回电登记','Callback request saved'),`${t('可在本页查看进度与回复。演示不会发出真实通知。','Check this page for updates. No real notification is sent.')}`);
   };
   Object.assign(ui,{requests,alertBlock});
 })(CareUI);
@@ -4895,6 +4910,7 @@ function openBrief(kind){
     if(!scale&&!Object.hasOwn(exams,kind))return;
     const rows=scale?series(c,kind):findings(c,kind);
     if(!rows.length)return;
+    if(kind==='SECONDs')return handlers['scale-detail'](rows.at(-1).id);
     const prompt={clinical:['复诊时，可以补充最近有哪些变化、从哪天开始。','At your next visit, mention recent changes and when they began.'],mri:['复诊时可以问，哪些是脑结构的变化，哪些是功能检查的结果？','Ask which findings relate to structure and which relate to function.'],eeg:['复诊时可以问，检查时的清醒程度会影响结果吗？','Ask how alertness during the recording may have affected the findings.'],pet:['复诊时可以问，报告中提到的脑区和其他检查结果有什么联系？','Ask how the regions described here relate to findings from other tests.']};
     modal(nameOf(kind)+t(' · 专项报告',' report'),scale?readings(rows,kind):`<div class="v-stack"><h2>${t('报告要点','Reported findings')}</h2>${rows.map(s=>`<article class="brief-text"><small>${h(s.date)} · ${h(label(s.source))}</small><p>${h(s.text)}</p></article>`).join('')}${hint(t(...prompt[kind]))}</div>`,'','',btn('file',t('看综合报告','Full report'),go('my-report'),'solid'));
 }
@@ -4903,7 +4919,7 @@ function openBrief(kind){
   function briefButton(c,key,count){
     const scale=['CRS-R','SECONDs'].includes(key);
     const n=scale?series(c,key).length:findings(c,key).length;
-    const text=scale?(n>1?t('看评分变化','View trend'):t('看评估报告','View score')):t('看专项报告','View report');
+    const text=scale?(n>1&&key==='CRS-R'?t('看评分变化','View trend'):t('看评估报告','View score')):t('看专项报告','View report');
     return n?btn('file',text,action('brief',key),'soft brief-link'):`<small class="brief-empty">${count?t('待补充结果','Add findings'):t('暂无报告','No report yet')}</small>`;
   }
   document.addEventListener('submit',e=>{
@@ -4951,7 +4967,7 @@ function openBrief(kind){
         <p class="v-muted">${h(label(f.level))} · ${h(label(f.source))}</p></article>`).join('')}`,true,'camera'):'';
   }
   function assessments(c){
-    const a=(staff()?c.assessments:state.assessments.filter(r=>r.patientId===c.patient.id).sort((a,b)=>a.date.localeCompare(b.date))).slice().reverse();
+    const a=(staff()?c.assessments:state.assessments.filter(r=>r.patientId===c.patient.id)).slice().sort((a,b)=>a.date.localeCompare(b.date)).reverse();
     if(!staff())return a.length?more(t('历次评估（所有日期）','Assessments across all dates'),a.map(r=>`<div class="v-line v-between"><span>${h(r.date)} · ${h(r.type)}</span>${btn('file',t('查看评分','View scores'),action('scale-detail',r.id))}</div>`).join(''),true,'notes'):'';
     return more(t('已有评估表 · CRS-R / SECONDs','Assessment scores · CRS-R / SECONDs'),`<p>${staff()?t('选择要登记的评估。','Choose an assessment.'):t('照着专业报告填写。没有报告可以跳过。','Copy a professional report. Skip if you don’t have one.')}</p>
       <div class="v-row">${['CRS-R','SECONDs'].map(type=>btn('plus',type,action('scale',type),'soft')).join('')}</div>
@@ -5177,6 +5193,7 @@ function openBrief(kind){
         const changes=CRS_R_FIELDS.flatMap(([k,cn],i)=>before.scores[k]===now.scores[k]?[]:[`${t(cn,names[i])} ${before.scores[k]} → ${now.scores[k]}`]);
         note=changes.join(' · ')||t('六项评分与上次相同。','All six scores are unchanged.');
       }
+      if(before&&type==='SECONDs'&&now.seconds?.summary)note=t(...now.seconds.summary);
       parts.push(`<p><strong>${type}</strong> · ${before?display(before)+' → ':''}${display(now)}</p>${before?note?`<p>${h(note)}</p>`:'':`<p>${t('本次报告只有一次该量表的记录，暂时无法比较。','This report has only one entry for this scale.')}</p>`}`);
     }
     const shown=r.sources.filter(s=>s.title!=='家属日常照护记录'&&!s.text?.startsWith('已登记')&&s.text?.trim());
@@ -5209,7 +5226,7 @@ function openBrief(kind){
       ${groups.map(g=>`<span>${pic(g==='clinical'?'note':g)}${h(g==='clinical'?t('病历与照护','Health and care'):ui.nameOf(g))}</span>`).join('')}
       ${scales.length?`<span>${pic('notes')}${t('评估','Scores')} × ${scales.length}</span>`:''}
       ${outcomes.length?`<span>${pic('call')}${t('随访','Calls')} × ${outcomes.length}</span>`:''}</div>`;
-    const detail=[...scales.map(a=>`<article class="v-line"><b>${h(a.type)} · ${h(assessmentLabel(a))}</b><p>${h(a.date)} · ${h(label(a.source))} · ${h(a.examiner)} · ${a.reviewed?t('已核对','Reviewed'):t('待核对','To check')}</p></article>`),
+    const detail=[...scales.map(a=>`<article class="v-line"><b>${h(a.type)} · ${h(assessmentLabel(a))}</b><p>${h(a.date)} · ${h(label(a.source))} · ${h(a.examiner)} · ${a.reviewed?t('已核对','Reviewed'):t('待核对','To check')}</p>${a.type==='SECONDs'&&state.assessments.some(x=>x.id===a.id&&x.patientId===r.patientId&&x.score===a.score&&x.date===a.date)?btn('file',t('查看行为记录','View observations'),action('scale-detail',a.id),'soft'):''}</article>`),
       ...outcomes.map(o=>`<article class="v-line"><b>${h(outcomeName(o.vital))}</b><p>${h(o.date)} · ${h(label(o.source))} · ${h(o.notes)}</p></article>`)].join('');
     return `<article class="v-box v-stack">
       <div class="v-between"><h2>${t('初步综合报告','Preliminary summary')}</h2>${tag(version(r))}</div>
@@ -5715,13 +5732,118 @@ function openBrief(kind){
   const select=(name,opts,selected='')=>`<select name="${name}" required>${opt('',t('请选择','Choose'),selected)}${opts.map(([id,cn,en])=>opt(id,t(cn,en),selected)).join('')}</select>`;
   const placeholders=['Hearing','Vision','Movement','Mouth / speech','Communication','Arousal'];
   const range=max=>Array.from({length:max+1},(_,n)=>opt(n,n)).join('');
+  // Transcribe the source sheet. No diagnosis or item results inferred from a total.
+  // https://www.coma.uliege.be/wp-content/uploads/2022/12/seconds-scoringsheet.pdf
+  const items=[
+    ['自发行为观察','Observation','观察记录','Observation only'],
+    ['遵嘱运动','Command following','同一指令至少回应 2 次','At least two responses to one command'],
+    ['交流','Communication','回应至少 3 题或答对全部 5 题','At least 3 responses or all 5 correct'],
+    ['视觉追踪','Visual pursuit','至少 2 次，每次至少 2 秒','At least twice for 2 s or more'],
+    ['视觉固定','Visual fixation','至少 2 次，每次至少 2 秒','At least twice for 2 s or more'],
+    ['疼痛定位','Pain localization','定位至少 1 次，另记预期反应','At least one localization. Record anticipation separately'],
+    ['定向行为','Oriented behavior','至少 1 次','At least once'],
+    ['觉醒','Arousal','至少睁眼 1 次','Eyes open at least once']
+  ];
+  const itemName=i=>String.fromCharCode(65+i)+' · '+t(...items[i].slice(0,2));
+  const flags=[['未记录','Not recorded'],['达到','Met'],['未达到','Not met'],['按流程跳过','Skipped per protocol'],['观察记录','Observed']];
+  const codes=['','Coma','UWS','MCS−','MCS+','EMCS'];
+  const names=[['',''],['昏迷','Coma'],['无反应觉醒综合征','Unresponsive wakefulness syndrome'],['微小意识状态减型','Minimally conscious state minus'],['微小意识状态加型','Minimally conscious state plus'],['脱离微小意识状态','Emergence from the minimally conscious state']];
+  const stateName=code=>{const i=codes.indexOf(code);return i>0?[code,t(...names[i])].filter((v,k,a)=>a.indexOf(v)===k).join(' · '):t('原表未注明意识状态','No state recorded on source form')};
+  function secondsFields(){
+    return field(t('原表意识状态（选填）','State on the form (optional)'),`<select name="secState">${codes.map(c=>opt(c,c?stateName(c):t('未注明','Not recorded'))).join('')}</select>`)+
+      more(t('录入原表八项行为记录（选填）','Copy eight observations (optional)'),hint(t('仅转录专业评估表。原表没有次数时留空，请勿自行施测。','Transcribe a professional form only. Leave unknown counts blank. Do not perform the tests.'))+
+      items.map((_,i)=>`<div class="v-stack v-line"><b>${itemName(i)}</b>
+        ${field(t('观察到的反应','Observed response'),input('obs'+i,'','maxlength="240"'))}
+        <div class="v-two">${field(t('达标次数 / 测试次数','Successes / trials'),input('count'+i,'','maxlength="60" placeholder="2 / 4"'))}
+        ${field(t('原表结果','Recorded result'),`<select name="flag${i}">${(i===0?[0,4]:[0,1,2,3]).map(j=>opt(j,t(...flags[j]))).join('')}</select>`)}</div></div>`).join(''),false,'notes');
+  }
+  const phrase=v=>Array.isArray(v)?t(...v):v;
+  function secondsDetail(r){
+    const s=r.seconds||{},rows=s.items||[],professional=staff();
+    const records=state.assessments.filter(a=>a.patientId===r.patientId&&a.date<=r.date);
+    const history=records.filter(a=>a.type==='SECONDs'&&(a.date!==r.date||a.id<=r.id)).sort((a,b)=>b.date.localeCompare(a.date));
+    const crs=records.filter(a=>a.type==='CRS-R'&&(Date.parse(r.date)-Date.parse(a.date))/86400000<7).sort((a,b)=>b.date.localeCompare(a.date));
+    const summary=phrase(s.summary)||rows.filter(x=>x.flag===1&&x.text).map(x=>phrase(x.text)).join(' · ');
+    const trail=history.map(a=>{
+      const observations=(a.seconds?.items||[]).map((x,i)=>x.flag===1?t(...items[i].slice(0,2)):'').filter(Boolean);
+      return `<div class="v-line"><b>${h(a.date)} · ${h(assessmentLabel(a))}</b> ${a.reviewed?'':tag(t('待核对','Pending'),'warm')}<p>${h(observations.join(' · ')||phrase(a.seconds?.summary)||t('无达标项记录','No positive items recorded'))}</p></div>`;
+    }).join('');
+    return `<section class="v-stack sec-sheet">
+      <header><small>${t('原表意识状态','State on source form')}${s.sample?t(' · 虚构示例',' · Fictional example'):''}</small>
+      <h3>${h(stateName(s.state))}</h3><p>${h(summary||t('请结合原始评估表了解具体反应。','See the original assessment for details.'))}</p></header>
+      <h3>${t('八项行为记录','Eight observations')}</h3>
+      <div class="sec-items">${items.map((item,i)=>{
+        const x=rows[i]||{},status=Number(x.flag)||0;
+        return `<article><div class="v-between"><b>${itemName(i)}</b>${tag(t(...(flags[status]||flags[0])),status===1?'':'plain')}</div>
+        ${x.text?`<p>${h(phrase(x.text))}</p>`:''}
+        ${x.count?`<small>${i===6?t('观察次数','Occurrences'):t('达标次数 / 测试次数','Successes / trials')}　${h(x.count)}</small>`:''}
+        ${professional?`<small>${h(t(item[2],item[3]))}</small>`:''}</article>`;
+      }).join('')}</div>
+      ${more(t('历次 SECONDs 表现','SECONDs over time'),trail,true,'notes')}
+      ${more(t('同期 CRS-R · 截至当天 7 日内','CRS-R · seven days ending on this date'),crs.map(a=>`<p class="v-line">${h(a.date)}　<b>${h(assessmentLabel(a))}</b> ${a.reviewed?'':tag(t('待核对','Pending'),'warm')}</p>`).join('')||t('暂无同期记录','No records in this period'),true,'file')}
+      ${hint(t('两种量表的分数不能直接换算。请与评估人员核对行为变化和评估条件。','The scores are not interchangeable. Discuss observations and testing conditions with the examiner.'))}
+    </section>`;
+  }
+  // Explicit scripted scenarios for the first five built-in forms only.
+  ui.seedSeconds=()=>{
+    const observed=(zh,en,count,flag=1)=>({text:[zh,en],count,flag});
+    const skip={flag:3};
+    const eyes=observed('间歇睁眼，视线不定。','Eyes open intermittently, gaze shifts.','',4);
+    const alert=observed('能保持睁眼，注意偶有中断。','Eyes remain open with brief lapses of attention.','',4);
+    const none=observed('未重复执行同一指令。','No repeated response to a command.','0/3 · 0/3 · 0/3 · 0/3',2);
+    const follows=observed('能按指令握手、抬眼。','Squeezed a hand and looked up on command.','3/3 · 3/3');
+    const tracks=observed('眼睛跟着镜子移动，每次至少 2 秒。','Followed a moving mirror for at least 2 seconds each time.','3/4');
+    const noTrack=observed('未见持续追视。','No sustained visual tracking.','0/4',2);
+    const fixes=observed('能看向镜子并注视至少 2 秒。','Held gaze on the mirror for at least 2 seconds.','2/4');
+    const noFix=observed('未见稳定注视。','No sustained fixation.','0/4',2);
+    const noLoc=observed('未见定位或预期反应。','No localization or anticipation.','0/2',2);
+    const quiet=observed('未观察到有明确目标的动作。','No goal-directed movements observed.','0',2);
+    const reaches=observed('主动拉起被单。','Pulled up the sheet.','1');
+    const awake=observed('自发睁眼，约占评估时间的 50–75%。','Spontaneous eye opening for 50–75% of the session.');
+    const brief=observed('听到声音后睁眼，约占评估时间的 25–50%。','Eyes open after sound for 25–50% of the session.');
+    const form=(score,state,cn,en,items)=>({score,seconds:{sample:true,state,summary:[cn,en],items}});
+    const uws=form(1,'UWS','能睁眼，这次未记录到稳定注视或遵嘱动作。','Eyes opened without consistent fixation or command following.',[eyes,none,skip,noTrack,noFix,noLoc,quiet,brief]);
+    const fixation=form(3,'MCS−','能把视线停留在镜子上，未见持续追视。','Looked at the mirror without sustained tracking.',[eyes,none,skip,noTrack,fixes,noLoc,quiet,awake]);
+    const pursuit=form(4,'MCS−','能跟随移动的镜子，尚未重复做出指令要求的动作。','Tracked the mirror without repeated responses to commands.',[eyes,none,skip,tracks,fixes,noLoc,quiet,awake]);
+    const commands=form(6,'MCS+','能按要求做动作，回答问题还不稳定。','Followed commands but responses to questions varied.',[alert,follows,observed('5 个问题中有 2 次回应，答对 1 题。','Responded twice and answered one question correctly.','2/5',2),tracks,fixes,skip,reaches,awake]);
+    const communication=form(8,'EMCS','用点头和摇头回答问题，5 题均答对。','Answered all five questions correctly by nodding or shaking the head.',[alert,follows,observed('能准确表达是和否。','Reliable yes/no responses.','5/5'),tracks,fixes,skip,reaches,awake]);
+    const locating=form(2,'MCS−','一次用另一只手触碰了刺激部位。','Touched the stimulation site with the opposite hand once.',[eyes,none,skip,noTrack,noFix,observed('左侧定位一次，未见预期反应。','Localized on the left once without anticipation.','1/2'),quiet,brief]);
+    const pairs=[[fixation,pursuit],[locating,{...pursuit,seconds:{...pursuit.seconds,items:[eyes,none,skip,tracks,fixes,locating.seconds.items[5],quiet,awake]}}],[uws,uws],[pursuit,commands],[commands,communication]];
+    const changed=[];
+    pairs.forEach(([before,now],i)=>{
+      const id='DOC-000'+(i+1);
+      const r=state.assessments.find(a=>a.patientId===id&&a.id==='ASSESS-'+String(6*(i+1)).padStart(4,'0'));
+      if(!r||r.type!=='SECONDs'||r.score!==4||r.seconds||r.notes||r.index!=null||r.evidence!=='SECONDs'||r.reviewDate||r.reviewer||
+        !['康复科','Rehabilitation team'].includes(r.examiner)||!['专业评估表','Assessment form'].includes(r.source)||
+        !state.imaging.visits.some(v=>v.patientId===id&&v.id===r.visitId&&v.date===r.date))return;
+      // Keep paired fictional scores consistent. Never replace a transcribed or edited CRS-R.
+      const paired={2:[[1,1,2,1,0,2],[1,1,2,1,0,2],[1,1,2,1,0,2]],
+        3:[[2,3,3,1,0,2],[3,3,4,1,0,2],[4,3,4,1,0,2]],
+        4:[[3,3,4,1,0,2],[4,3,4,2,1,2],[4,3,4,2,2,2]]};
+      if(paired[i])paired[i].forEach((scores,j)=>{
+        const a=state.assessments.find(x=>x.id==='ASSESS-'+String(i*6+j+3).padStart(4,'0'));
+        if(!a||a.patientId!==id||a.visitId!==r.visitId||a.type!=='CRS-R'||a.evidence!=='CRS-R'||a.examiner!==r.examiner||a.source!==r.source||a.notes||a.reviewer||a.reviewDate)return;
+        const old=[[1,1,2,1,0,2],[2,2,2,1,0,2],[2,2,3,1,0,2]][j];
+        if(CRS_R_FIELDS.every(([key],k)=>a.scores?.[key]===old[k]))a.scores=Object.fromEntries(CRS_R_FIELDS.map(([key],k)=>[key,scores[k]]));
+      });
+      r.examiner=t('康复科 · 林医生（模拟）','Rehabilitation · Dr Lin (demo)');
+      const previous=new Date(Date.parse(r.date)-3*86400000).toISOString().slice(0,10);
+      if(!state.assessments.some(a=>a.patientId===id&&a.type==='SECONDs'&&a.date===previous)){
+        const earlier={...r,...before,id:newCareId('ASSESS',state.assessments),date:previous,reviewed:true,sampleCheck:false};
+        state.assessments.push(earlier);
+      }
+      Object.assign(r,now);
+      changed.push([id,r.visitId]);
+    });
+    return changed;
+  };
   handlers.scale=type=>{
     if(!['CRS-R','SECONDs'].includes(type))return;
     const c=ctx();
     const crsr=type==='CRS-R';
     const fields=crsr?`<div class="v-two">${CRS_R_FIELDS.map(([key,cn,max],i)=>field(`${t(cn,placeholders[i])} · 0–${max}`,`<select name="${key}" data-crsr-score>${opt('',t('未记录','Not recorded'))}${range(max)}</select>`)).join('')}</div>
       <p id="crsr-live-total" role="status">${t('缺项时保留空白，不计算总分。','Leave missing items blank. No total until all six are recorded.')}</p>`:
-      `<div class="v-two">${field(t('等级 0–8','Level 0–8'),`<select name="score" required>${opt('',t('请选择','Choose'))}${range(8)}</select>`)}${field('Index · '+t('选填','Optional'),input('index','','type="number" min="0" max="100" step="1" placeholder="0–100"'))}</div>`;
+      `<div class="v-two">${field(t('等级 0–8','Level 0–8'),`<select name="score" required>${opt('',t('请选择','Choose'))}${range(8)}</select>`)}${field('Index · '+t('选填','Optional'),input('index','','type="number" min="0" max="100" step="1" placeholder="0–100"'))}</div>${secondsFields()}`;
     modal(`${t('录入','Enter')} ${type}`,`<form id="assessment-record-form" class="v-stack" data-type="${type}" data-family="no">
       ${pid(c.patient.id)}${ui.contextLine(c)}
       ${hint(staff()?t('核对评估来源后再录入。','Check the assessment source before entry.'):t('请照着已有的专业评估表填写。没有记录的项目留空。','Copy an existing professional assessment. Leave missing items blank.'))}
@@ -5740,14 +5862,15 @@ function openBrief(kind){
   });
   handlers['scale-detail']=id=>{
     const r=state.assessments.find(x=>x.id===id&&(staff()||x.patientId===state.portal.patientId));if(!r)return;
-    const canReview=staff()&&!r.reviewed;
+    const canReview=staff()&&!r.reviewed&&!ui.admin();
     modal(`${staff()?ui.patientOption(r.patientId):r.patientId} · ${r.type}`,`<div class="v-stack">
       <div class="v-between"><b>${h(assessmentLabel(r))}</b>${tag(r.reviewed?t('已核对','Reviewed'):t('待核对','Needs review'))}</div>
-      <p>${h(r.date)} · ${h(label(r.source))}</p><p>${h(r.examiner)} · ${h(r.evidence)}</p>
+      <p>${h(r.date)} · ${h(label(r.source))}</p><p>${t('评估者 / 机构','Examiner / clinic')} · ${h([r.examiner,r.evidence===r.type?'':r.evidence].filter(Boolean).join(' · '))}</p>
+      ${r.type==='SECONDs'?secondsDetail(r):''}
       ${r.type==='CRS-R'?`<div class="v-two">${CRS_R_FIELDS.map(([key,cn],i)=>`<p>${h(t(cn,placeholders[i]))} · ${h(r.scores?.[key]??'—')}</p>`).join('')}</div>`:''}
       ${canReview&&ui.checkPrompt(r)?hint(ui.checkPrompt(r)):''}
       ${r.notes?`<p>${h(r.notes)}</p>`:''}
-      ${r.reviewed?`<p>${h(r.reviewDate)} · ${h(r.reviewer)}</p>`:''}
+      ${r.reviewed&&(r.reviewDate||r.reviewer)?`<p>${h([r.reviewDate,r.reviewer].filter(Boolean).join(' · '))}</p>`:''}
       ${canReview?`<form id="review-assessment-form" data-id="${h(id)}" class="v-stack">
         ${person('专业核对人','Professional reviewer','reviewer')}
         ${tick('confirmed',t('已对照原报告核对来源和分项','I checked the source and items against the original.'))}</form>`:''}</div>`,canReview?'review-assessment-form':'',t('确认核对','Mark reviewed'));
@@ -5825,7 +5948,10 @@ function openBrief(kind){
     if(id===c.patient.id&&(f.id==='outcome-record-form'?day<=c.visit.date:day===c.visit.date)){
       updatePatientInformationReport(id,c.visit.id,'评估或随访记录更新');save();render();
     }
-    if(!staff()&&id===c.patient.id&&f.id==='assessment-record-form'&&state.assessments.at(-1)?.patientId===id&&state.assessments.at(-1)?.date===day)ui.openBrief(f.dataset.type);
+    if(!staff()&&id===c.patient.id&&f.id==='assessment-record-form'&&state.assessments.at(-1)?.patientId===id&&state.assessments.at(-1)?.date===day){
+      if(f.dataset.type==='SECONDs')handlers['scale-detail'](state.assessments.at(-1).id);
+      else ui.openBrief(f.dataset.type);
+    }
   });
 })(CareUI);
 </script>
