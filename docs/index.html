@@ -828,14 +828,14 @@ body:not(.care-ready) .app-shell{visibility:hidden}
 .crs-trend small{color:#486660;line-height:1.55}
 .crs-graphs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(292px,100%),1fr));gap:12px;min-width:0}
 .crs-card{--ink:#176590;min-width:0;border:1px solid #d9e8e5;border-radius:16px;padding:14px 10px 10px;background:white}
-.crs-card[data-crs=total]{grid-column:1/-1;--ink:#086c5d;background:linear-gradient(180deg,#eef9f5,white);border-color:#b7dfd4}
+.crs-card:is([data-crs=total],[data-crs=seconds]){grid-column:1/-1;--ink:#086c5d;background:linear-gradient(180deg,#eef9f5,white);border-color:#b7dfd4}
 .crs-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 5px}
 .crs-top strong{margin-right:auto}
 .crs-top span{white-space:nowrap;color:var(--ink)}
 .crs-top b{font-size:1.32em}
 .crs-top small{background:#eef4f3;border-radius:10px;padding:2px 8px;font-weight:600}
 .crs-plot{height:72px;position:relative;color:var(--ink);margin:38px 0 36px;font-variant-numeric:tabular-nums}
-.crs-card[data-crs=total] .crs-plot{height:106px}
+.crs-card:is([data-crs=total],[data-crs=seconds]) .crs-plot{height:106px}
 .v-mode .crs-plot>svg,.crs-tick{position:absolute;top:0;height:100%;overflow:visible}
 .v-mode .crs-plot>svg{left:0;width:100%;max-width:none;fill:none}
 .crs-tick{width:0}
@@ -850,6 +850,11 @@ body:not(.care-ready) .app-shell{visibility:hidden}
 .crs-data :is(th,td){padding:9px;text-align:center;border-bottom:1px solid #dce8e6}
 .crs-data th:first-child{position:sticky;left:0;background:white}
 @media(max-width:420px){.crs-tick time{font-size:12px}.crs-card{padding-inline:5px}}
+
+.sec-visit{display:grid;gap:6px;padding:14px 16px;border:1px solid #d9e8e5;border-radius:16px;background:white;overflow-wrap:anywhere}
+.sec-visit strong{color:#086c5d}
+.sec-change{padding:10px 14px;background:#eef9f5;border-radius:12px;line-height:1.65}
+.sec-change small{display:inline-block;min-width:3em;margin-right:6px}
 </style>
 
   <div class="app-shell">
@@ -4908,6 +4913,26 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
     return state.assessments.filter(a=>a.patientId===c.patient.id&&a.type===type).sort((a,b)=>a.date.localeCompare(b.date));
 }
   // The caller supplies a single patient's records or an immutable report snapshot.
+  ui.scorePlot=(rows,values,key,name,max)=>{
+      const n=rows.length,v=values.at(-1),previous=values.at(-2);
+      const delta=previous!=null&&v!=null?v-previous:null;
+      const crossYear=rows[0].date.slice(0,4)!==rows.at(-1).date.slice(0,4);
+      const x=i=>100*(i+.5)/n,y=a=>100-100*a/max;
+      const lines=values.map((a,i)=>a==null?'':`${i===0||values[i-1]==null?'M':'L'}${x(i)},${y(a)}`).join(' ');
+      const meta=rows.map((r,i)=>[r.date,values[i]??t('缺项','Missing'),r.reviewed?'':t('待核对','Pending')].join(' ')).join(', ');
+      return `<article data-crs="${key}" class="crs-card">
+        <div class="crs-top"><strong>${name}</strong><span><b>${v??'—'}</b> / ${max}</span>
+        ${delta==null?'':`<small>${delta===0?t('持平','Same'):(delta>0?'+':'')+delta}</small>`}</div>
+        <div class="crs-plot" role="img" aria-label="${h(name+' · '+meta)}">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 0H100 M0 50H100 M0 100H100" stroke="#dce8e6" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>
+            <path d="${lines}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+          </svg>
+          ${rows.map((r,i)=>`<div class="crs-tick" style="left:${x(i)}%">
+            ${values[i]==null?'<span class="crs-gap">—</span>':`<span class="crs-point" style="top:${y(values[i])}%"><b>${values[i]}</b></span>`}
+            <time>${h(crossYear?r.date:r.date.slice(5))}${r.reviewed?'':'*'}</time></div>`).join('')}
+        </div></article>`;
+  };
   function crsTrend(records){
     const rows=records.filter(r=>r.type==='CRS-R').sort((a,b)=>a.date.localeCompare(b.date));
     if(!rows.length)return '';
@@ -4928,24 +4953,7 @@ const logo=`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><
       prev.includes(null)||last.includes(null)?t('最近两次有缺项，仅比较两次都记录的项目。','Some items are missing from the last two assessments.'):
       t('最近两次的六项评分均相同。','All six scores were unchanged at the last two assessments.');
     const crossYear=rows[0].date.slice(0,4)!==rows.at(-1).date.slice(0,4);
-    const chart=([key,name,max],j)=>{
-      const values=data.map(d=>d[j]),v=last[j],delta=prev?.[j]!=null&&v!=null?v-prev[j]:null;
-      const x=i=>100*(i+.5)/n,y=a=>100-100*a/max;
-      const lines=values.map((a,i)=>a==null?'':`${i===0||values[i-1]==null?'M':'L'}${x(i)},${y(a)}`).join(' ');
-      const meta=rows.map((r,i)=>[r.date,values[i]??t('缺项','Missing'),r.reviewed?'':t('待核对','Pending')].join(' ')).join(', ');
-      return `<article data-crs="${key}" class="crs-card">
-        <div class="crs-top"><strong>${name}</strong><span><b>${v??'—'}</b> / ${max}</span>
-        ${delta==null?'':`<small>${delta===0?t('持平','Same'):(delta>0?'+':'')+delta}</small>`}</div>
-        <div class="crs-plot" role="img" aria-label="${h(name+' · '+meta)}">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 0H100 M0 50H100 M0 100H100" stroke="#dce8e6" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>
-            <path d="${lines}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-          </svg>
-          ${rows.map((r,i)=>`<div class="crs-tick" style="left:${x(i)}%">
-            ${values[i]==null?'<span class="crs-gap">—</span>':`<span class="crs-point" style="top:${y(values[i])}%"><b>${values[i]}</b></span>`}
-            <time>${h(crossYear?r.date:r.date.slice(5))}${r.reviewed?'':'*'}</time></div>`).join('')}
-        </div></article>`;
-    };
+    const chart=([key,name,max],j)=>ui.scorePlot(rows,data.map(d=>d[j]),key,name,max);
     return `<section class="crs-trend">
       <div class="v-between"><h3>${t('CRS-R 评分变化','CRS-R score trends')}</h3><small>${h(rows[0].date)}${n>1?' — '+h(rows.at(-1).date):''}</small></div>
       <p>${prev&&prev[0]!=null&&last[0]!=null?`<b>${t('总分','Total')} ${prev[0]} → ${last[0]}</b> · `:''}${h(note)}</p>
@@ -5291,6 +5299,7 @@ function openBrief(kind){
       ${summary}
       ${overview(r)}
       ${ui.crsTrend(r.assessmentSnapshot||[])}
+      ${ui.secondsTrend(r.assessmentSnapshot||[])}
       ${staff()?'':familyGuide(r)}
       ${dates.some(d=>d!==r.referenceDate)?hint(t(`本次资料日期为 ${dates.join('、')}，请和档案日期核对。`,`Check the record dates (${dates.join(', ')}) against the visit date.`),true):''}
       ${count?more(t(`已有资料和来源（${count}）`,`Records and sources (${count})`),sourceList(r),staff()||forFile,'folder'):''}
@@ -5816,19 +5825,68 @@ function openBrief(kind){
         ${field(t('原表结果','Recorded result'),`<select name="flag${i}">${(i===0?[0,4]:[0,1,2,3]).map(j=>opt(j,t(...flags[j]))).join('')}</select>`)}</div></div>`).join(''),false,'notes');
   }
   const phrase=v=>Array.isArray(v)?t(...v):v;
+  function secondsTrend(records){
+    const rows=records.filter(a=>a.type==='SECONDs').sort((a,b)=>a.date.localeCompare(b.date));
+    if(!rows.length)return '';
+    const values=rows.map(a=>Number.isInteger(a.score)&&a.score>=0&&a.score<=8?a.score:null);
+    const name=i=>t(...items[i].slice(0,2));
+    const read=(a,i)=>{
+      const x=a.seconds?.items?.[i]||{};
+      const flag=Number(x.flag)||0;
+      return {flag,text:String(phrase(x.text)||'').trim(),count:String(x.count??'').trim()};
+    };
+    const describe=x=>[!x.flag&&(x.text||x.count)?t('结果未标注','Result unspecified'):t(...(flags[x.flag]||flags[0])),x.count,x.text].filter(Boolean).join(' · ');
+    const visits=rows.map((a,k)=>{
+      const before=rows[k-1],changes=[],unknown=[],same=[],baseline=[];
+      items.forEach((_,i)=>{
+        const b=read(a,i);
+        if(!before){
+          if(b.flag===1||b.flag===4||b.text&&b.flag===0)baseline.push(name(i)+(b.text?' · '+b.text:''));
+          return;
+        }
+        const p=read(before,i);
+        const comparable=x=>x.flag===0?!!(x.text||x.count):i===0?x.flag===4:x.flag===1||x.flag===2;
+        if(!comparable(p)||!comparable(b)){
+          unknown.push(name(i)+'（'+(p.flag===b.flag?t(...(flags[b.flag]||flags[0])):describe(p)+' → '+describe(b))+'）');
+        }else if(p.flag!==b.flag||p.count!==b.count||p.text!==b.text){
+          changes.push(`<div class="sec-change"><strong>${name(i)}</strong>
+            <div><small>${t('上次','Previous')}</small> ${h(describe(p))}</div>
+            <div><small>${t('本次','Current')}</small> ${h(describe(b))}</div></div>`);
+        }else same.push(name(i));
+      });
+      const score=v=>v==null?t('未记录','Missing'):v+t(' 分',' pts');
+      const note=!before?baseline.join(' / ')||t('未记录达标行为或观察描述。','No positive items or observations recorded.'):
+        changes.length?'':same.length?t('可对照的行为记录与上次一致。','Comparable observations were unchanged.'):t('两次没有可直接对照的行为记录。','No comparable observations for these visits.');
+      return `<article class="sec-visit">
+        <div class="v-between"><b>${h(a.date)}${a.reviewed?'':'*'}</b><strong>${before?score(values[k-1])+' → ':t('首次记录 · ','First record · ')}${score(values[k])}</strong></div>
+        ${before?`<small>${t('对比上次','Compared with')} ${h(before.date)}${before.reviewed?'':'*'}</small>`:''}
+        ${note?`<p>${h(note)}</p>`:changes.join('')}
+        ${same.length?`<small>${t('记录相同','Unchanged')} · ${same.join('、')}</small>`:''}
+        ${unknown.length?`<small>${t('无法比较','Not comparable')} · ${h(unknown.join(' / '))}</small>`:''}
+      </article>`;
+    });
+    const long=rows.length>5||rows[0].date.slice(0,4)!==rows.at(-1).date.slice(0,4);
+    return `<section class="crs-trend sec-trend">
+      <h3>${t('SECONDs 评分与行为变化','SECONDs scores and observations')}</h3>
+      <small>${t('每个点代表一次评估，按先后顺序排列。','Each point is one assessment, in order.')}${long?t(' 左右滑动查看更多日期。',' Scroll for more dates.'):''}${rows.some(a=>!a.reviewed)?t(' * 待核对',' * Pending review'):''}</small>
+      <div ${long?'class="crs-long" tabindex="0"':''} style="--plot-min:${rows.length*108+24}px"><div class="crs-graphs">${ui.scorePlot(rows,values,'seconds',t('评分','Score'),8)}</div></div>
+      <h3>${t('每次有哪些变化？','What changed at each visit?')}</h3>
+      ${visits.reverse().join('')}
+      <small>${t('这里只比较原表记录。跳过或未记录的项目不计为未达到，评分变化请结合医生评估。','Skipped or missing items are not failed items. Discuss score changes with the care team.')}</small>
+    </section>`;
+  }
+  ui.secondsTrend=secondsTrend;
   function secondsDetail(r){
     const s=r.seconds||{},rows=s.items||[],professional=staff();
     const records=state.assessments.filter(a=>a.patientId===r.patientId&&a.date<=r.date);
-    const history=records.filter(a=>a.type==='SECONDs'&&(a.date!==r.date||a.id<=r.id)).sort((a,b)=>b.date.localeCompare(a.date));
+    const end=records.indexOf(r);
+    const history=records.filter((a,i)=>a.date<r.date||i<=end);
     const crs=records.filter(a=>a.type==='CRS-R'&&(Date.parse(r.date)-Date.parse(a.date))/86400000<7).sort((a,b)=>b.date.localeCompare(a.date));
     const summary=phrase(s.summary)||rows.filter(x=>x.flag===1&&x.text).map(x=>phrase(x.text)).join(' · ');
-    const trail=history.map(a=>{
-      const observations=(a.seconds?.items||[]).map((x,i)=>x.flag===1?t(...items[i].slice(0,2)):'').filter(Boolean);
-      return `<div class="v-line"><b>${h(a.date)} · ${h(assessmentLabel(a))}</b> ${a.reviewed?'':tag(t('待核对','Pending'),'warm')}<p>${h(observations.join(' · ')||phrase(a.seconds?.summary)||t('无达标项记录','No positive items recorded'))}</p></div>`;
-    }).join('');
     return `<section class="v-stack sec-sheet">
       <header><small>${t('原表意识状态','State on source form')}${s.sample?t(' · 虚构示例',' · Fictional example'):''}</small>
       <h3>${h(stateName(s.state))}</h3><p>${h(summary||t('请结合原始评估表了解具体反应。','See the original assessment for details.'))}</p></header>
+      ${secondsTrend(history)}
       <h3>${t('八项行为记录','Eight observations')}</h3>
       <div class="sec-items">${items.map((item,i)=>{
         const x=rows[i]||{},status=Number(x.flag)||0;
@@ -5837,7 +5895,6 @@ function openBrief(kind){
         ${x.count?`<small>${i===6?t('观察次数','Occurrences'):t('达标次数 / 测试次数','Successes / trials')}　${h(x.count)}</small>`:''}
         ${professional?`<small>${h(t(item[2],item[3]))}</small>`:''}</article>`;
       }).join('')}</div>
-      ${more(t('历次 SECONDs 表现','SECONDs over time'),trail,true,'notes')}
       ${more(t('同期 CRS-R · 截至当天 7 日内','CRS-R · seven days ending on this date'),crs.map(a=>`<p class="v-line">${h(a.date)}　<b>${h(assessmentLabel(a))}</b> ${a.reviewed?'':tag(t('待核对','Pending'),'warm')}</p>`).join('')||t('暂无同期记录','No records in this period'),true,'file')}
       ${hint(t('两种量表的分数不能直接换算。请与评估人员核对行为变化和评估条件。','The scores are not interchangeable. Discuss observations and testing conditions with the examiner.'))}
     </section>`;
