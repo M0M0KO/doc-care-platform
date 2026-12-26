@@ -2,15 +2,19 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-自有域名第 56 版 · 中文 / English · GPT 演示站保留第 52 版
+自有域名第 57 版 · 中文 / English · GPT 演示站保留第 52 版
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
-仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 56 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
+仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 57 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
 
-This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v56. The GPT demo remains on v52.
+This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v57. The GPT demo remains on v52.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+「分析工具」与「综合报告」按访视汇总已核对的各模态资料，可下载单项和综合报告，比较签发版本。新增量表会刷新草稿。工作人员可模拟医生审核，家属仅收到确认后的简报。既有资料汇总独立更新。
+
+Visit-based agent drafts use preset examples and checked sources only. No raw signal or image analysis runs. Staff can compare and download reports and simulate clinician sign-off. Only released briefs are shown to families alongside the existing record summary.
 
 ## 采集与照护
 

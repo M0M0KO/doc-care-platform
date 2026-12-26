@@ -24,6 +24,8 @@ export function installAccessGuards({
     'note-history',
     'try-role',
     'admin-view',
+    'agent-open',
+    'agent-edition',
     'collection-filter',
     'collection-edit',
     'language',

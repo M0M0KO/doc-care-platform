@@ -434,7 +434,7 @@ function registerReports(ui) {
   };
   register('my-report', () => {
     const c = familyContext();
-    return `${intro('my-report', 'report')}${visits(c)}${reportPanel(c)}`;
+    return `${intro('my-report', 'report')}${visits(c)}${ui.familyRelease(c)}${reportPanel(c)}`;
   });
   register('work-reports', () => {
     const c = staffContext();
@@ -449,7 +449,7 @@ function registerReports(ui) {
     )}
       ${ui.admin() ? library : ''}
       ${visits(c, true)}
-      <section class="v-stack" id="v-report-result">${reportPanel(c)}</section>
+      <section class="v-stack" id="v-report-result">${ui.agentWorkspace(c)}${reportPanel(c)}</section>
       ${ui.admin() ? '' : library}`;
   });
   handlers['report-pick'] = (id) => {

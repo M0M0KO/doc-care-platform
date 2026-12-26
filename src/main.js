@@ -11,6 +11,7 @@ import { registerForms } from './features/shared/forms.js';
 import { registerShared } from './features/shared/visits.js';
 import { registerStaff } from './features/staff/workspace.js';
 import { registerTools } from './features/tools/integrations.js';
+import { registerAgents } from './features/agents/workbench.js';
 import { registerCollection } from './features/collection/board.js';
 import { registerProject } from './features/tools/project.js';
 
@@ -30,6 +31,7 @@ registerCharts(ui);
 registerRecords(ui);
 registerCollection(ui);
 registerReports(ui);
+registerAgents(ui);
 registerAssistant(ui);
 registerStaff(ui);
 registerAssessments(ui);
