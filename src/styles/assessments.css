@@ -1,0 +1,206 @@
+.sec-sheet header {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #e6f5ef;
+  color: #164e43;
+}
+.sec-sheet header h3 {
+  margin: 6px 0;
+}
+.sec-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(244px, 100%), 1fr));
+  gap: 12px;
+}
+.sec-items article {
+  border: 1px solid #d6e7e2;
+  border-radius: 14px;
+  padding: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sec-items article p,
+.sec-items article small {
+  display: block;
+  margin: 8px 0 0;
+  line-height: 1.6;
+}
+.sec-items small {
+  color: #476460;
+}
+
+/* Assessment points are equally spaced by observation, including repeated dates. */
+.crs-trend {
+  min-width: 0;
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  color: #143f40;
+}
+.crs-trend small {
+  color: #486660;
+  line-height: 1.55;
+}
+.crs-graphs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(292px, 100%), 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+.crs-card {
+  --ink: #176590;
+  min-width: 0;
+  border: 1px solid #d9e8e5;
+  border-radius: 16px;
+  padding: 14px 10px 10px;
+  background: white;
+}
+.crs-card:is([data-crs='total'], [data-crs='seconds']) {
+  grid-column: 1/-1;
+  --ink: #086c5d;
+  background: linear-gradient(180deg, #eef9f5, white);
+  border-color: #b7dfd4;
+}
+.crs-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 0 5px;
+}
+.crs-top strong {
+  margin-right: auto;
+}
+.crs-top span {
+  white-space: nowrap;
+  color: var(--ink);
+}
+.crs-top b {
+  font-size: 1.32em;
+}
+.crs-top small {
+  background: #eef4f3;
+  border-radius: 10px;
+  padding: 2px 8px;
+  font-weight: 600;
+}
+.crs-plot {
+  height: 72px;
+  position: relative;
+  color: var(--ink);
+  margin: 38px 0 36px;
+  font-variant-numeric: tabular-nums;
+}
+.crs-card:is([data-crs='total'], [data-crs='seconds']) .crs-plot {
+  height: 106px;
+}
+.v-mode .crs-plot > svg,
+.crs-tick {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  overflow: visible;
+}
+.v-mode .crs-plot > svg {
+  left: 0;
+  width: 100%;
+  max-width: none;
+  fill: none;
+}
+.crs-tick {
+  width: 0;
+}
+.crs-point,
+.crs-gap,
+.crs-tick time,
+.crs-point b {
+  position: absolute;
+  left: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.crs-point {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 2px solid white;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.crs-point b {
+  left: 50%;
+  bottom: 12px;
+  background: white;
+  border-radius: 5px;
+  padding: 0 3px;
+  line-height: 1.25;
+  font-size: 15px;
+}
+.crs-gap {
+  top: 35%;
+  color: #607570;
+}
+.crs-tick time {
+  top: calc(100% + 10px);
+  font-size: 13px;
+  color: #47635f;
+}
+.crs-data,
+.crs-long {
+  overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+.crs-long .crs-graphs {
+  grid-template-columns: 1fr;
+  min-width: var(--plot-min);
+}
+.crs-data table {
+  border-collapse: collapse;
+  width: 100%;
+  white-space: nowrap;
+}
+.crs-data :is(th, td) {
+  padding: 9px;
+  text-align: center;
+  border-bottom: 1px solid #dce8e6;
+}
+.crs-data th:first-child {
+  position: sticky;
+  left: 0;
+  background: white;
+}
+@media (max-width: 420px) {
+  .crs-tick time {
+    font-size: 12px;
+  }
+  .crs-card {
+    padding-inline: 5px;
+  }
+}
+
+.sec-visit {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid #d9e8e5;
+  border-radius: 16px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.sec-visit strong {
+  color: #086c5d;
+}
+.sec-change {
+  padding: 10px 14px;
+  background: #eef9f5;
+  border-radius: 12px;
+  line-height: 1.65;
+}
+.sec-change small {
+  display: inline-block;
+  min-width: 3em;
+  margin-right: 6px;
+}

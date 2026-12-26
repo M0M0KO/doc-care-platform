@@ -1,0 +1,121 @@
+.v-area .v-report-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.v-area .v-report-tabs .v-btn {
+  font-size: 1.06rem;
+}
+.v-area .v-field.inline {
+  flex-wrap: wrap;
+}
+.v-mode .v-area label.v-field.inline {
+  flex-wrap: wrap;
+}
+.v-area .v-more .v-visit {
+  padding: 0;
+  border: 0;
+}
+.v-area .v-intro .v-tag {
+  color: #405f56;
+  background: #eaf2ed;
+}
+.v-mode .v-area .v-visit label.v-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.v-mode .v-area .v-visit .v-field > span {
+  flex: none;
+}
+.v-mode .v-area .v-visit .v-btn {
+  margin-left: auto;
+}
+.v-mode .v-area .v-stack:empty {
+  display: none;
+}
+.v-area .v-pair strong,
+.v-area .v-pair span {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+@media (min-width: 1021px) and (max-height: 780px) {
+  .v-head {
+    min-height: 72px;
+  }
+  body.v-mode {
+    --v-gap: 17px;
+  }
+  body.v-mode #main {
+    margin-top: 20px;
+  }
+  .v-hero {
+    min-height: 176px;
+  }
+  .v-mode .v-area .v-tile {
+    min-height: 152px;
+    padding-block: 15px;
+  }
+  .v-mode .v-area .v-tiles:not(.v-filters) .v-art {
+    --size: 40%;
+  }
+  .v-mode .v-area .v-tiles:not(.v-filters) .v-tile {
+    gap: 9%;
+  }
+}
+@media (max-width: 900px) {
+  .v-mode .v-area .v-total {
+    width: 32px;
+  }
+}
+@media (max-width: 700px) {
+  .v-mode .v-area .v-total {
+    width: 28px;
+  }
+  .v-mode .v-stamp {
+    width: 24px;
+    height: 24px;
+    top: 6px;
+    right: 6px;
+  }
+  .v-mode .v-area .v-visit .v-btn {
+    margin-left: 0;
+  }
+  .v-mode .v-area .v-visit .v-field > span {
+    display: none;
+  }
+  .v-mode .v-area .v-visit label.v-field {
+    width: 100%;
+  }
+  .v-mode .v-area .v-visit {
+    padding: 10px 13px;
+    gap: 6px 10px;
+  }
+  .v-area .v-exam header {
+    padding-block: 8px;
+    --size: 70px;
+  }
+  .v-mode .v-area .v-exam .v-btn {
+    min-height: 45px;
+  }
+  .v-mode .v-area .v-exam {
+    padding: 7px;
+  }
+  .v-mode .v-area .v-filters button.v-tile {
+    justify-content: flex-start;
+  }
+  .v-mode .v-area .v-filters .v-pair strong {
+    font-size: 0.95rem;
+  }
+}
+@media (max-width: 380px) {
+  .v-mode .v-area .v-exam header {
+    padding-inline: 2px;
+  }
+  .v-mode .v-area .v-exam .v-pair span {
+    font-size: 0.875rem;
+  }
+  .v-mode .v-area .v-exam button.v-btn {
+    font-size: 0.89rem;
+    gap: 4px;
+  }
+}

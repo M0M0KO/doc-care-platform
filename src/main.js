@@ -1,0 +1,28 @@
+import { initializeWorkspace } from './legacy/index.js';
+import { createUI } from './app/context.js';
+import { registerCharts } from './features/assessments/charts.js';
+import { registerAssessments } from './features/assessments/forms.js';
+import { registerAssistant } from './features/assistant/chat.js';
+import { registerFamily } from './features/family/pages.js';
+import { registerRecords } from './features/records/intake.js';
+import { registerReports } from './features/reports/overview.js';
+import { registerForms } from './features/shared/forms.js';
+import { registerShared } from './features/shared/visits.js';
+import { registerStaff } from './features/staff/workspace.js';
+import { registerTools } from './features/tools/integrations.js';
+import { registerProject } from './features/tools/project.js';
+
+initializeWorkspace();
+const ui = createUI();
+registerShared(ui);
+registerFamily(ui);
+registerCharts(ui);
+registerRecords(ui);
+registerReports(ui);
+registerAssistant(ui);
+registerStaff(ui);
+registerAssessments(ui);
+registerForms(ui);
+registerTools(ui);
+registerProject(ui);
+ui.install();

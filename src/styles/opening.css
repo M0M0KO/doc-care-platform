@@ -1,0 +1,36 @@
+body {
+  margin: 0;
+  background: #f6faf8;
+}
+body:not(.v-mode) .app-shell {
+  display: none;
+}
+body.v-mode #opening {
+  display: none;
+}
+#opening {
+  display: flex;
+  min-height: 88vh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #12574c;
+  font:
+    600 18px system-ui,
+    sans-serif;
+}
+#opening b {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  background: #116b5c;
+  border-radius: 20px;
+  color: white;
+  font-size: 42px;
+}
+#opening small {
+  font-weight: 500;
+  color: #48685f;
+}

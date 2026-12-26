@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#14645b">
+  <title>意识障碍照护平台 · Disorders of Consciousness Care Platform</title>
+  <meta name="description" content="意识障碍照护平台 · 登录 | Disorders of Consciousness Care Platform · Sign in">
+  <link rel="stylesheet" href="./src/styles/index.css">
+</head>
+<body>
+  <div id="opening" role="status"><b aria-hidden="true">C</b>意识障碍照护平台 · Disorders of Consciousness Care Platform<small>正在打开 · Loading…</small><noscript>请启用 JavaScript · Enable JavaScript</noscript></div>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#overview" aria-label="平台首页"><span class="brand-mark">c<span>·</span></span><span>意识障碍照护平台<small>DISORDERS OF CONSCIOUSNESS CARE PLATFORM</small></span></a>
+      <div class="workspace-label">工作空间 <span>研究与照护</span></div>
+      <nav aria-label="主要导航">
+        <a href="#overview" data-route="overview"><span class="nav-icon">◫</span>平台总览</a>
+        <a href="#patients" data-route="patients"><span class="nav-icon">▤</span>患者档案</a>
+        <a href="#followup" data-route="followup"><span class="nav-icon">▦</span>随访管理<span class="nav-count" id="followup-count">6</span></a>
+        <a href="#devices" data-route="devices"><span class="nav-icon">⌁</span>设备中心</a>
+        <a href="#assistant" data-route="assistant"><span class="nav-icon">✧</span>服务助手</a>
+        <div class="nav-divider"></div>
+        <div class="nav-label">平台建设</div>
+        <a href="#architecture" data-route="architecture"><span class="nav-icon">▱</span>软硬件架构</a>
+        <a href="#budget" data-route="budget"><span class="nav-icon">▥</span>资源与预算</a>
+      </nav>
+      <div class="sidebar-bottom"><div class="prototype-label"><span></span>交互设计原型</div><p>演示数据 · 本浏览器保存</p><button class="text-button" id="reset-demo">重置演示</button></div>
+      <div class="profile"><div class="avatar">研</div><div><strong>研究管理工作台</strong><small>演示工作空间</small></div></div>
+    </aside>
+    <div class="main-shell">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="menu-toggle" aria-label="打开导航">☰</button>
+        <div class="breadcrumb">工作台 <span>/</span> <strong id="breadcrumb-current">平台总览</strong></div>
+        <div class="topbar-actions"><form id="global-search" class="global-search"><span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="搜索患者编号" aria-label="搜索患者编号"><kbd>↵</kbd></form><span class="demo-badge">演示模式</span><button class="button compact" id="family-preview">家属端预览</button></div>
+      </header>
+      <main id="main" tabindex="-1"></main>
+      <footer class="footer"><span>意识障碍照护平台</span></footer>
+    </div>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

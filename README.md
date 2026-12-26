@@ -11,3 +11,57 @@
 This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Authorized testers can connect both sites to the same synthetic workspace and load updates.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+## 本地开发
+
+主站和看图试用页共用一个 Vite 项目。界面采用原生 JavaScript 模块、HTML 和 CSS，无前端运行时依赖。使用 Node.js 20.19+（20.x）或 22.12+ 和 npm，在仓库根目录运行以下命令。
+
+```sh
+npm ci
+npm run dev
+```
+
+打开终端显示的本地地址，主站入口为 `/`，看图试用入口为 `/try.html`。修改 `src/` 后浏览器会刷新。直接双击离线文件的方式见下文。
+
+## 修改入口
+
+| 需要调整的内容 | 对应文件或目录 |
+| --- | --- |
+| 主站初始化、页面注册 | [src/main.js](src/main.js)、[src/app/context.js](src/app/context.js) |
+| 顶栏、侧栏、语音、切换页面 | [src/app/](src/app/)、[src/config/routes.js](src/config/routes.js) |
+| 登录、账号、权限、管理员只读预览 | [src/features/accounts/](src/features/accounts/) |
+| 家属、工作人员、志愿者工作区 | [family/](src/features/family/)、[staff/](src/features/staff/)、[volunteer/](src/features/volunteer/) |
+| 资料录入、量表与折线图、报告 | [records/](src/features/records/)、[assessments/](src/features/assessments/)、[reports/](src/features/reports/) |
+| 照护助手、手表提醒、其他工具 | [assistant/](src/features/assistant/)、[watch/](src/features/watch/)、[tools/](src/features/tools/) |
+| 按钮、表单控件、插图、样式 | [src/ui/](src/ui/)、[src/assets/](src/assets/)、[src/styles/index.css](src/styles/index.css) |
+| 初始数据、存储与旧记录兼容 | [src/data/](src/data/)、[src/demo/](src/demo/) |
+| 模拟库连接、读取与版本冲突处理 | [src/services/demo-cloud.js](src/services/demo-cloud.js) |
+| 看图试用的题目、交互和样式 | [src/trial/](src/trial/)、[trial.css](src/styles/trial.css) |
+
+新增主站页面时，在 `src/features/` 的对应功能中用 `ui.register` 登记页面，在 `src/main.js` 注册功能，并核对页面标题、导航入口和 [角色路由范围](src/features/accounts/routes.js)。通用组件集中在 `src/ui/`。给已有浏览器记录补充字段时，在 [defaults.js](src/data/defaults.js) 中保留已有值并补充兼容性测试。
+
+[legacy/](src/legacy/) 保留第 49 版的原有工作区、影像工具、历史表单及报告逻辑。部分页面仍调用这些模块。注册顺序由 [legacy/index.js](src/legacy/index.js) 维护，旧事件通过 [core/hooks.js](src/core/hooks.js) 调用当前的保存和渲染逻辑。样式按 [styles/index.css](src/styles/index.css) 的顺序加载，以保留原来的层叠关系。
+
+## 构建和使用
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run build` | 生成网站版 `dist/`，包含两个 HTML 入口及独立的脚本、样式和图片。部署到子目录时保留整个目录结构。 |
+| `npm run preview` | 预览最近一次网站构建。 |
+| `npm run build:offline` | 生成 `offline/index.html` 和 `offline/try.html`。脚本、样式和插图已内嵌，可双击打开。两个文件放在同一目录，试用页就能跳到主站。 |
+
+[docs/](docs/) 保留当前 GitHub Pages 的发布快照。构建和测试只生成本地文件，不覆盖快照，也不会更新两个线上站点。日常开发修改源码，发布时再从同一份源码生成两站所需的产物。浏览器记录按站点和会话保存，本地预览不会自动读取线上站点的数据。
+
+## 验证
+
+首次运行浏览器测试时，若本机没有 Google Chrome 或 Playwright Chromium，可先执行 `npx playwright install chromium`。
+
+- `npm run check` 依次执行静态检查、单元测试、两种构建和浏览器功能测试。测试覆盖四种身份、账号分配、旧记录读写、量表图表、筛选、模拟同步和离线打开。
+- `npm run test:visual` 重新构建后，在 1440px 和 390px 下对照 `docs/` 与新构建的文字、布局和截图。适用于要求界面保持一致的重构。截图不同时在 `test-results/` 中保留对照附件。
+- 单独排查可运行 `npm run lint`、`npm test`，或在两种构建完成后运行 `npm run test:e2e`。
+
+浏览器测试在本机子路径 `/doc-care-platform/` 下运行，使用隔离会话和模拟接口，不访问线上模拟库。请勿在前端代码、构建产物或测试中加入数据库管理密钥、真实账号或患者数据。
+
+## Development
+
+Run `npm ci` and `npm run dev` with Node.js 20.19+ (20.x) or 22.12+. The two entries are `index.html` and `try.html`. Edit modules in `src/`. Use `npm run check` to validate both builds and `npm run test:visual` to compare the UI with the current release. The web build goes to `dist/` and the self-contained pages to `offline/`. Neither command modifies the published files in `docs/`.

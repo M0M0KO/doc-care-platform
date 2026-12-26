@@ -1,0 +1,202 @@
+import { titles } from '../config/routes.js';
+import { dialog, main } from '../core/dom.js';
+import { legacyHooks } from '../core/hooks.js';
+import { currentRoute } from '../core/navigation.js';
+import { demoWorkspace, state } from '../data/store.js';
+import { renderWorkspace, saveWorkspace } from '../legacy/index.js';
+import { staffTasks } from '../legacy/staff.js';
+import { CareCloud } from '../services/demo-cloud.js';
+import { icon } from '../ui/illustrations.js';
+
+function mountShell(ui, access, navigation, seedRecords) {
+  const { t, h, btn, go, hint, focusMain, handlers, forms, staff, home, stopVoice, routes } = ui;
+  const {
+    admin,
+    roleName,
+    getRole,
+    volunteer,
+    currentIssued,
+    start,
+    demoCalls,
+    appendCall,
+    reviewing,
+    lockView,
+    allowed,
+    endReview,
+    plainHead,
+    volunteerView,
+    adminView,
+    login,
+    beginReview,
+    isFamilyRoute,
+    familyId,
+    reviewBar,
+  } = access;
+  const { managementMenu, top } = navigation;
+  const head = document.createElement('header');
+  const wideFamily = window.matchMedia('(min-width: 1100px)');
+  let collapsed = false;
+  function arrangeRail() {
+    const rail = head.querySelector('.family-rail'),
+      toggle = head.querySelector('.rail-toggle');
+    if (!rail || !toggle) return;
+    const closed = collapsed,
+      focused = document.activeElement === toggle;
+    if (wideFamily.matches && !closed) rail.append(toggle);
+    else rail.before(toggle);
+    toggle.querySelector('span').textContent = closed ? t('展开', 'Show') : t('收起', 'Hide');
+    rail.classList.toggle('is-closed', closed);
+    rail.inert = wideFamily.matches && closed;
+    toggle.setAttribute('aria-expanded', String(!closed));
+    toggle.title = closed ? t('展开导航', 'Show menu') : t('收起导航', 'Hide menu');
+    toggle.setAttribute('aria-label', toggle.title);
+    if (focused) toggle.focus({ preventScroll: true });
+  }
+  handlers['rail-toggle'] = () => {
+    collapsed = !collapsed;
+    arrangeRail();
+  };
+  function placeAccount() {
+    const account = head.querySelector('.account-bar'),
+      right = head.querySelector('.v-right');
+    if (!head.querySelector('.family-top') || !account) return;
+    if (wideFamily.matches && !account.closest('details')) {
+      const menu = document.createElement('details');
+      menu.className = 'family-profile';
+      menu.innerHTML = `<summary><span>${icon('person', 20)}</span>${h(volunteer(currentIssued()) ? t('志愿者', 'Volunteer') : roleName(getRole()))}<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></summary>`;
+      menu.append(account);
+      right.append(menu);
+    } else if (!wideFamily.matches && account.closest('details')) {
+      const menu = account.closest('details');
+      right.before(account);
+      menu.remove();
+    }
+    arrangeRail();
+  }
+  document.addEventListener('click', (e) => {
+    const menu = head.querySelector('.family-profile[open]');
+    if (menu && !menu.contains(e.target)) menu.open = false;
+  });
+  document.addEventListener('keydown', (e) => {
+    const menu = head.querySelector('.family-profile[open]');
+    if (menu && e.key === 'Escape') {
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    }
+  });
+  wideFamily.addEventListener('change', placeAccount);
+  head.id = 'v-top';
+  document.querySelector('.app-shell').before(head);
+  document.body.classList.add('v-mode');
+  if (demoWorkspace) {
+    if (admin() && sessionStorage.getItem('care.openSettings')) {
+      sessionStorage.removeItem('care.openSettings');
+      history.replaceState(null, '', '#account-settings');
+    } else if (sessionStorage.getItem('care.openAdmin')) {
+      sessionStorage.removeItem('care.openAdmin');
+      history.replaceState(null, '', '#' + start());
+    }
+    for (const r of CareCloud.active ? [] : demoCalls()) {
+      const p = state.patients.find((row) => row.id === r.patientId);
+      if (p) appendCall(p, r);
+    }
+    seedRecords();
+  }
+  if (demoWorkspace) sessionStorage.setItem(CareCloud.records, JSON.stringify(state));
+  let previousTasks = staffTasks();
+  legacyHooks.save = function () {
+    if (admin()) return;
+    const next = staffTasks();
+    ui.trackHandled(previousTasks, next);
+    previousTasks = next;
+    return saveWorkspace();
+  };
+  new MutationObserver((records) => {
+    if (!reviewing()) return;
+    for (const record of records) lockView(record.target);
+  }).observe(document.body, { childList: true, subtree: true });
+  let lastRoute = '';
+  legacyHooks.render = function () {
+    stopVoice();
+    document.documentElement.lang = t('zh-CN', 'en');
+    document.querySelector('.ux-skip').textContent = t('跳到主要内容', 'Skip to content');
+    access.checkSession();
+    const role = getRole();
+    if (!allowed(currentRoute())) history.replaceState(null, '', '#' + start());
+    if (role === 'volunteer') {
+      endReview();
+      if (dialog.open) dialog.close();
+      head.innerHTML = plainHead();
+      placeAccount();
+      main.innerHTML = volunteerView();
+      document.title = t('我的电话随访', 'My follow-up calls');
+      lastRoute = start();
+      return;
+    }
+    if (!role || (admin() && !reviewing())) {
+      endReview();
+      if (dialog.open) dialog.close();
+      head.innerHTML = plainHead() + (role && currentRoute() === 'account-settings' ? managementMenu() : '');
+      placeAccount();
+      main.innerHTML = role ? adminView() : login();
+      document.title = role
+        ? currentRoute() === 'accounts'
+          ? t('管理首页', 'Administration')
+          : t('账号管理', 'Account management')
+        : t('意识障碍照护平台', 'Disorders of Consciousness Care Platform');
+      lastRoute = start();
+      return;
+    }
+    if (admin()) {
+      beginReview();
+      state.portal.mode = isFamilyRoute(currentRoute()) ? 'family' : 'staff';
+    } else state.portal.mode = role;
+    if (role === 'family') state.portal.patientId = familyId();
+    renderWorkspace();
+    const route = currentRoute();
+    head.innerHTML =
+      top() + (reviewing() && staff() ? managementMenu() : '') + (reviewing() ? reviewBar() : '');
+    placeAccount();
+    if (route === 'work-today' && staff()) ui.updateTasks?.();
+
+    const thread = document.querySelector('.v-thread');
+    if (thread) thread.scrollTop = thread.scrollHeight;
+    document.title = `${t(...(titles[route] || titles[home()]))} · ${t('意识障碍照护平台', 'Disorders of Consciousness Care Platform')}`;
+    document.querySelector('.ux-skip').textContent = t('跳到主要内容', 'Skip to content');
+    if (!routes[route] && staff())
+      main.insertAdjacentHTML(
+        'afterbegin',
+        `<div class="v-area v-row v-legacy">${btn('menu', t('回到工具', 'Back to tools'), go('work-settings'))}${hint(t('内部技术资料 · 中文原稿', 'Technical reference · Chinese original'))}</div>`,
+      );
+    if (lastRoute && lastRoute !== route) {
+      if (dialog.open) dialog.close();
+      focusMain();
+    }
+    lastRoute = route;
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ui]');
+    if (!b || b.disabled) return;
+    const fn = handlers[b.dataset.ui];
+    if (fn) {
+      e.preventDefault();
+      fn(b.dataset.val || '', b, e);
+    }
+  });
+  document.addEventListener('submit', (e) => {
+    const f = e.target;
+    if (!(f instanceof HTMLFormElement) || !f.dataset.uiForm) return;
+    e.preventDefault();
+    const data = new FormData(f),
+      val = (k) => String(data.get(k) || '').trim();
+    forms[f.dataset.uiForm]?.(f, val, data);
+  });
+  window.addEventListener('hashchange', () => {
+    if (dialog.open) dialog.close();
+  });
+  legacyHooks.render();
+  document.body.classList.add('care-ready');
+  CareCloud.start(t, () => state);
+}
+
+export { mountShell };

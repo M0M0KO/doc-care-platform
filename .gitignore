@@ -1,2 +1,8 @@
 /private_materials/
 .env*
+/node_modules/
+/dist/
+/offline/
+/playwright-report/
+/test-results/
+*.log

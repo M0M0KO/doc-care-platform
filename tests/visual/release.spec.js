@@ -1,0 +1,146 @@
+import { resolve } from 'node:path';
+import { test, expect, login, navigate } from '../e2e/fixtures.js';
+
+// 两个独立标签页使用相同地址和时钟，仅一边的文档替换为仓库中的发布快照。
+test.use({
+  launchOptions: {
+    args: [
+      '--disable-gpu',
+      '--disable-skia-runtime-opts',
+      '--disable-partial-raster',
+      '--disable-accelerated-2d-canvas',
+    ],
+  },
+});
+
+const workspaces = {
+  family: [
+    'care-home',
+    'care-note',
+    'my-info',
+    'my-report',
+    'care-watch',
+    'care-assistant',
+    'care-learning',
+    'care-help',
+  ],
+  staff: [
+    'work-today',
+    'work-patients',
+    'work-patient',
+    'work-reports',
+    'work-settings',
+    'work-database',
+    'work-integrations',
+    'work-agent-structure',
+    'budget',
+    'architecture',
+    'scope',
+  ],
+  900001: ['accounts', 'account-settings'],
+  volunteer: ['volunteer-calls'],
+  trial: [],
+};
+
+async function capture(page) {
+  await page.mouse.move(0, 0);
+  const content = await page.evaluate(async () => {
+    if (!document.querySelector('dialog[open]')) window.scrollTo({ top: 0, behavior: 'instant' });
+    await document.fonts.ready;
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const boxes = Array.from(
+      document.querySelectorAll('#v-top *, #main *, #dialog *, #trial *, .bar *, footer *'),
+      (element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return [element.tagName, x, y, width, height];
+      },
+    );
+    return { boxes, text: document.body.innerText, title: document.title, hash: location.hash };
+  });
+  const image = await page.screenshot({
+    fullPage: !(await page.locator('dialog[open]').count()),
+    animations: 'disabled',
+    caret: 'hide',
+  });
+  return { content, image };
+}
+
+for (const width of [1440, 390]) {
+  for (const [account, routes] of Object.entries(workspaces)) {
+    test(`${account} · ${width}px · 与发布页一致`, async ({ browser, baseURL }, info) => {
+      const file = account === 'trial' ? 'try.html' : 'index.html';
+      const entry = './' + file;
+      const errors = [];
+      const pages = [];
+      const both = (fn) => Promise.all(pages.map(fn));
+      async function compare(label) {
+        await test.step(label, async () => {
+          const [released, built] = await both(capture);
+          expect(built.content).toEqual(released.content);
+          if (!built.image.equals(released.image)) {
+            await info.attach(label + '-release', { body: released.image, contentType: 'image/png' });
+            await info.attach(label + '-build', { body: built.image, contentType: 'image/png' });
+            expect.soft(false, label + ' 截图不同，见两张附件').toBe(true);
+          }
+        });
+      }
+      try {
+        for (const baseline of [true, false]) {
+          const page = await browser.newPage({
+            viewport: { width, height: 900 },
+            baseURL,
+            timezoneId: 'Asia/Shanghai',
+          });
+          pages.push(page);
+          page.setDefaultTimeout(6000);
+          page.on('pageerror', (error) => errors.push(error.message));
+          await page.clock.setFixedTime(new Date('2026-12-20T03:00:00Z'));
+          await page.route('https://**/*', (route) => route.abort());
+          if (baseline) {
+            await page.route('**/' + file, (route) =>
+              route.fulfill({ path: resolve('docs', file), contentType: 'text/html; charset=utf-8' }),
+            );
+          }
+        }
+        if (account === 'trial') {
+          await both((page) => page.goto(entry));
+          await compare('看图试用');
+          await both((page) => page.locator('#lang').click());
+          await compare('英文试用');
+          await both((page) => page.locator('[data-start]').first().click());
+          await compare('图片答题');
+        } else {
+          if (account === 'family') {
+            await both((page) => page.goto(entry));
+            await compare('登录页');
+          }
+          await both((page) => login(page, account, entry));
+          for (const route of routes) {
+            const redirected = ['budget', 'architecture', 'scope'].includes(route);
+            await both((page) => navigate(page, route, redirected ? 'work-today' : route));
+            await compare(route);
+            if (route === 'my-info') {
+              for (const scale of ['CRS-R', 'SECONDs']) {
+                await both((page) =>
+                  page
+                    .locator('[data-ui="brief"][data-val="' + scale + '"]')
+                    .first()
+                    .click(),
+                );
+                await compare(scale);
+                await both((page) => page.locator('dialog .dialog-header button').first().click());
+              }
+            }
+          }
+          if (account === 'family') {
+            await both((page) => page.locator('.v-lang').first().click());
+            await compare('英文界面');
+          }
+        }
+        expect(errors).toEqual([]);
+      } finally {
+        await both((page) => page.close());
+      }
+    });
+  }
+}

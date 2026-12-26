@@ -1,0 +1,312 @@
+/* Illustrated bilingual portal. Keep earlier research views available under Tools. */
+body.v-mode {
+  --ink: #163c39;
+  --primary: #116859;
+  --muted: #516c68;
+  --line: #dce7e3;
+  --v-bg: #f8faf8;
+  --v-ring: #0d5985;
+  --v-width: 1120px;
+  --v-pad: clamp(16px, 4.4vw, 56px);
+  --v-gap: 20px;
+  margin: 0;
+  padding: 0 !important;
+  background: var(--v-bg);
+  color: var(--ink);
+  font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+body.v-mode .sidebar,
+body.v-mode .topbar,
+body.v-mode .family-mobile-nav,
+body.v-mode .footer {
+  display: none !important;
+}
+body.v-mode .app-shell {
+  min-height: 0;
+  display: block;
+}
+body.v-mode .main-shell {
+  margin: 0;
+  width: 100%;
+  padding: 0;
+}
+body.v-mode #main,
+.v-width,
+body.v-mode #v-foot {
+  width: min(calc(100% - 2 * var(--v-pad)), var(--v-width));
+  margin-inline: auto;
+  padding: 0;
+  min-height: 0;
+  max-width: none;
+}
+body.v-mode #main {
+  margin-top: 26px;
+}
+body.v-mode :is(button, select, input, textarea, summary, a):focus-visible,
+.v-choice > input:focus-visible + span,
+.v-pick input:focus-visible + span {
+  outline: 3px solid var(--v-ring);
+  outline-offset: 3px;
+}
+.v-mode :is(.v-area, #v-top, #dialog, #v-foot) * {
+  min-width: 0;
+}
+.v-mode :is(.v-area, #v-top, #dialog, #v-foot) .v-icon {
+  flex: none;
+  vertical-align: middle;
+}
+.v-area,
+.v-btn,
+.v-mode .dialog-body {
+  overflow-wrap: anywhere;
+}
+.v-mode :where(.v-area, #v-top, #dialog) button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+  background: transparent;
+  min-height: 46px;
+  margin: 0;
+  padding: 0;
+  transition:
+    box-shadow 0.15s,
+    background-color 0.15s,
+    transform 0.15s;
+  touch-action: manipulation;
+}
+.v-mode :is(.v-area, #v-top, #dialog) button:disabled {
+  opacity: 0.53;
+  cursor: default;
+}
+.v-mode :is(.v-area, #v-top, #dialog) button:not(:disabled):active {
+  transform: scale(0.975);
+}
+.v-mode .v-topbar {
+  background: #fff;
+  border-bottom: 1px solid #e7eeeb;
+}
+.v-head,
+.v-roles,
+.v-brand,
+.v-right,
+.v-head button,
+.v-navigation,
+.v-navigation button,
+.v-row,
+.v-between,
+.v-id,
+.v-end,
+.v-tag,
+.v-hint,
+.v-tick,
+.v-area h2,
+.v-area h3,
+.v-stage,
+.v-hero-profile,
+.v-hero-profile > span,
+.v-btn,
+#v-foot,
+#v-foot span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.v-head {
+  min-height: 82px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 14px;
+}
+.v-mode #v-top .v-brand {
+  justify-self: start;
+  font-size: 1.3rem;
+  font-weight: 750;
+  letter-spacing: 0.3px;
+  line-height: 1.3;
+  text-align: left;
+}
+.v-brand svg {
+  flex: none;
+}
+.v-brand small {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 1.1px;
+  color: var(--primary);
+  margin-top: 2px;
+}
+:lang(en) .v-brand small {
+  display: none;
+}
+.v-roles {
+  padding: 4px;
+  border-radius: 30px;
+  background: #f0f5f2;
+  gap: 0;
+}
+.v-mode #v-top .v-roles button {
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 22px;
+  border-radius: 25px;
+  font-weight: 650;
+  color: #506660;
+}
+.v-mode #v-top .v-roles button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--primary);
+  box-shadow: 0 2px 5px #0f493719;
+}
+.v-right {
+  justify-content: flex-end;
+  gap: 14px;
+}
+.v-mode #v-top .v-lang {
+  padding: 6px 15px;
+  gap: 8px;
+  color: var(--primary);
+  border-radius: 30px;
+  border: 1px solid #c5d9d4;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.v-mode #v-top .v-listen {
+  padding: 6px;
+  font-weight: 600;
+}
+.v-mode #v-top .v-listen[aria-pressed='true'] {
+  background: #fff2d6;
+  color: #914704;
+}
+.v-navigation {
+  gap: 7px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.v-mode #v-top .v-navigation button {
+  padding: 8px 20px;
+  border-radius: 14px;
+  font-weight: 630;
+  color: var(--muted);
+  gap: 9px;
+  justify-content: center;
+}
+.v-mode #v-top .v-navigation button[aria-current='page'] {
+  background: #ddf1e9;
+  color: #085a4f;
+  box-shadow: inset 0 0 0 1px #c1e5d8;
+}
+.v-mode #v-top:has(.v-navigation) + .app-shell #main {
+  margin-top: 19px;
+}
+.v-mode #v-foot {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: #5b726c;
+  gap: 8px 20px;
+  padding: 22px 0 24px;
+  font-size: 0.875rem;
+}
+.v-mode #v-foot span {
+  gap: 7px;
+}
+.v-area :is(h1, h2, h3, p, fieldset, legend) {
+  margin: 0;
+  padding: 0;
+}
+.v-area h1 {
+  font-size: clamp(1.55rem, 2.3vw, 2rem);
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  font-weight: 730;
+}
+.v-area h2 {
+  font-size: 1.23rem;
+  line-height: 1.45;
+  font-weight: 700;
+}
+.v-area h3 {
+  font-size: 1.07rem;
+}
+.v-area p {
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.v-area p.v-muted,
+.v-muted {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.v-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--v-gap);
+}
+.v-stack .v-stack {
+  gap: 16px;
+}
+.v-between {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.v-row,
+.v-end {
+  flex-wrap: wrap;
+}
+.v-end {
+  justify-content: flex-end;
+}
+.v-art,
+.v-graphic {
+  display: block;
+  flex-shrink: 0;
+  width: var(--size, 62px);
+  height: var(--size, 62px);
+  background-size: 300% 300%;
+  background-repeat: no-repeat;
+  background-position: var(--col) var(--row);
+}
+.v-art-a {
+  background-image: url('../assets/actions.webp');
+}
+.v-art-b {
+  background-image: url('../assets/care.webp');
+}
+.art-camera {
+  clip-path: inset(0 4% 0 6%);
+}
+.art-report {
+  clip-path: inset(0 4% 2% 5%);
+}
+.art-eye {
+  clip-path: inset(8% 0 0 1%);
+}
+.art-eeg,
+.art-mri,
+.art-pet {
+  clip-path: inset(0 0 3%);
+}
+.art-homecare {
+  clip-path: inset(0 0 7% 0);
+}
+.art-folder {
+  clip-path: inset(1% 3%);
+}
+.v-graphic {
+  display: grid;
+  place-items: center;
+  border-radius: 24%;
+  background: #d6efe6;
+  color: var(--primary);
+}
+.v-graphic .v-icon {
+  width: 60%;
+  height: 60%;
+}

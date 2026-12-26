@@ -1,0 +1,259 @@
+/* Staff views share the same picture vocabulary and button sizes. */
+.v-priority-count {
+  color: #894010;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.v-mode .v-area .v-filters .v-tile {
+  min-height: 136px;
+  padding: 16px 5%;
+  gap: 5%;
+}
+.v-filters .v-tile .v-art {
+  --size: 30%;
+}
+.v-filters .v-pair strong {
+  font-size: 1.25rem;
+}
+.v-filters .v-pair span {
+  font-size: 0.93rem;
+}
+.v-mode .v-area .v-filters button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px var(--primary);
+}
+.v-mode .v-filters .v-total {
+  flex: none;
+  margin-left: auto;
+  background: #fffd;
+  border-radius: 50%;
+  min-width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  font-size: 1.35rem;
+  font-weight: 750;
+}
+.v-tools {
+  justify-content: flex-start;
+}
+.v-search {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  border: 1px solid #b5cdc5;
+  border-radius: 14px;
+  padding: 0 12px;
+  background: #fff;
+  max-width: 100%;
+  color: var(--muted);
+}
+.v-area label.v-search input[type='search'] {
+  border: 0;
+  min-height: 46px;
+  border-radius: 0;
+  padding: 0;
+}
+.v-area label.v-search:focus-within {
+  outline: 3px solid var(--v-ring);
+  outline-offset: 3px;
+}
+.v-area label.v-search input[type='search']:focus-visible {
+  outline: none;
+}
+.v-tools .v-search {
+  width: 335px;
+  margin-left: auto;
+}
+.v-task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  --size: 64px;
+}
+.v-task-main h3 {
+  margin-top: 3px;
+}
+.v-task-main p {
+  margin-top: 3px;
+  white-space: normal;
+}
+.v-task-main strong {
+  color: #115e52;
+  font-weight: 710;
+  font-variant-numeric: tabular-nums;
+}
+.v-task-main .v-row {
+  gap: 5px 10px;
+}
+.v-task-lead {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  --size: 78px;
+}
+.v-task-lead p {
+  margin-top: 4px;
+}
+.v-pagination {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.v-tabs {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.v-cost {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 2fr) 1fr 1fr 1fr;
+  gap: 16px;
+}
+.v-original {
+  max-width: 100%;
+  overflow: auto;
+  max-height: 62vh;
+}
+.v-mode .v-original button {
+  color: var(--primary);
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.v-mode [hidden] {
+  display: none !important;
+}
+.v-mode .v-area .v-pick > span .v-art {
+  background-color: transparent;
+}
+@media (max-width: 900px) {
+  .v-mode .v-area .v-filters .v-tile {
+    flex-direction: column;
+    gap: 7px;
+    text-align: center;
+    justify-content: center;
+    padding: 13px 7px;
+  }
+  .v-filters .v-tile .v-art {
+    --size: 74px;
+  }
+  .v-mode .v-filters .v-total {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    min-width: 32px;
+    height: 32px;
+    font-size: 1.07rem;
+  }
+}
+@media (max-width: 700px) {
+  .v-mode .v-area .v-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .v-mode .v-area .v-filters .v-tile {
+    border-radius: 16px;
+    padding: 15px 4px 10px;
+  }
+  .v-filters .v-tile .v-art {
+    --size: 63px;
+  }
+  .v-filters .v-pair strong {
+    font-size: 1rem;
+  }
+  .v-filters .v-pair span {
+    font-size: 0.875rem;
+  }
+  .v-mode .v-filters .v-total {
+    top: 5px;
+    right: 5px;
+    min-width: 28px;
+    height: 28px;
+    font-size: 0.97rem;
+    box-shadow: 0 1px 6px #11342414;
+  }
+  .v-task {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    --size: 44px;
+    gap: 10px;
+  }
+  .v-task-main h3 {
+    font-size: 1.02rem;
+  }
+  .v-task-main p {
+    font-size: 0.9rem;
+  }
+  .v-mode .v-area .v-task > .v-btn {
+    font-size: 0.95rem;
+    gap: 0;
+    padding-inline: 12px;
+  }
+  .v-mode .v-area .v-task > .v-btn .v-icon {
+    display: none;
+  }
+  .v-tag {
+    font-size: 0.875rem;
+    padding: 3px 8px;
+  }
+  .v-tools .v-search {
+    flex-basis: 100%;
+  }
+  .v-task-lead {
+    --size: 60px;
+    gap: 13px;
+  }
+  .v-tabs {
+    gap: 7px;
+  }
+  .v-mode .v-area .v-tabs > .v-btn {
+    flex: 1;
+    padding: 10px 5px;
+    font-size: 0.95rem;
+    gap: 5px;
+  }
+  .v-cost {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .v-cost h3 {
+    grid-column: 1/-1;
+  }
+  .v-mode .v-area .v-priority {
+    gap: 10px;
+  }
+  .v-priority .v-btn {
+    width: 100%;
+  }
+}
+@media (max-width: 390px) {
+  .v-mode .v-area .v-tabs > .v-btn .v-icon {
+    display: none;
+  }
+  .v-filters .v-pair strong {
+    font-size: 0.94rem;
+  }
+  .v-task {
+    grid-template-columns: 1fr auto;
+  }
+  .v-task > .v-art,
+  .v-task > .v-graphic {
+    display: none;
+  }
+}
+
+.v-mode .v-area .v-total {
+  width: 42px;
+}
+.v-mode .v-stamp {
+  width: 27px;
+  height: 27px;
+  top: 10px;
+  right: 10px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}

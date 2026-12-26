@@ -1,0 +1,200 @@
+import { legacyHooks } from '../../core/hooks.js';
+import { currentRoute } from '../../core/navigation.js';
+import { demoWorkspace, state } from '../../data/store.js';
+import { CareCloud } from '../../services/demo-cloud.js';
+
+// 捕获阶段先检查当前账号与只读范围，避免旧表单监听器在预览中执行写入。
+export function installAccessGuards({
+  getRole,
+  reviewing,
+  enabled,
+  enter,
+  allowed,
+  canCall,
+  canIssue,
+  admin,
+  familyId,
+}) {
+  const canBrowse = new Set([
+    'rail-toggle',
+    'guide-choice',
+    'record-guide',
+    'note-history',
+    'try-role',
+    'admin-view',
+    'language',
+    'listen',
+    'logout',
+    'go',
+    'filter',
+    'task-list',
+    'clear-tasks',
+    'tasks-page',
+    'task',
+    'patient',
+    'patients-page',
+    'all-patients',
+    'case-tab',
+    'report-tab',
+    'report-pick',
+    'old-report',
+    'brief',
+    'chat-report',
+    'scale-detail',
+    'topic',
+    'service',
+    'advanced-asset',
+    'journey',
+    'rules',
+    'contact',
+    'follow',
+    'plan',
+    'outcome',
+    'entry',
+    'upload',
+    'scale',
+    'visit',
+    'reply',
+    'new-patient',
+    'simulate',
+    'help-topic',
+  ]);
+  const browseFields =
+    '.patient-filters select,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit';
+  function lockView(root) {
+    if (!reviewing()) return;
+    root.querySelectorAll('input,textarea,select,button').forEach((el) => {
+      if (el.matches(browseFields + ', [data-action="close-dialog"]') || canBrowse.has(el.dataset.ui))
+        return;
+      if (el.matches('input[type=text],input:not([type]),textarea')) el.readOnly = true;
+      else el.disabled = true;
+    });
+  }
+  for (const event of ['click', 'submit', 'change', 'input'])
+    document.addEventListener(
+      event,
+      (e) => {
+        const role = getRole();
+        const el = e.target,
+          op = el.closest('[data-ui]')?.dataset.ui;
+        const block = () => {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        };
+        if (role && !enabled(role)) {
+          block();
+          enter('');
+          return;
+        }
+        if (!allowed(currentRoute())) {
+          block();
+          legacyHooks.render();
+          return;
+        }
+        if (event === 'click' && el.id === 'cloud-read' && CareCloud.active) return;
+        if (role === 'volunteer') {
+          if (event === 'submit') {
+            if (el.id !== 'vol-note' || el.dataset.uiForm !== 'volNote' || !canCall(el.dataset.id))
+              block();
+          } else if (op) {
+            if (!['logout', 'language', 'vol-call', 'vol-note'].includes(op)) block();
+          } else if (
+            !el.closest(
+              '.family-profile summary,#vol-note,[form="vol-note"],[data-action="close-dialog"]',
+            )
+          )
+            block();
+          return;
+        }
+        if (event === 'submit') {
+          if (
+            (!role && el.id !== 'account-login') ||
+            (role === 'admin' && !(canIssue() && ['new-account', 'assignment'].includes(el.id)))
+          ) {
+            block();
+            return;
+          }
+          if (
+            role === 'family' &&
+            ![
+              'v-chat',
+              'v-entry',
+              'v-visit',
+              'v-done',
+              'v-daily',
+              'v-help',
+              'ux-journey-form',
+              'multimodal-upload-form',
+              'assessment-record-form',
+              'family-response-form',
+            ].includes(el.id)
+          ) {
+            block();
+            return;
+          }
+          if (
+            role === 'staff' &&
+            ['account-login', 'v-chat', 'v-daily', 'v-help', 'family-response-form'].includes(el.id)
+          ) {
+            block();
+            return;
+          }
+        }
+        if (reviewing()) {
+          if (event === 'click') {
+            if (op && !canBrowse.has(op)) block();
+            else if (el.closest('[data-action]:not([data-action="close-dialog"])')) block();
+          } else if (!el.matches(browseFields)) block();
+          return;
+        }
+        if (!role || role === 'admin') {
+          if (
+            admin() &&
+            demoWorkspace &&
+            currentRoute() === 'account-settings' &&
+            el.closest('#cloud-settings,#cloud-off')
+          )
+            return;
+          if (el.closest('.family-profile summary') && admin()) return;
+          if (
+            !el.closest('#account-login') &&
+            ![
+              'rail-toggle',
+              'language',
+              'logout',
+              'toggle',
+              'add-account',
+              'toggle-issued',
+              'volAssign',
+              'account-filter',
+              'admin-view',
+              'try-role',
+            ].includes(op) &&
+            !el.closest('dialog')
+          )
+            block();
+          return;
+        }
+        if (!el.closest('#main,#v-top,dialog,#modal,.ux-skip')) {
+          block();
+          return;
+        }
+        if (role === 'family') {
+          const bound = familyId(),
+            form = el.closest('form'),
+            pid = form?.dataset.patient || form?.elements.namedItem('patient')?.value;
+          if (
+            (form?.id === 'v-visit' && form.dataset.id !== bound) ||
+            (form?.dataset.role && form.dataset.role !== 'family') ||
+            (pid && pid !== bound) ||
+            state.portal.patientId !== bound ||
+            state.portal.mode !== 'family'
+          )
+            block();
+        }
+      },
+      true,
+    );
+
+  return lockView;
+}
