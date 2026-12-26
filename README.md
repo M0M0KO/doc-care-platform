@@ -2,15 +2,24 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-自有域名第 55 版 · 中文 / English · GPT 演示站保留第 52 版
+自有域名第 56 版 · 中文 / English · GPT 演示站保留第 52 版
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
-仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 55 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
+仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 56 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
 
-This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v55. The GPT demo remains on v52.
+This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v56. The GPT demo remains on v52.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+## 采集与照护
+
+- 工作人员打开「资料管理 → 多模态采集总览」，或在患者档案的「补资料」中按访视查看。分开登记各项的实际采集起止时间、原始数据、书面报告和分析结果，支持只填日期。临床信息可登记具体病因、受伤时间、用药及干预。计划内已收按项目计算，登记不代表原件已经上传或通过分析质控。
+- 「需跟进」筛选待核对、缺项和补采任务。指定补采原因、负责人和期限后，可从「今日待办 → 资料补采」返回对应患者和访视。取消继续跟进会保留历史。前九位虚构患者提供不同的登记与缺项示例。
+- 行为量表保存实际日期、可选时刻和所属访视。综合报告使用该访视当天及此前六天内明确归属该访视的评估。更早的记录保留在评估历史中。
+- 工作人员从档案中安排照护或复核计划，确认依据后再答复或调整。家属可在「今日照护清单」查看变动并反馈困难。无手环或检查报告时仍可使用照护功能。
+
+In **Records → Multimodal collection**, staff track planned and received materials, quality checks and follow-up requests separately for each visit. Assessments retain the visit and optional time. Staff can review a care plan and reply to feedback from the family checklist. The demo keeps the original files with their provider.
 
 ## 日常管理
 

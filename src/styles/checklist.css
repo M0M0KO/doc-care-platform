@@ -85,3 +85,52 @@
     padding-inline: 8px;
   }
 }
+.v-mode .care-thread {
+  flex-basis: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.94em;
+}
+.v-mode .care-thread summary,
+.v-mode #care-desk summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 650;
+  padding-block: 8px;
+}
+.v-mode .care-message {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f7f8f9;
+  overflow-wrap: anywhere;
+}
+.v-mode .care-reply {
+  background: #edf7f3;
+}
+.v-mode .care-message p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+.v-mode .care-message small {
+  display: block;
+  color: var(--muted);
+}
+.v-mode #care-desk .care-plan-row {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.v-mode #care-desk .v-between {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.v-mode .care-review-form,
+.v-mode .care-review-form select {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.v-mode .care-review-form [hidden] {
+  display: none;
+}

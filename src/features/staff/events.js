@@ -1,6 +1,8 @@
+import { planCaption, sourceName } from './care-review.js';
 import { surveyText } from '../volunteer/survey.js';
 import { eventName, describeChange } from '../coordination/actions.js';
 import { assessmentTotal } from '../assessments/scoring.js';
+import { assessmentWhen } from '../assessments/visits.js';
 import { scheduledTime, timelineStamp } from './schedule.js';
 
 // Read each original source once, across all visits of a single patient.
@@ -104,6 +106,32 @@ export function patientEvents(data, patientId, ui) {
       [r.completed ? t('已完成', 'Completed') : t('计划中', 'Planned'), r.operator],
       r.title,
     );
+    for (const f of r.feedback || [])
+      add(
+        'care',
+        f.at,
+        t('家属反馈照护安排', 'Family feedback on a task'),
+        [r.date, f.title || r.title],
+        f.text,
+      );
+    for (const review of r.reviews || [])
+      add(
+        'care',
+        review.at,
+        review.decision === 'adjust'
+          ? t('调整照护计划', 'Care plan changed')
+          : review.decision === 'keep'
+            ? t('维持照护计划', 'Care plan retained')
+            : t('建立照护计划', 'Care task added'),
+        [review.by, sourceName(review.basis, t)],
+        [
+          (review.decision === 'adjust' ? planCaption(review.before) + ' → ' : '') +
+            planCaption(review.after),
+          review.reply,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      );
     if (r.completed && r.completedAt)
       add('care', r.completedAt, t('已完成照护', 'Care completed'), [r.completionSource], r.title);
   }
@@ -168,7 +196,7 @@ export function patientEvents(data, patientId, ui) {
       value === null ? t('分项未齐', 'Incomplete') : value + (r.type === 'SECONDs' ? ' / 8' : ' / 23');
     add(
       'scales',
-      r.date,
+      assessmentWhen(r),
       r.type + ' · ' + score,
       [
         r.reviewed ? t('已核对', 'Reviewed') : t('待核对', 'Needs review'),
@@ -179,7 +207,7 @@ export function patientEvents(data, patientId, ui) {
       { action: 'scale-detail', id: r.id },
     );
     if (r.reviewed && r.reviewDate)
-      add('scales', r.reviewDate, t('已核对 ', 'Reviewed ') + r.type, [r.reviewer, r.date]);
+      add('scales', r.reviewDate, t('已核对 ', 'Reviewed ') + r.type, [r.reviewer, assessmentWhen(r)]);
   }
   for (const request of mine(data.serviceRequests)) {
     const question = request.quickTopic ? ui.requestDetails(request) : request.notes;

@@ -2,7 +2,9 @@ import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { currentRoute } from '../../core/navigation.js';
 import { state } from '../../data/store.js';
-import { workTime } from '../staff/schedule.js';
+import { careThread } from '../staff/care-review-view.js';
+import { noteOnPlan, planVersion, waitingFeedback } from '../staff/care-review.js';
+import { eligible, workTime } from '../staff/schedule.js';
 import { addCareItem, checklistDays, removeCareItem, setCareItem } from './checklist.js';
 
 export function createChecklist(ui) {
@@ -18,6 +20,13 @@ export function createChecklist(ui) {
 
   function renderRow(row, canEdit) {
     const observe = row.key === 'observe';
+    const plan =
+      row.key.startsWith('plan-') &&
+      state.personalCarePlans.find((p) => p.patientId === current()?.id && 'plan-' + p.id === row.key);
+    const feedback =
+      plan && canEdit && eligible(current()) && !waitingFeedback(plan)
+        ? btn('edit', t('反馈', 'Feedback'), action('care-feedback', plan.id), 'plain')
+        : '';
     const title = observe ? t('日常观察', 'Daily observation') : row.title;
     const detail = observe
       ? row.notes
@@ -26,7 +35,9 @@ export function createChecklist(ui) {
             `${row.notes} saved ` + (row.notes === 1 ? 'note' : 'notes'),
           )
         : ''
-      : (row.detail ?? t('自定义事项', 'Personal task'));
+      : plan?.reviews?.[0]?.decision === 'add'
+        ? t('工作人员登记', 'Added by staff') + ' · ' + plan.operator
+        : (row.detail ?? t('自定义事项', 'Personal task'));
     const mark = row.done ? t('已完成', 'Done') : t('未完成', 'Open');
     const change = row.done ? t('撤销', 'Undo') : t('完成', 'Mark done');
     const control =
@@ -58,7 +69,7 @@ export function createChecklist(ui) {
         : '';
     return `<li class="care-item-row"><div class="care-item-text">
       <b>${row.done ? icon('ok', 18) : ''}${h(title)}</b>${detail ? `<small>${h(detail)}</small>` : ''}
-      </div><div class="v-row">${note}${remove}${control}</div></li>`;
+      </div><div class="v-row">${feedback}${note}${remove}${control}</div>${plan ? careThread(plan, ui) : ''}</li>`;
   }
 
   let midnight;
@@ -94,6 +105,53 @@ export function createChecklist(ui) {
       btn('', t('关闭', 'Close'), 'data-action="close-dialog"', 'soft'),
     );
     dialog.querySelector('.dialog-header button').setAttribute('aria-label', t('关闭', 'Close'));
+  };
+  handlers['care-feedback'] = (id, button) => {
+    const patient = current();
+    const list = button.closest('#care-checklist');
+    if (
+      !editable(patient) ||
+      !eligible(patient) ||
+      list?.dataset.patient !== patient.id ||
+      list.dataset.date !== today()
+    )
+      return;
+    const plan = state.personalCarePlans.find(
+      (x) => x.patientId === patient.id && x.id === id && x.date === today(),
+    );
+    if (!plan || waitingFeedback(plan)) return;
+    modal(
+      t('反馈照护安排', 'Care task feedback'),
+      `<form id="care-feedback" class="v-stack" data-ui-form="careFeedback" data-date="${today()}" data-patient="${h(patient.id)}" data-id="${h(plan.id)}" data-version="${planVersion(plan)}">
+      <strong>${h(plan.time)} · ${h(plan.title)}</strong>
+      ${field(t('执行情况或想调整的地方', 'What happened or what would you like to change?'), ui.area('text', '', '', 'required maxlength="500"'))}
+      <small>${t('仅用于非紧急反馈。可在清单查看回复。', 'For non-urgent feedback only. Check this list for replies.')}</small></form>`,
+      'care-feedback',
+      t('提交反馈', 'Send feedback'),
+    );
+  };
+  forms.careFeedback = (form, v) => {
+    const patient = current();
+    if (
+      !editable(patient) ||
+      form.id !== 'care-feedback' ||
+      form.dataset.patient !== patient.id ||
+      !dialog.open
+    )
+      return;
+    if (form.dataset.date !== today()) return error(changed());
+    if (!v('text')) return error(t('请填写反馈。', 'Please enter your feedback.'), form.elements.text);
+    if (!noteOnPlan(state, patient, form.dataset.id, form.dataset.version, v('text')))
+      return error(
+        t(
+          '此项已有相同反馈或已更新，请查看清单。',
+          'Feedback already sent or task changed. Check your list.',
+        ),
+      );
+    legacyHooks.save();
+    dialog.close();
+    legacyHooks.render();
+    legacyHooks.toast(t('已提交，等待工作人员回复', 'Feedback sent for review'));
   };
   handlers['checklist-add'] = () => {
     const patient = current();
@@ -155,6 +213,12 @@ export function createChecklist(ui) {
   return function checklist(patient) {
     const [day] = checklistDays(state, patient);
     const canEdit = editable(patient);
+    const recentReplies = state.personalCarePlans.filter(
+      (plan) =>
+        plan.patientId === patient.id &&
+        plan.date < day.date &&
+        plan.reviews?.at(-1)?.at?.slice(0, 10) === day.date,
+    );
     clearTimeout(midnight);
     const next = Date.parse(day.date + 'T00:00:00+08:00') + 86400000;
     midnight = setTimeout(refreshDate, Math.max(0, next - Date.now() + 10));
@@ -164,6 +228,7 @@ export function createChecklist(ui) {
         <progress aria-label="${t('今日完成进度', 'Today’s progress')}" value="${day.done}" max="${day.rows.length}"></progress>
       </div>
       <ul class="care-items">${day.rows.map((row) => renderRow(row, canEdit)).join('')}</ul>
+      ${recentReplies.map((plan) => `<div><b>${t('往日安排的新回复', 'New reply to a past task')} · ${h(plan.date)} · ${h(plan.title)}</b>${careThread(plan, ui)}</div>`).join('')}
       <div class="v-between">${canEdit ? btn('plus', t('添加事项', 'Add task'), action('checklist-add'), 'soft') : ''}
       ${btn('time', t('往日清单', 'Past checklists'), action('checklist-history'), 'plain')}</div>
     </section>`;

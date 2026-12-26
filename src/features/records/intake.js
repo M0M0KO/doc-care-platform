@@ -1,4 +1,5 @@
 import { imagingKinds } from '../../config/imaging.js';
+import { assessmentWhen, compareAssessments } from '../assessments/visits.js';
 import { dialog } from '../../core/dom.js';
 import { currentRoute } from '../../core/navigation.js';
 import { legacyHooks } from '../../core/hooks.js';
@@ -80,7 +81,7 @@ function registerRecords(ui) {
   function series(c, type) {
     return state.assessments
       .filter((a) => a.patientId === c.patient.id && a.type === type)
-      .sort((a, b) => a.date.localeCompare(b.date));
+      .sort(compareAssessments);
   }
 
   function findings(c, kind) {
@@ -147,7 +148,10 @@ function registerRecords(ui) {
     if (['CRS-R', 'SECONDs'].includes(key)) {
       handlers.scale(key);
       const dateInput = document.querySelector('#assessment-record-form [name=date]');
-      if (dateInput) dateInput.value = f.elements.date.value;
+      if (dateInput) {
+        dateInput.value = f.elements.date.value;
+        dateInput.dispatchEvent(new Event('input'));
+      }
     } else handlers.entry(key);
   });
   function examCards(c) {
@@ -229,7 +233,7 @@ function registerRecords(ui) {
   function assessments(c) {
     const a = (staff() ? c.assessments : state.assessments.filter((r) => r.patientId === c.patient.id))
       .slice()
-      .sort((a, b) => a.date.localeCompare(b.date))
+      .sort(compareAssessments)
       .reverse();
     if (!staff())
       return a.length
@@ -238,7 +242,7 @@ function registerRecords(ui) {
             a
               .map(
                 (r) =>
-                  `<div class="v-line v-between"><span>${h(r.date)} · ${h(r.type)}</span>${btn('file', t('查看评分', 'View scores'), action('scale-detail', r.id))}</div>`,
+                  `<div class="v-line v-between"><span>${h(assessmentWhen(r))} · ${h(r.type)}</span>${btn('file', t('查看评分', 'View scores'), action('scale-detail', r.id))}</div>`,
               )
               .join(''),
             true,
@@ -249,7 +253,7 @@ function registerRecords(ui) {
       t('已有评估表 · CRS-R / SECONDs', 'Assessment scores · CRS-R / SECONDs'),
       `<p>${staff() ? t('选择要登记的评估。', 'Choose an assessment.') : t('照着专业报告填写。没有报告可以跳过。', 'Copy a professional report. Skip if you don’t have one.')}</p>
       <div class="v-row">${['CRS-R', 'SECONDs'].map((type) => btn('plus', type, action('scale', type), 'soft')).join('')}</div>
-      ${a.map((r) => `<div class="v-line v-between"><span>${h(r.type)} · ${h(r.date)}</span>${btn('file', r.reviewed ? t('已核对', 'Reviewed') : t('待核对', 'To check'), action('scale-detail', r.id))}</div>`).join('')}`,
+      ${a.map((r) => `<div class="v-line v-between"><span>${h(r.type)} · ${h(assessmentWhen(r))}</span>${btn('file', r.reviewed ? t('已核对', 'Reviewed') : t('待核对', 'To check'), action('scale-detail', r.id))}</div>`).join('')}`,
       false,
       'notes',
     );

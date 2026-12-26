@@ -3,6 +3,7 @@ import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { demoWorkspace, state } from '../../data/store.js';
 import { assessmentTotal, CRS_R_FIELDS } from '../assessments/scoring.js';
+import { assessmentWhen, compareAssessments } from '../assessments/visits.js';
 import { patientDailyRecords } from '../../legacy/companion.js';
 import { familyContext } from '../../legacy/portal.js';
 import { sourceDifference, openProfessionalWorkspace } from '../../legacy/professional.js';
@@ -119,7 +120,7 @@ function registerReports(ui) {
   }
   function overview(r, compact = false) {
     const scales = r.assessmentSnapshot || [],
-      crs = scales.filter((a) => a.type === 'CRS-R').sort((a, b) => a.date.localeCompare(b.date));
+      crs = scales.filter((a) => a.type === 'CRS-R').sort(compareAssessments);
     const signals = r.sources
       .filter((s) => s.group === 'mri')
       .map((s) => s.title + ' ' + (demoWorkspace ? s.text : ''))
@@ -175,12 +176,12 @@ function registerReports(ui) {
     const rows = r.assessmentSnapshot || [],
       parts = [];
     for (const type of ['CRS-R', 'SECONDs']) {
-      const all = rows.filter((x) => x.type === type).sort((a, b) => a.date.localeCompare(b.date));
+      const all = rows.filter((x) => x.type === type).sort(compareAssessments);
       if (!all.length) continue;
       const now = all.at(-1),
         before = all.at(-2);
       const display = (a) =>
-        `${h(a.date)} · ${h(assessmentLabel(a))}${a.reviewed ? '' : t('（待核对）', ' (pending review)')}`;
+        `${h(assessmentWhen(a))} · ${h(assessmentLabel(a))}${a.reviewed ? '' : t('（待核对）', ' (pending review)')}`;
       let note = '';
       if (before && type === 'CRS-R' && [now, before].every((a) => assessmentTotal(a) !== null)) {
         const names = ['Hearing', 'Vision', 'Movement', 'Oral / verbal', 'Communication', 'Arousal'];
@@ -262,8 +263,8 @@ function registerReports(ui) {
       const n = text.match(/\d+/)?.[0] || '';
       if (text.startsWith('本次资料中尚未包含'))
         return t(`暂未提供${missing.join('、')}。`, `Not provided yet: ${missing.join(', ')}.`);
-      if (text.startsWith('同患者其他日期'))
-        return t(text, `Check dates for ${n} assessment(s) from other visits.`);
+      if (text.startsWith('同患者其他日期') || text.includes('份量表未纳入'))
+        return t(text, `Check dates and visits for ${n} assessment(s) omitted from this report.`);
       if (text.startsWith('另有'))
         return t(text, `Check permission or visit details for ${n} other record(s).`);
       if (text.includes('仍需核对'))
@@ -280,7 +281,7 @@ function registerReports(ui) {
     const detail = [
       ...scales.map(
         (a) =>
-          `<article class="v-line"><b>${h(a.type)} · ${h(assessmentLabel(a))}</b><p>${h(a.date)} · ${h(label(a.source))} · ${h(ui.examinerLabel(a))} · ${a.reviewed ? t('已核对', 'Reviewed') : t('待核对', 'To check')}</p>${a.type === 'SECONDs' && state.assessments.some((x) => x.id === a.id && x.patientId === r.patientId && x.score === a.score && x.date === a.date) ? btn('file', t('查看行为记录', 'View observations'), action('scale-detail', a.id), 'soft') : ''}</article>`,
+          `<article class="v-line"><b>${h(a.type)} · ${h(assessmentLabel(a))}</b><p>${h(assessmentWhen(a))} · ${h(label(a.source))} · ${h(ui.examinerLabel(a))} · ${a.reviewed ? t('已核对', 'Reviewed') : t('待核对', 'To check')}</p>${a.type === 'SECONDs' && state.assessments.some((x) => x.id === a.id && x.patientId === r.patientId && (!x.visitId || x.visitId === r.visitId) && x.score === a.score && assessmentWhen(x) === assessmentWhen(a)) ? btn('file', t('查看行为记录', 'View observations'), action('scale-detail', a.id), 'soft') : ''}</article>`,
       ),
       ...outcomes.map(
         (o) =>
@@ -305,7 +306,7 @@ function registerReports(ui) {
   function available(c) {
     return (
       legacyHooks.informationSources(c.patient.id, c.visit.id, c.draft).sources.length > 0 ||
-      c.assessments.some((a) => inReportWindow(a, c.visit)) ||
+      c.assessments.some((a) => inReportWindow(a, c.visit, state.imaging.visits)) ||
       state.outcomeRecords.some((o) => o.patientId === c.patient.id && o.date <= c.visit.date)
     );
   }

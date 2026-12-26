@@ -4,6 +4,8 @@ import { legacyHooks } from '../../core/hooks.js';
 import { state } from '../../data/store.js';
 import { activeCareAlerts } from '../../legacy/care.js';
 import { updatePatientInformationReport } from '../../legacy/professional.js';
+import { assessmentVisit } from '../assessments/visits.js';
+import { inReportWindow } from '../reports/inputs.js';
 
 function registerForms(ui) {
   const {
@@ -178,28 +180,23 @@ function registerForms(ui) {
       dialog.open
     )
       return;
+    // Review may start in the team queue or a different visit from the one on screen.
     const assessment =
-      f.id === 'review-assessment-form' ? state.assessments.find((a) => a.id === f.dataset.id) : null;
-    const id = assessment?.patientId || f.elements.patient?.value,
-      day = assessment?.date || f.elements.date?.value;
-    if (!id || !day) return;
-    const c = ctx();
+      f.id === 'outcome-record-form' ? null : state.assessments.find((a) => a.id === f.dataset.id);
+    if (!assessment && f.id !== 'outcome-record-form') return;
+    const visit = assessment ? assessmentVisit(assessment, state.imaging.visits) : ctx().visit;
+    const id = assessment?.patientId || f.elements.patient?.value;
     if (
-      id === c.patient.id &&
-      (f.id === 'outcome-record-form' ? day <= c.visit.date : day === c.visit.date)
+      visit &&
+      id === visit.patientId &&
+      (assessment ? inReportWindow(assessment, visit) : f.elements.date?.value <= visit.date)
     ) {
-      updatePatientInformationReport(id, c.visit.id, '评估或随访记录更新');
+      updatePatientInformationReport(id, visit.id, '评估或随访记录更新');
       legacyHooks.save();
       legacyHooks.render();
     }
-    if (
-      !staff() &&
-      id === c.patient.id &&
-      f.id === 'assessment-record-form' &&
-      state.assessments.at(-1)?.patientId === id &&
-      state.assessments.at(-1)?.date === day
-    ) {
-      if (f.dataset.type === 'SECONDs') handlers['scale-detail'](state.assessments.at(-1).id);
+    if (!staff() && f.id === 'assessment-record-form' && id === state.portal.patientId) {
+      if (f.dataset.type === 'SECONDs') handlers['scale-detail'](assessment.id);
       else ui.openBrief(f.dataset.type);
     }
   });

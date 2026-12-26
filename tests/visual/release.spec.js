@@ -142,6 +142,15 @@ for (const width of [1440, 390]) {
               await both((page) => page.locator('[data-ui="case-tab"][data-val="timeline"]').click());
               await compare('患者时间轴');
             }
+            if (route === 'work-records') {
+              await both((page) => page.locator('#collection-board > summary').click());
+              await compare('采集总览');
+              await both((page) =>
+                page.locator('[data-ui="collection-edit"][data-val="clinical"]').click(),
+              );
+              await compare('临床登记');
+              await both((page) => page.keyboard.press('Escape'));
+            }
             if (route === 'work-calls') {
               await both((page) => page.locator('#call-calendar summary').click());
               await compare('随访日历');

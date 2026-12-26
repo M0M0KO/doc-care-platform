@@ -1,4 +1,4 @@
-import { workTime, validFuture } from '../features/staff/schedule.js';
+import { workTime, validFuture, timelineStamp } from '../features/staff/schedule.js';
 import { BASE_DATE } from '../core/constants.js';
 import { escapeHtml, dialog } from '../core/dom.js';
 import { legacyHooks } from '../core/hooks.js';
@@ -6,6 +6,7 @@ import { routeNames } from '../core/navigation.js';
 import { newCareId, companionNow } from '../core/records.js';
 import { state } from '../data/store.js';
 import { assessmentTotal, CRS_R_FIELDS, completeCrsr } from '../features/assessments/scoring.js';
+import { assessmentVisit } from '../features/assessments/visits.js';
 import { evaluateCareAlerts } from '../features/watch/alerts.js';
 import { pages, heading, metric, patientOptions, pendingPatients } from './dashboard.js';
 
@@ -642,6 +643,30 @@ document.addEventListener('submit', (event) => {
   }
   if (form.id === 'assessment-record-form') {
     const type = form.dataset.type;
+    const patientId = value('patient'),
+      visitId = value('visitId');
+    const active = state.portal.mode === 'staff' ? state.staffWorkspace : state.portal;
+    const date = value('date'),
+      time = value('time');
+    const stamp = time ? date + 'T' + time : date;
+    if (
+      !['CRS-R', 'SECONDs'].includes(type) ||
+      !patientId ||
+      !visitId ||
+      patientId !== active.patientId ||
+      visitId !== active.visitId ||
+      !assessmentVisit({ patientId, visitId }, state.imaging.visits) ||
+      date.length !== 10 ||
+      (time && time.length !== 5) ||
+      timelineStamp(stamp) !== stamp
+    ) {
+      legacyHooks.toast(
+        document.documentElement.lang === 'en'
+          ? 'Check the patient, visit and assessment date and time.'
+          : '请确认患者、所属访视及评估日期和时刻。',
+      );
+      return;
+    }
     const scores =
       type === 'CRS-R'
         ? Object.fromEntries(
@@ -649,12 +674,16 @@ document.addEventListener('submit', (event) => {
           )
         : {};
     const score = type === 'SECONDs' ? Number(value('score')) : null;
+    const id = newCareId('ASSESS', state.assessments);
+    form.dataset.id = id;
     state.assessments.push({
-      id: newCareId('ASSESS', state.assessments),
-      patientId: value('patient'),
+      id,
+      patientId,
+      visitId,
       type,
-      date: value('date'),
-      source: value('source'),
+      date,
+      ...(time ? { time } : {}),
+      source: state.portal.mode === 'staff' ? value('source') : '已有专业报告转录',
       examiner: value('examiner'),
       evidence: value('evidence'),
       notes: value('notes'),
@@ -684,6 +713,9 @@ document.addEventListener('submit', (event) => {
   }
   if (form.id === 'review-assessment-form') {
     const record = state.assessments.find((item) => item.id === form.dataset.id);
+    if (state.portal.mode !== 'staff' || !record || record.reviewed || !data.has('confirmed')) return;
+    const visit = assessmentVisit(record, state.imaging.visits);
+    if (visit) record.visitId = visit.id;
     record.reviewed = true;
     record.reviewer = value('reviewer');
     record.reviewDate = workTime().slice(0, 10);

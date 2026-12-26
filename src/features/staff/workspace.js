@@ -1,6 +1,8 @@
 import { createTimeline } from './timeline.js';
 import { registerFollowups } from './followups.js';
-import { eligible, followStatus, scheduledTime, workTime } from './schedule.js';
+import { registerCareReview } from './care-review-view.js';
+import { waitingFeedback } from './care-review.js';
+import { eligible, followStatus, scheduledTime } from './schedule.js';
 import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { listTools } from './lists.js';
@@ -24,7 +26,6 @@ function registerStaff(ui) {
     field,
     input,
     area,
-    date,
     modal,
     intro,
     empty,
@@ -36,7 +37,6 @@ function registerStaff(ui) {
     visits,
     stageTitle,
     stageButton,
-    plans,
     recent,
     reportPanel,
     examCards,
@@ -45,6 +45,7 @@ function registerStaff(ui) {
     outcomeName,
   } = ui;
   const { timeline, resetTimeline } = createTimeline(ui);
+  const careDesk = registerCareReview(ui);
   const queues = registerQueues(ui);
   const { taskRows, trackHandled, resetQueues } = queues;
   registerFollowups(ui, queues);
@@ -109,6 +110,9 @@ function registerStaff(ui) {
     updatePatients();
   });
   function patientRows() {
+    const feedback = new Set(
+      state.personalCarePlans.filter(waitingFeedback).map((plan) => plan.patientId),
+    );
     const counts = new Map(),
       q = pq.trim().toLowerCase();
     for (const task of staffTasks()) counts.set(task.patientId, (counts.get(task.patientId) || 0) + 1);
@@ -129,7 +133,7 @@ function registerStaff(ui) {
             .slice((pp - 1) * perPage, pp * perPage)
             .map((p) => {
               const count = counts.get(p.id) || 0;
-              return `<div class="v-line v-task">${pic('folder')}<div class="v-task-main"><div class="v-row"><strong>${h(ui.patientOption(p.id))}</strong>${count ? tag(t(`${count} 条待办`, `${count} open`), 'warm') : ''}</div>
+              return `<div class="v-line v-task">${pic('folder')}<div class="v-task-main"><div class="v-row"><strong>${h(ui.patientOption(p.id))}</strong>${count ? tag(t(`${count} 条待办`, `${count} open`), 'warm') : ''}${feedback.has(p.id) ? tag(t('照护反馈待回复', 'Care feedback pending'), 'warm') : ''}</div>
         <p>${h(label(p.sex))} · ${h(p.age)} ${t('岁', 'years')} · ${h(locationName(locationOf(p)))} · ${h(t(...statuses[followStatus(p)]))}</p></div>
         <div class="v-row task-actions">${btn('folder', t('打开档案', 'Open file'), action('patient', p.id), 'soft')}${btn('time', t('时间轴', 'Timeline'), action('timeline-open', p.id), 'plain')}${ui.admin() ? ui.reviewButton('family', p.id, '查看家属端', 'Family view', 'family') : ''}</div></div>`;
             })
@@ -233,7 +237,7 @@ function registerStaff(ui) {
     );
   }
   function recordPanel(c) {
-    return `${examCards(c)}${registry(c)}${assessments(c)}${assetViews(c)}
+    return `${ui.collectionBoard(c)}${examCards(c)}${registry(c)}${assessments(c)}${assetViews(c)}
       ${hint(t('保存文字后自动整理。照片和文件只登记信息。', 'Saving text updates the report. Files are listed only.'))}`;
   }
   register('work-records', () => {
@@ -279,10 +283,10 @@ function registerStaff(ui) {
           ${j.source ? `<p>${h(stageTitle(j.stage))} · ${h(t(j.source, label(j.source).replace(/^工作人员登记：/, 'Staff · ')))}</p>` : ''}
           ${j.contact ? `<p>${t('交接联系人', 'Handover contact')} · ${h(j.contact)}</p>` : ''}
           ${j.notes ? `<p>${h(j.notes)}</p>` : ''}
-          <div class="v-row">${eligible(p) ? btn('phone', t('电话随访', 'Log call'), action('follow', p.id), 'solid') : ''}${btn('calendar', t('出院交接', 'Handover'), action('journey', p.id))}${btn('plus', t('安排照护', 'Care plan'), action('plan'))}</div></section>
+          <div class="v-row">${eligible(p) ? btn('phone', t('电话随访', 'Log call'), action('follow', p.id), 'solid') : ''}${btn('calendar', t('出院交接', 'Handover'), action('journey', p.id))}${eligible(p) && ui.signedInStaff() ? btn('plus', t('安排照护', 'Care plan'), action('plan')) : ''}</div></section>
           ${ui.scheduleSummary(p)}
           ${c.tasks.length ? `<div class="v-box v-stack"><h2>${t('待办', 'Tasks')}</h2>${taskRows(c.tasks)}</div>` : ''}
-          ${plans(p.id)}${recent(p.id)}${history(c)}
+          ${careDesk(p)}${recent(p.id)}${history(c)}
           ${c.device ? `<div class="v-box v-between"><div class="v-task-lead">${pic('watch')}<div><b>${h(c.device.id)}</b><p>${c.device.wear.skinTemperature === null ? t('没有读数', 'No reading') : `${t('贴肤温度', 'Skin temperature')} · ${c.device.wear.skinTemperature} °C`}</p></div></div>${btn('watch', t('记录佩戴', 'Log wear'), action('simulate', c.device.id))}</div>` : ''}`
       }`;
   });
@@ -303,19 +307,6 @@ function registerStaff(ui) {
     );
   }
 
-  handlers.plan = () => {
-    if (!staff()) return;
-    modal(
-      t('安排照护', 'Add a care task'),
-      `<form id="personal-care-plan-form" class="v-stack">
-      ${field(t('要做什么？', 'What needs doing?'), input('title'))}
-      <div class="v-two">${field(t('日期', 'Date'), date('date', workTime().slice(0, 10)))}${field(t('时间', 'Time'), input('time', '', 'type="time" required'))}</div>
-      ${field(t('个人计划来源', 'Plan source'), input('source'))}${field(t('登记人', 'Recorded by'), input('operator'))}
-      ${hint(t('当天安排会显示在关联家属首页。', 'The linked family sees tasks on the day they are due.'))}</form>`,
-      'personal-care-plan-form',
-      t('保存安排', 'Save task'),
-    );
-  };
   const resetFilters = () => {
     resetPatients();
     resetQueues();

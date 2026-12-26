@@ -1,0 +1,130 @@
+#collection-board {
+  container-type: inline-size;
+}
+#collection-board > summary {
+  flex-wrap: wrap;
+}
+.cc-summary,
+.cc-visit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cc-visit {
+  justify-content: space-between;
+  background: var(--v-bg);
+  padding: 14px 16px;
+  border-radius: 14px;
+}
+.cc-visit small,
+.cc-row small {
+  display: block;
+  color: var(--muted);
+}
+.cc-head,
+.cc-row {
+  display: grid;
+  grid-template-columns: 1.25fr 1.3fr 1.1fr 1fr minmax(94px, auto);
+  gap: 6px 16px;
+  align-items: center;
+}
+.cc-head {
+  color: var(--muted);
+  font-weight: 600;
+  padding: 0 6px;
+}
+.cc-panel .cc-list {
+  margin: 0;
+  list-style: none;
+  padding: 0;
+}
+.cc-row {
+  border-top: 1px solid var(--line);
+  padding: 14px 6px;
+}
+.cc-panel .cc-row[hidden],
+#collection-editor [hidden] {
+  display: none;
+}
+.cc-row small.cc-reason {
+  grid-column: 1/-1;
+}
+.cc-row .cc-reason {
+  display: block;
+  color: #924713;
+  font-size: 0.95em;
+  margin-top: 4px;
+}
+.cc-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 222px), 1fr));
+  gap: 14px;
+}
+#collection-editor fieldset {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--line);
+  padding: 16px;
+  border-radius: 14px;
+  margin: 0;
+}
+#collection-editor legend {
+  font-weight: 700;
+  padding: 0 5px;
+}
+#collection-editor .cc-fields label:has(textarea) {
+  grid-column: 1/-1;
+}
+#collection-editor input {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#collection-editor input[type='checkbox'] {
+  width: 22px;
+}
+#collection-editor small {
+  color: var(--muted);
+}
+@container (max-width:800px) {
+  .cc-head {
+    display: none;
+  }
+  .cc-row {
+    grid-template-columns: 1fr auto;
+    gap: 5px 12px;
+    padding: 14px 0;
+  }
+  .cc-row > div {
+    grid-column: 1;
+  }
+  .cc-row > button {
+    grid-column: 2;
+    grid-row: 1/5;
+  }
+  .cc-row > div:nth-child(2),
+  .cc-row > div:nth-child(3) {
+    font-size: 0.92em;
+  }
+  .cc-row > div small {
+    display: inline-block;
+    margin-inline-start: 0.4em;
+  }
+}
+@container (max-width:480px) {
+  #collection-board .cc-summary {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .cc-row > div {
+    grid-column: 1/-1;
+  }
+  .cc-row > div:first-child {
+    grid-column: 1;
+  }
+  .cc-row > button {
+    grid-row: 1;
+    align-self: start;
+  }
+}

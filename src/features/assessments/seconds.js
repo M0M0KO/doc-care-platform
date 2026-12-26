@@ -1,4 +1,5 @@
 import { demoWorkspace, state } from '../../data/store.js';
+import { assessmentHistory, assessmentWhen, compareAssessments } from './visits.js';
 
 function createSeconds(ui) {
   const { h, t, staff, field, opt, more, hint, input, tag, assessmentLabel } = ui;
@@ -71,7 +72,7 @@ function createSeconds(ui) {
   }
   const phrase = (v) => (Array.isArray(v) ? t(...v) : v);
   function secondsTrend(records) {
-    const rows = records.filter((a) => a.type === 'SECONDs').sort((a, b) => a.date.localeCompare(b.date));
+    const rows = records.filter((a) => a.type === 'SECONDs').sort(compareAssessments);
     if (!rows.length) return '';
     const values = rows.map((a) =>
       Number.isInteger(a.score) && a.score >= 0 && a.score <= 8 ? a.score : null,
@@ -112,7 +113,9 @@ function createSeconds(ui) {
           unknown.push(
             name(i) +
               '（' +
-              (p.flag === b.flag ? t(...(flags[b.flag] || flags[0])) : describe(p) + ' → ' + describe(b)) +
+              (p.flag === b.flag
+                ? t(...(flags[b.flag] || flags[0]))
+                : describe(p) + ' → ' + describe(b)) +
               '）',
           );
         } else if (p.flag !== b.flag || p.count !== b.count || p.text !== b.text) {
@@ -131,18 +134,18 @@ function createSeconds(ui) {
             ? t('可对照的行为记录与上次一致。', 'Comparable observations were unchanged.')
             : t('两次没有可直接对照的行为记录。', 'No comparable observations for these visits.');
       return `<article class="sec-visit">
-        <div class="v-between"><b>${h(a.date)}${a.reviewed ? '' : '*'}</b><strong>${before ? score(values[k - 1]) + ' → ' : t('首次记录 · ', 'First record · ')}${score(values[k])}</strong></div>
-        ${before ? `<small>${t('对比上次', 'Compared with')} ${h(before.date)}${before.reviewed ? '' : '*'}</small>` : ''}
+        <div class="v-between"><b>${h(assessmentWhen(a))}${a.reviewed ? '' : '*'}</b><strong>${before ? score(values[k - 1]) + ' → ' : t('首次记录 · ', 'First record · ')}${score(values[k])}</strong></div>
+        ${before ? `<small>${t('对比上次', 'Compared with')} ${h(assessmentWhen(before))}${before.reviewed ? '' : '*'}</small>` : ''}
         ${note ? `<p>${h(note)}</p>` : changes.join('')}
         ${same.length ? `<small>${t('记录相同', 'Unchanged')} · ${same.join('、')}</small>` : ''}
         ${unknown.length ? `<small>${t('无法比较', 'Not comparable')} · ${h(unknown.join(' / '))}</small>` : ''}
       </article>`;
     });
-    const long = rows.length > 5 || rows[0].date.slice(0, 4) !== rows.at(-1).date.slice(0, 4);
+    const axis = ui.assessmentAxis(rows);
     return `<section class="crs-trend sec-trend">
       <h3>${t('SECONDs 评分与行为变化', 'SECONDs scores and observations')}</h3>
-      <small>${t('每个点代表一次评估，按先后顺序排列。', 'Each point is one assessment, in order.')}${long ? t(' 左右滑动查看更多日期。', ' Scroll for more dates.') : ''}${rows.some((a) => !a.reviewed) ? t(' * 待核对', ' * Pending review') : ''}</small>
-      <div ${long ? 'class="crs-long" tabindex="0"' : ''} style="--plot-min:${rows.length * 108 + 24}px"><div class="crs-graphs">${ui.scorePlot(rows, values, 'seconds', t('评分', 'Score'), 8)}</div></div>
+      <small>${axis.hint}${rows.some((a) => !a.reviewed) ? t(' * 待核对', ' * Pending review') : ''}</small>
+      <div ${axis.attributes}><div class="crs-graphs">${ui.scorePlot(rows, values, 'seconds', t('评分', 'Score'), 8)}</div></div>
       <h3>${t('每次有哪些变化？', 'What changed at each visit?')}</h3>
       ${visits.reverse().join('')}
       <small>${t('这里只比较原表记录。跳过或未记录的项目不计为未达到，评分变化请结合医生评估。', 'Skipped or missing items are not failed items. Discuss score changes with the care team.')}</small>
@@ -174,12 +177,10 @@ function createSeconds(ui) {
     const s = r.seconds || {},
       rows = s.items || [],
       professional = staff();
-    const records = state.assessments.filter((a) => a.patientId === r.patientId && a.date <= r.date);
-    const end = records.indexOf(r);
-    const history = records.filter((a, i) => a.date < r.date || i <= end);
-    const crs = records
+    const history = assessmentHistory(state.assessments, r);
+    const crs = history
       .filter((a) => a.type === 'CRS-R' && (Date.parse(r.date) - Date.parse(a.date)) / 86400000 < 7)
-      .sort((a, b) => b.date.localeCompare(a.date));
+      .reverse();
     const summary =
       phrase(s.summary) ||
       rows
@@ -201,7 +202,7 @@ function createSeconds(ui) {
         ${professional ? `<small>${h(t(item[2], item[3]))}</small>` : ''}</article>`;
         })
         .join('')}</div>
-      ${more(t('同期 CRS-R · 截至当天 7 日内', 'CRS-R · seven days ending on this date'), crs.map((a) => `<p class="v-line">${h(a.date)}　<b>${h(assessmentLabel(a))}</b> ${a.reviewed ? '' : tag(t('待核对', 'Pending'), 'warm')}</p>`).join('') || t('暂无同期记录', 'No records in this period'), true, 'file')}
+      ${more(t('同期 CRS-R · 截至本次评估 7 日内', 'CRS-R · seven days through this assessment'), crs.map((a) => `<p class="v-line">${h(assessmentWhen(a))}　<b>${h(assessmentLabel(a))}</b> ${a.reviewed ? '' : tag(t('待核对', 'Pending'), 'warm')}</p>`).join('') || t('暂无同期记录', 'No records in this period'), true, 'file')}
       ${hint(t('两种量表的分数不能直接换算。请与评估人员核对行为变化和评估条件。', 'The scores are not interchangeable. Discuss observations and testing conditions with the examiner.'))}
     </section>`;
   }

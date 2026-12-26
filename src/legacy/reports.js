@@ -6,6 +6,7 @@ import { newCareId } from '../core/records.js';
 import { state, selection } from '../data/store.js';
 import { canonicalReportInput, inReportWindow } from '../features/reports/inputs.js';
 import { assessmentTotal } from '../features/assessments/scoring.js';
+import { compareAssessments } from '../features/assessments/visits.js';
 import { scopeRequirements } from './care.js';
 import { heading, pages } from './dashboard.js';
 import { activeImagingPatient, assetMetadataGaps, agentsPage, imagingSelector } from './imaging.js';
@@ -36,7 +37,9 @@ legacyHooks.informationInputSignature = function (patientId, visitId, draft) {
     .map(({ previousRevisions, ...asset }) => asset)
     .sort((a, b) => a.id.localeCompare(b.id));
   const assessments = state.assessments
-    .filter((record) => record.patientId === patientId && inReportWindow(record, visit))
+    .filter(
+      (record) => record.patientId === patientId && inReportWindow(record, visit, state.imaging.visits),
+    )
     .slice()
     .sort((a, b) => a.id.localeCompare(b.id));
   const outcomes = state.outcomeRecords
@@ -217,9 +220,11 @@ function buildInformationReport(patientId, visitId, draft) {
   const visit = state.imaging.visits.find((item) => item.id === visitId && item.patientId === patientId);
   if (!patient || !visit) return null;
   const { sources, assets } = legacyHooks.informationSources(patientId, visitId, draft);
-  const assessments = state.assessments.filter(
-    (record) => record.patientId === patientId && inReportWindow(record, visit),
-  );
+  const assessments = state.assessments
+    .filter(
+      (record) => record.patientId === patientId && inReportWindow(record, visit, state.imaging.visits),
+    )
+    .sort(compareAssessments);
   const outcomes = state.outcomeRecords.filter(
     (record) => record.patientId === patientId && record.date <= visit.date,
   );
@@ -229,7 +234,7 @@ function buildInformationReport(patientId, visitId, draft) {
     sources.some((source) => source.group === group),
   );
   const sections = [];
-  const overview = `本次围绕${visit.label}整理已有资料，参考日期为${visit.date}。${groups.length ? `目前包含${groups.map((group) => groupNames[group]).join('、')}，共${sources.length}条资料来源。` : ''}${assessments.length ? `同日另有${assessments.length}份量表记录。` : ''}`;
+  const overview = `本次围绕${visit.label}整理已有资料，参考日期为${visit.date}。${groups.length ? `目前包含${groups.map((group) => groupNames[group]).join('、')}，共${sources.length}条资料来源。` : ''}${assessments.length ? `本次访视近 7 天内有${assessments.length}份量表记录。` : ''}`;
   sections.push({ title: '资料概况', paragraphs: [{ text: overview, sourceIds: [] }] });
   const clinical = sources.filter((source) => source.group === 'clinical');
   if (clinical.length)
@@ -291,11 +296,11 @@ function buildInformationReport(patientId, visitId, draft) {
       sourceIds: [],
     });
   const otherDateAssessments = state.assessments.filter(
-    (record) => record.patientId === patientId && !inReportWindow(record, visit),
+    (record) => record.patientId === patientId && !inReportWindow(record, visit, state.imaging.visits),
   );
   if (otherDateAssessments.length)
     checks.push({
-      text: `同患者其他日期另有${otherDateAssessments.length}份量表记录，时间关联待核对。`,
+      text: `另有${otherDateAssessments.length}份量表未纳入本次报告，请核对所属访视与日期。`,
       sourceIds: [],
     });
   if (!checks.length)

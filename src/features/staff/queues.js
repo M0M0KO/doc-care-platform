@@ -1,4 +1,5 @@
 import { activeDevices } from '../watch/alerts.js';
+import { assessmentWhen } from '../assessments/visits.js';
 import { createCalendar } from './calendar.js';
 import { createTeam } from './team.js';
 import { dueBucket, taskTiming, workTime, scheduledTime } from './schedule.js';
@@ -55,7 +56,7 @@ export function registerQueues(ui) {
     if (scale)
       return {
         title: t(`核对 ${scale.type}`, `Check ${scale.type}`),
-        why: [scale.date, ui.checkPrompt(scale) || label(scale.source)].join(' · '),
+        why: [assessmentWhen(scale), ui.checkPrompt(scale) || label(scale.source)].join(' · '),
         art: 'notes',
         do: 'scale-detail',
         id: scale.id,
@@ -586,6 +587,7 @@ export function registerQueues(ui) {
           )
         : '';
     return `${heading}${ui.staffCoordination(route)}${bar}${route === 'work-calls' ? calendar(tasks) : ''}${filters(route, tasks, filter, nLate)}
+      ${route === 'work-today' ? ui.collectionRequests(view(route).scope) : ''}
       <section class="v-box v-stack">
         <div class="v-between v-tools">
           ${clear}${overdue}${timeFilter}<span role="status" id="v-count">${count}</span>
