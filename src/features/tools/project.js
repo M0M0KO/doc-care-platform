@@ -1,3 +1,4 @@
+import { agentConsole } from '../agents/console.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { state } from '../../data/store.js';
 import { money, budgetSummary } from '../../legacy/dashboard.js';
@@ -100,6 +101,7 @@ function registerProject(ui) {
     register(
       route,
       () => `${intro(route, rows[0][0], ui.reviewButton('home', '', '管理首页', 'Admin home', 'home'))}
+    ${route === 'admin-assistants' ? agentConsole(ui) : ''}
     <div class="v-two">${rows.map(([art, cn, en, zhBody, enBody]) => `<article class="v-box v-task-lead">${pic(art)}<div><h2>${t(cn, en)}</h2><p>${t(zhBody, enBody)}</p></div></article>`).join('')}</div>
     ${route === 'admin-assistants' ? `${ui.controlSettings(true)}<div class="v-row">${btn('notes', t('查看分析准备情况', 'Check inputs'), ui.action('admin-view', 'analysis'))}${btn('file', t('打开综合报告', 'View reports'), ui.action('admin-view', 'reports'))}</div>` : ''}
     `,

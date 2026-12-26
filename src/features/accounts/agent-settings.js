@@ -1,3 +1,4 @@
+import { savedProfiles } from '../../services/agent-runtime.js';
 import { demoWorkspace } from '../../data/store.js';
 import { CareCloud } from '../../services/demo-cloud.js';
 import { hostedAgentEnabled, hostedRequest } from '../../services/hosted-agent.js';
@@ -137,7 +138,9 @@ export function registerAgentSettings(ui) {
       find('configure').disabled = busy || !state?.manageTicket;
       find('revoke').disabled = busy || paused || !state?.manageTicket || (!grant && !state?.ready);
       find('ping').disabled = busy || !usable || !state?.ticket;
-      find('family').disabled = busy || !usable || !grant;
+      find('family').disabled =
+        busy || !usable || !grant || (grant.agents && !grant.agents.family?.enabled);
+      find('agents').disabled = busy;
       find('fields').disabled = busy;
     }
 
@@ -286,6 +289,7 @@ export function registerAgentSettings(ui) {
         ...(!hosted && { baseURL: source === 'compatible' ? value('baseURL') : endpoints[source] }),
         model: file ? '' : value('model'),
         apiKey: file ? '' : value('apiKey'),
+        agents: savedProfiles(),
         limit: Number(value('limit')),
         expiresAt: expires.toISOString(),
         effort: value('effort'),
@@ -295,6 +299,9 @@ export function registerAgentSettings(ui) {
       run('configure', body);
     });
     find('ping').onclick = () => run('ping');
+    find('agents').onclick = () => {
+      if (active() && !busy) ui.handlers['admin-view']('assistants');
+    };
     find('family').onclick = () => {
       if (!active() || !demoWorkspace || CareCloud.active || !state?.grant || find('family').disabled)
         return;
@@ -334,12 +341,12 @@ export function registerAgentSettings(ui) {
     };
     const guide = hosted
       ? t(
-          '测试连接和家属 AI 问答共用次数，失败也计次，服务商可能计费。生成授权后，直接点「体验家属助手」，无需先测试连接。',
-          'Connection tests and family AI share your quota. Failed calls also count and fees may apply. After creating access, select “Try family AI”. A connection test is optional.',
+          '测试和所有智能体共用次数，失败也计次，服务商可能计费。授权后，可在账号管理切换到工作人员或志愿者体验。',
+          'Tests and agents share your quota. Failures count and may incur fees. Switch to staff or volunteer from Accounts after creating a grant.',
         )
       : t(
-          '试连、交班草稿与家属 AI 问答共用次数，每次调用扣 1 次，失败也计次，服务商可能计费。生成授权后可切到默认模拟家属体验。',
-          'Tests, drafts and family AI share a quota. Each request counts once, even on failure. Fees may apply. Create access to try the sample family account.',
+          '测试和所有智能体共用次数，每次调用扣 1 次，失败也计次，服务商可能计费。授权后可在账号管理切换角色。',
+          'Tests and agents share a quota. Each request counts once, even on failure. Fees may apply. Create access to try the sample family account.',
         );
     const privacy = hosted
       ? t(
@@ -364,6 +371,7 @@ export function registerAgentSettings(ui) {
         </div>
         <p class="v-muted">${guide}</p>
       </div>
+      <div class="v-between"><span class="v-muted">${t('下次授权启用 ' + Object.values(savedProfiles()).filter((x) => x.enabled).length + ' 个智能体。共享总额度，手动点击才会调用。', Object.values(savedProfiles()).filter((x) => x.enabled).length + ' agents on the next grant. Shared quota. Calls require an explicit action.')}</span>${btn('settings', t('管理智能体', 'Manage agents'), 'id="agent-agents"', 'soft')}</div>
       <fieldset id="agent-fields" class="v-stack" disabled>
         <legend>${t('生成临时授权', 'Create temporary access')}</legend>
         <div class="agent-grid">

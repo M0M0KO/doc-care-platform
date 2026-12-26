@@ -44,13 +44,15 @@ export function signReport(data, patientId, visitId, actor, submission) {
   const patient = data.patients.find((p) => p.id === patientId);
   if (!actor?.ref || !draft || patient.archivedAt || onLeave(data, actor.ref)) return 'access';
   if (submission.token !== draft.token || draft.current || !draft.ready.length) return 'outdated';
-  const { physician, brief, confirmed } = submission;
+  const { physician, brief, professional = '', confirmed } = submission;
   if (
     confirmed !== true ||
     !physician?.trim() ||
     !brief?.trim() ||
     physician.length > 60 ||
-    brief.length > 600
+    brief.length > 600 ||
+    typeof professional !== 'string' ||
+    professional.length > 12000
   )
     return 'review';
   const entry = {
@@ -62,6 +64,8 @@ export function signReport(data, patientId, visitId, actor, submission) {
     by: actor.ref,
     physician: physician.trim(),
     brief: brief.trim(),
+    // The reviewed professional note is separate from the explicitly shared brief.
+    ...(professional.trim() && { professional: professional.trim() }),
     reports: {
       zh: draft.rows,
       en: individualReports(data, patientId, visitId, 'en', { includeSnapshot: false }),

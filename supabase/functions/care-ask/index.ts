@@ -28,6 +28,13 @@ const store = {
         await tx`alter table care_agent.sessions enable row level security`;
         await tx`revoke all on table care_agent.sessions from public, anon, authenticated`;
       }
+      // Older grants have no agent-specific limits. Migrate only on issuance,
+      // under the same lock used for initial creation. Never persist prompts.
+      const [counter] = await tx`select 1 from pg_attribute
+        where attrelid = 'care_agent.sessions'::regclass
+          and attname = 'agent_used' and not attisdropped`;
+      if (!counter)
+        await tx`alter table care_agent.sessions add column agent_used jsonb not null default '{}'`;
       await tx`delete from care_agent.sessions where expires_at <= now()`;
       const rows = await tx`insert into care_agent.sessions (id, secret, cap, expires_at)
         select ${id}, ${secret}, ${limit}, ${expiresAt}::timestamptz
@@ -36,12 +43,17 @@ const store = {
     });
   },
   async get(id: string) {
-    const [row] = await sql`select secret, used from care_agent.sessions
+    // Accept grants from before the first issuance with the new code.
+    const [row] = await sql`select secret, used, to_jsonb(s)->'agent_used' as "agentUsed"
+      from care_agent.sessions s
       where id = ${id} and expires_at > now()`;
     return row;
   },
-  async claim(id: string, used: number) {
-    const [row] = await sql`update care_agent.sessions set used = used + 1
+  async claim(id: string, used: number, agentUsed?: Record<string, number>) {
+    // Both counts are committed in a single compare-and-increment. A stale
+    // per-agent snapshot can never overwrite a newer one at the same usage.
+    const counts = agentUsed ? sql`, agent_used = ${sql.json(agentUsed)}` : sql``;
+    const [row] = await sql`update care_agent.sessions set used = used + 1 ${counts}
       where id = ${id} and used = ${used} and used < cap and expires_at > now() returning used`;
     return row?.used;
   },

@@ -1,5 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { chatConfig } from './compatible-chat.mjs';
+import { limitedCall, policySnapshot } from './agent-policy.mjs';
 
 const presets = {
   openai: 'https://api.openai.com/v1',
@@ -73,7 +74,7 @@ export function createTrialAccess(readSettings, now = Date.now) {
       host: endpoint ? new URL(endpoint).host : grant?.host,
       issue,
       source,
-      grant: grant && { ...grant },
+      grant: grant && structuredClone(grant),
       manageTicket: sign(['manage', revision, source === 'file' ? config : null]),
       ticket: ready ? sign(['trial', revision, config, grant?.used]) : null,
     };
@@ -103,6 +104,8 @@ export function createTrialAccess(readSettings, now = Date.now) {
       return { error: '请检查输出上限和思考强度。' };
     const config = providerConfig(input, file);
     if (!config.ready) return { error: config.issue };
+    const policies = policySnapshot(input, config);
+    if (!policies) return { error: '请核对智能体配置、资料范围和提示词。' };
     forget();
     if (provider === 'file') pinned = sign(config);
     else credential = config;
@@ -118,32 +121,25 @@ export function createTrialAccess(readSettings, now = Date.now) {
       effort,
       host: new URL(config.endpoint).host,
       model: config.model,
+      ...policies,
     };
     expiry();
     return { cookie: 'careTrial=' + owner + '; Path=/api/trial; HttpOnly; SameSite=Strict' };
   }
 
-  function claim(task, ticket, ping = false) {
+  function claim(task, ticket, ping = false, agentId) {
     const config = current();
     if (!config.ready) return { error: config.issue };
     if (ticket !== sign(['trial', revision, config, grant?.used]))
       return { error: '配置或剩余次数已更改，请重新读取配置。' };
-    if (!grant) return { config, task };
+    if (!grant) return agentId ? { error: '请先生成临时授权。' } : { config, task };
+    const call = limitedCall(config, grant, task, ping, agentId);
+    if (call.error) return call;
     // Reserve before any I/O. A timed-out or failed call may still cost the provider.
     grant.used++;
+    if (call.agentUsed) grant.agentUsed = call.agentUsed;
     if (grant.used === grant.limit) forget();
-    return {
-      config,
-      task: {
-        ...task,
-        maxTokens: ping ? task.maxTokens : grant.maxTokens,
-        effort: ping
-          ? config.model === 'gpt-6-luna' || grant.provider === 'deepseek'
-            ? 'none'
-            : 'auto'
-          : grant.effort,
-      },
-    };
+    return { config: call.config, task: call.task };
   }
   function accepts(cookie = '') {
     return (

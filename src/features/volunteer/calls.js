@@ -1,3 +1,5 @@
+import { callSource, mountVolunteerAI } from './model.js';
+import { demoNames } from '../../demo/patients.js';
 import { recordRef } from '../../core/records.js';
 import {
   eligible,
@@ -305,6 +307,19 @@ export function createCalls(ui) {
     }
     finishRound(t('已退回工作人员', 'Returned to staff'));
   };
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) dialog.querySelector('.vol-ai')?.remove();
+  });
+  function roundActive(id) {
+    const who = identity().ref,
+      round = followId(patient(id));
+    return () =>
+      demoNames.has(id) &&
+      dialog.open &&
+      available(id) &&
+      identity()?.ref === who &&
+      followId(patient(id)) === round;
+  }
   handlers['vol-call'] = async (id) => {
     if (!available(id)) return;
     if (CareCloud.active && !(await CareCloud.verifyCall())) return legacyHooks.toast(syncHint());
@@ -313,11 +328,26 @@ export function createCalls(ui) {
       id,
       `<div class="v-stack">${pic('call')}<h2>${t('模拟电话随访', 'Practice call')}</h2>
     <p>${t('您好，我是照护平台的随访志愿者。现在方便接听电话吗？', 'Hello, I’m a volunteer calling from the care platform. Is now a good time to talk?')}</p>
-    <p>${t('仅模拟通话，未拨出电话。', 'No actual call is placed.')}</p></div>`,
+    <p>${t('仅模拟通话，未拨出电话。', 'No actual call is placed.')}</p><div id="vol-outline"></div></div>`,
       '',
       '',
       btn('notes', t('记录随访', 'Log call'), callAction('vol-note', id), 'solid'),
     );
+    mountVolunteerAI(ui, dialog.querySelector('#vol-outline'), 'outline', roundActive(id), () => {
+      const p = patient(id),
+        at = due(p);
+      const prompts = callPrompts(state, p, identity()).map((q) => guideQuestion(q, t));
+      const date = at
+        ? t('计划随访（北京时间）', 'Planned follow-up (UTC+8)') + ' · ' + scheduledTime(at)
+        : '';
+      const fallback = t(
+        '询问近期照护安排、需要的帮助和下次方便联系的时间。',
+        'Ask about recent care arrangements, support needs and a convenient time to call.',
+      );
+      return {
+        prompts: [date, ...(prompts.length ? prompts : [fallback])].filter(Boolean).slice(0, 10),
+      };
+    });
   };
   function note(id, callId = '', transfer = false) {
     if (!CareCloud.callsReady || !canCall(id, callId)) return;
@@ -352,6 +382,10 @@ export function createCalls(ui) {
       r,
     );
     mountCallGuide(form, ui, calls(patient(id))[0]);
+    if (!r)
+      mountVolunteerAI(ui, form, 'callnote', roundActive(id), (scopes) =>
+        callSource(form, resultLabel, t, scopes),
+      );
   }
   handlers['vol-note'] = (id, b) => note(id, b?.dataset.call);
   handlers['vol-transfer'] = (id) => note(id, '', true);

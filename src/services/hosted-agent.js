@@ -1,3 +1,5 @@
+import { agentDefinitions } from '../../scripts/care-agents.mjs';
+import { currentRoute } from '../core/navigation.js';
 import { CareCloud } from './demo-cloud.js';
 import { demoWorkspace } from '../data/store.js';
 
@@ -46,11 +48,17 @@ export async function hostedRequest(operation, data, ticket) {
   const op = operation || 'status';
   const session = sessionStorage.getItem('care.access.v2');
   const admin = session === 'demo-admin';
-  if (
-    !hostedAgentEnabled() ||
-    !(admin || session === 'demo-family') ||
-    (op !== 'status' && (op === 'family' ? admin : !admin))
-  )
+  const who = session?.slice(5);
+  const testing = admin && currentRoute() === 'admin-assistants';
+  const allowed =
+    op === 'status'
+      ? ['admin', 'staff', 'family', 'volunteer'].includes(who)
+      : op === 'family'
+        ? who === 'family' || testing
+        : op === 'agent'
+          ? testing || (['staff', 'volunteer'].includes(who) && agentDefinitions[data?.id]?.role === who)
+          : admin;
+  if (!hostedAgentEnabled() || !session?.startsWith('demo-') || !allowed)
     throw new Error('Inactive demo session');
   if (op === 'status' && !token)
     return Response.json({ source: 'paused', ready: false, manageTicket: 'manage' });
@@ -79,6 +87,12 @@ export async function hostedRequest(operation, data, ticket) {
     if ((op === 'revoke' && response.ok) || response.status === 410) {
       token = undefined;
       generation++;
+    }
+    if (!admin && result.grant?.agents) {
+      for (const [id, profile] of Object.entries(result.grant.agents)) {
+        if (agentDefinitions[id]?.role !== who) delete result.grant.agents[id];
+        else profile.prompt = '';
+      }
     }
     return Response.json(result, { status: response.status });
   } finally {

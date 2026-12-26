@@ -156,8 +156,18 @@ export function installAccessGuards({
               block();
           } else if (
             !el.closest(
-              '.family-profile summary,.vol-call-focus > summary,#vol-note,[form="vol-note"],#vol-return,[form="vol-return"],[data-action="close-dialog"]',
+              '.family-profile summary,.vol-call-focus > summary,#vol-outline,#vol-note,[form="vol-note"],#vol-return,[form="vol-return"],[data-action="close-dialog"]',
             )
+          )
+            block();
+          return;
+        }
+        if (el.closest('#agent-console')) {
+          if (
+            !admin() ||
+            reviewing() ||
+            currentRoute() !== 'admin-assistants' ||
+            (event === 'submit' && el.id !== 'policy-editor')
           )
             block();
           return;

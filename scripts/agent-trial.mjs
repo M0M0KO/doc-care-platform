@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { trials } from './trial-samples.mjs';
-import { familyQuestion } from './family-question.mjs';
+import { maxAgentBytes, prepareAgent, usageView } from './agent-policy.mjs';
 import { completeChat } from './compatible-chat.mjs';
 
 function settings() {
@@ -70,23 +70,24 @@ export function createTrialServer(readSettings = settings, now = Date.now) {
         return send(403, { error: '本次授权仅限设置它的浏览器。' });
       const status = () => send(200, { ...access.view(), trials });
       if (req.method === 'GET' && req.url === '/api/trial') return status();
-      if (req.method === 'GET' && req.url === '/api/trial/family') {
+      if (req.method === 'GET' && ['/api/trial/family', '/api/trial/agent'].includes(req.url)) {
         const { grant, ready, ticket, issue } = access.view();
-        return send(200, grant ? { grant, ready, ticket, issue } : { ready: false });
+        return send(200, grant ? { grant: usageView(grant), ready, ticket, issue } : { ready: false });
       }
       const match = /^\/api\/trial\/([a-z]+)$/.exec(req.url);
       if (req.method !== 'POST' || !match) return send(404, { error: '没有此测试项目。' });
       const name = match[1],
         ticket = req.headers['x-care-trial'];
       if (req.headers.origin !== 'http://' + host || !ticket) return deny();
+      const dynamic = name === 'agent' || name === 'family';
       if (
         name !== 'configure' &&
-        name !== 'family' &&
+        !dynamic &&
         (req.headers['transfer-encoding'] || Number(req.headers['content-length'] || 0) !== 0)
       )
         return deny();
       if (name === 'configure' || name === 'revoke') {
-        const input = name === 'revoke' ? null : await readInput(req);
+        const input = name === 'revoke' ? null : await readInput(req, maxAgentBytes);
         if (input === undefined) return send(400, { error: '请检查配置格式。' });
         if (busy) return send(409, { error: '请等待当前请求结束。' });
         if (!access.accepts(req.headers.cookie) || access.view().manageTicket !== ticket)
@@ -96,17 +97,48 @@ export function createTrialServer(readSettings = settings, now = Date.now) {
         res.setHeader('Set-Cookie', result.cookie);
         return status();
       }
-      const family = name === 'family';
-      if (!family && !Object.hasOwn(trials, name)) return send(404, { error: '没有此测试项目。' });
+      if (!dynamic && !Object.hasOwn(trials, name)) return send(404, { error: '没有此测试项目。' });
       let task = trials[name];
-      if (family) {
-        // Free-text questions require an explicit, browser-bound grant even with a local file.
-        task = familyQuestion(await readInput(req, 24576));
-        if (!access.accepts(req.headers.cookie) || !access.view().grant) return deny();
-        if (!task) return send(400, { error: '请只提交模拟患者的资料查询问题。' });
+      let agentId;
+      if (dynamic) {
+        // A local file alone never authorizes transmission of dynamic records.
+        const data = await readInput(req, name === 'family' ? 24576 : maxAgentBytes);
+        const { grant } = access.view();
+        if (!access.accepts(req.headers.cookie) || !grant) return deny();
+        if (!data) return send(400, { error: '请检查资料格式与长度。' });
+        const request = prepareAgent(name, data, grant);
+        if (request.error) return send(request.status, { error: request.error });
+        task = request.task;
+        agentId = request.agentId;
+      } else if (name === 'handoff' || name === 'gaps') {
+        const { grant } = access.view();
+        if (grant?.agents) {
+          // Do not let the original, fixed examples bypass a bound handover
+          // policy. These samples cannot be split without changing the preview.
+          agentId = 'handover';
+          const policy = grant.agents[agentId];
+          const scopes = ['care', 'scales', 'followup'];
+          if (name === 'gaps') scopes.push('wearable', 'reports', 'eeg', 'structural');
+          if (!policy?.enabled || scopes.some((scope) => !policy.scopes.includes(scope)))
+            return send(403, { error: '交班摘要未启用或未授权该示例需用的全部资料。' });
+          if (policy.prompt)
+            task = {
+              ...task,
+              messages: [
+                task.messages[0],
+                {
+                  role: 'user',
+                  content: JSON.stringify({
+                    records: task.messages[1].content,
+                    formatPreference: policy.prompt,
+                  }),
+                },
+              ],
+            };
+        }
       }
       if (busy) return send(409, { error: '已有测试进行中，请等它结束。' });
-      const call = access.claim(task, ticket, name === 'ping');
+      const call = access.claim(task, ticket, name === 'ping', agentId);
       if (call.error) return send(409, { ...call, refresh: true });
       const start = performance.now();
       busy = true;
@@ -117,7 +149,7 @@ export function createTrialServer(readSettings = settings, now = Date.now) {
           ...result,
           model: call.config.model,
           elapsed: Math.round(performance.now() - start),
-          ...(grant && { grant, ready, ticket: nextTicket, issue }),
+          ...(grant && { grant: usageView(grant), ready, ticket: nextTicket, issue }),
         });
       } finally {
         busy = false;

@@ -1,5 +1,11 @@
 import { chatConfig, completeChat } from '../../../scripts/compatible-chat.mjs';
-import { familyQuestion } from '../../../scripts/family-question.mjs';
+import {
+  limitedCall,
+  maxAgentBytes,
+  policySnapshot,
+  prepareAgent,
+  usageView,
+} from '../../../scripts/agent-policy.mjs';
 
 const origin = 'https://momokoyjt.top';
 const headers = {
@@ -14,7 +20,16 @@ const reply = (status, data) => Response.json(data, { status, headers });
 const reject = (status, error) => reply(status, { error, refresh: status === 410 || status === 409 });
 const unavailable = () => reject(410, '本页授权已结束，请重新生成。');
 const encoder = new TextEncoder();
-const encode = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+// The settings packet includes every locked policy. Account for the model
+// config, authenticated encryption and Base64 separately from request data.
+const maxPacketLength = Math.ceil((maxAgentBytes + 8192) / 3) * 4;
+function encode(bytes) {
+  const data = new Uint8Array(bytes);
+  let raw = '';
+  for (let start = 0; start < data.length; start += 8192)
+    raw += String.fromCharCode(...data.subarray(start, start + 8192));
+  return btoa(raw);
+}
 const decode = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const fingerprint = async (token) =>
   encode(await crypto.subtle.digest('SHA-256', encoder.encode(token)));
@@ -52,7 +67,7 @@ function validate(data) {
   const openai = provider === 'openai';
   if (
     (!openai && provider !== 'deepseek') ||
-    Object.keys(data).length !== 7 ||
+    Object.keys(data).length !== (Object.hasOwn(data, 'agents') ? 8 : 7) ||
     typeof apiKey !== 'string' ||
     apiKey.length < 8 ||
     apiKey.length > 1024 ||
@@ -79,6 +94,8 @@ function validate(data) {
     tokenField: openai ? 'max_completion_tokens' : 'max_tokens',
   });
   if (!config.ready) return;
+  const policies = policySnapshot(data, config);
+  if (!policies) return;
   return {
     config,
     grant: {
@@ -89,6 +106,7 @@ function validate(data) {
       maxTokens,
       effort,
       host: new URL(config.endpoint).host,
+      ...policies,
     },
   };
 }
@@ -111,11 +129,15 @@ async function readBody(request) {
   const chunks = [];
   for await (const bytes of request.body) {
     size += bytes.length;
-    if (size > 32768) return;
+    if (size > maxPacketLength + maxAgentBytes + 1024) return;
     chunks.push(bytes);
   }
   try {
-    return JSON.parse(await new Blob(chunks).text());
+    const body = JSON.parse(await new Blob(chunks).text());
+    if (Object.keys(body).some((key) => !['op', 'token', 'ticket', 'data'].includes(key))) return;
+    if (body.data !== undefined && encoder.encode(JSON.stringify(body.data)).length > maxAgentBytes)
+      return;
+    return body;
   } catch {
     return;
   }
@@ -128,7 +150,9 @@ export function createGateway(store, publicKey, ask = completeChat) {
     if (request.method !== 'POST' || !publicKey || request.headers.get('apikey') !== publicKey)
       return reject(403, '请从照护平台进入。');
     try {
-      const { op, token, ticket, data } = (await readBody(request)) || {};
+      const body = await readBody(request);
+      if (!body) return reject(400, '请检查请求格式与大小。');
+      const { op, token, ticket, data } = body;
       if (op === 'configure') {
         const settings = validate(data);
         if (!settings) return reject(400, '请核对服务商、模型、密钥、次数和未来 24 小时内的失效时间。');
@@ -138,39 +162,37 @@ export function createGateway(store, publicKey, ask = completeChat) {
           return reject(429, '可用授权已满，请稍后再试。');
         return reply(200, { ...summary(grant, 0), token: packet.token });
       }
-      if (typeof token !== 'string' || token.length > 4096 || token.length < 40) return unavailable();
+      if (typeof token !== 'string' || token.length > maxPacketLength || token.length < 40)
+        return unavailable();
       const id = await fingerprint(token);
       if (op === 'revoke') {
         await store.remove(id);
         return reply(200, { source: 'paused', ready: false, manageTicket: 'manage' });
       }
-      if (!['status', 'ping', 'family'].includes(op)) return reject(400, '无效操作。');
-      const task =
-        op === 'family'
-          ? familyQuestion(data)
-          : { messages: [{ role: 'user', content: 'Reply only OK.' }], maxTokens: 64 };
-      if (!task) return reject(400, '请仅用模拟记录提问，删去个人信息。');
+      if (!['status', 'ping', 'family', 'agent'].includes(op)) return reject(400, '无效操作。');
       const row = await store.get(id);
       if (!row) return unavailable();
       const { config, grant } = await open(token, row.secret);
+      if (grant.agents) grant.agentUsed = row.agentUsed || {};
       if (op === 'status') return reply(200, summary(grant, row.used));
       if (ticket !== String(row.used)) return reject(409, '余量已更新，请刷新授权。');
-      // Atomically claim one use before provider I/O. Replayed requests cannot spend it twice.
-      const used = await store.claim(id, row.used);
+      const ping = op === 'ping';
+      const prepared = ping
+        ? { task: { messages: [{ role: 'user', content: 'Reply only OK.' }] } }
+        : prepareAgent(op, data, grant);
+      if (prepared.error) return reject(prepared.status, prepared.error);
+      const call = limitedCall(config, grant, prepared.task, ping, prepared.agentId);
+      if (call.error) return reject(409, call.error);
+      // The monotonic global counter protects the entire agent-counter snapshot.
+      // On concurrent calls exactly one can claim this ticket before provider I/O.
+      const used = await store.claim(id, row.used, call.agentUsed);
       if (!used) return reject(409, '授权已变更，请刷新授权。');
+      if (call.agentUsed) grant.agentUsed = call.agentUsed;
       const start = Date.now();
-      const result = await ask(config, {
-        ...task,
-        maxTokens: op === 'ping' ? 64 : grant.maxTokens,
-        effort:
-          op === 'family'
-            ? grant.effort
-            : config.model === 'gpt-6-luna' || grant.provider === 'deepseek'
-              ? 'none'
-              : 'auto',
-      });
+      const result = await ask(call.config, call.task);
       return reply(result.error ? 502 : 200, {
-        ...summary(grant, used),
+        ...summary(usageView(grant), used),
+        model: call.config.model,
         ...result,
         elapsed: Date.now() - start,
       });

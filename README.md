@@ -112,9 +112,18 @@ npm run dev
 安装依赖后运行 `npm run agent:test`，打开 [本机系统设置](http://127.0.0.1:5186/platform/#admin-settings)，用演示管理员登录。也可先在 [交班测试](http://127.0.0.1:5186/) 预览两组虚构输入。两页同属本机测试服务。离线文件和普通静态构建不提供密钥输入框。
 
 1. 在「智能体模型与临时授权」选择 OpenAI、DeepSeek 或其他兼容接口。核对地址、模型名称后输入测试密钥。已有本机配置可选择「沿用本机配置」，不用再输入密钥，也无法把它转发到另一个地址。
-2. 设置调用上限和失效时间（本机时间，最长 30 天）。「更多生成设置」可指定思考强度和输出上限。点击「生成临时授权」不会调用模型。新授权替换当前授权。试连、交班草稿和家属 AI 问答共用次数，每次调用都计次，失败也计次。刷新管理页可查看余量，也可手动停用。
+2. 设置调用上限和失效时间（本机时间，最长 30 天）。「更多生成设置」可指定思考强度和输出上限。点击「生成临时授权」不会调用模型。新授权替换当前授权。试连、交班草稿和各智能体共用总次数，每次请求送达供应商前扣一次，失败也计次。刷新管理页可查看余量，也可手动停用。
 3. 选择「体验家属助手」会切换到默认模拟家属。勾选「用 AI 解读记录」，展开查看资料摘要，再输入问题或点快捷问题。也可以点「试问三类记录有哪些变化」填入示例问题后再发送。只有一次额度时可直接提问，跳过试连。
 4. 选择「打开交班测试」可单独试写两组预设的交班草稿。交班测试与家属助手都支持 Markdown。
+
+#### 本机多角色智能体
+
+本段适用于当前源码的本机测试服务。公开站点仍使用各自的已发布版本。
+
+1. 以演示管理员打开「智能体」，选择任务，设置开关、模型、思考强度、补充提示词、可读摘要、调用次数和单次输出上限。点「保存到下次授权」，再到「系统设置」生成临时授权。修改草案不改变已发出的授权。如需立即停止调用，在系统设置中停用当前授权。各项上限与总授权同时生效。
+2. 「测试与效果对比」按当前授权使用固定虚构样例，手动测试一次会占一次额度。页面可对照该任务最近两次成功结果。「调用记录与用量」在本标签页保留最近 100 条智能体请求的任务、模型、时间、耗时、供应商返回的用量和失败类别，日志不收录问题、资料正文、回复或密钥。
+3. 从「账号管理」进入工作人员端。在患者档案或报告打开「AI 患者问答与报告草稿」，核对将发送的文字摘要。DOC-0001 可试临床、量表、手环、EEG、功能 MRI 和 PET，DOC-0010 可试结构与弥散 MRI 的预置质控小结。摘要限定当前患者、访视及允许的来源，每类最多 10 条，整体限制约 18 KB。未发送原始影像、脑电文件或内部自由文本。医生审核时可以编辑两版草稿，填写模拟审核人并确认签发后，家属端只显示家属简报。
+4. 志愿者只能在本人负责的本轮模拟随访里生成提纲，或根据本次已填选项与获准的补充记录生成草稿。请核对后手动追加、提交，仍需工作人员审核。转交给工作人员的家属问题单独处理。家属问答同样受各项授权和余量限制。
 
 本机版与域名版家属 AI 都只对本地演示工作区的前九个样例家属开放。管理员只读预览、云端工作区和 GPT 演示站不提供模型问答。每次只发送本次问题与回答语言、当前访视的报告目录和通过核对的评估与示例检查要点、手环状态与当日模拟趋势、照护清单和近期观察摘要。仅提取选项、测量值和与预设案例原文完全一致的观察或检查摘要。自填长文本、原始文件、内部备注及聊天历史不随问题发送。请勿在问题中填写真实姓名、联系方式、病历或密钥。
 
@@ -183,6 +192,8 @@ Connection tests, the two handover scenarios at `/` and family AI questions shar
 浏览器测试在本机子路径 `/doc-care-platform/` 下运行，使用隔离会话和模拟接口，不访问线上模拟库。请勿在前端代码、构建产物或测试中加入数据库管理密钥、真实账号或患者数据。
 
 ## Development
+
+For the multi-role agent trial, run `npm run agent:test`. Set each agent’s scopes and limits under **Agent management**, then create a new grant in **System settings**. Settings are per tab. Individual caps and the shared allowance both apply. Each manual test uses one call. Only use fictional records. The local trial supports authorized text summaries, volunteer call drafts, and clinician review before releasing the family brief. Raw files are excluded. The public sites keep their published versions.
 
 Admins assign patients and monitor workload, handovers, overdue tasks and unanswered requests. Staff can delegate calls, review submissions, and hand over one or more tasks. The current owner remains responsible until the recipient accepts. Volunteers see assigned IDs and their own calls. Questions referred to staff are separate from internal notes. Families can request a callback or a new time, read replies, ask follow-up questions and view their care history.
 

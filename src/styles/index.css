@@ -25,6 +25,8 @@
 @import './checklist.css';
 @import './collection.css';
 @import './agents.css';
+@import './agent-console.css';
+@import './staff-assist.css';
 @import './guided-review.css';
 @import './learning.css';
 @import './wearable.css';

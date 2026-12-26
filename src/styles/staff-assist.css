@@ -1,0 +1,61 @@
+#staff-assistant {
+  overflow-wrap: anywhere;
+  background: #fff;
+  border-color: #c9e5db;
+}
+#staff-assistant > summary {
+  color: #105f52;
+}
+#staff-assistant .staff-task-line {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+#staff-assistant .staff-task-line label {
+  flex: 1 1 17rem;
+}
+#staff-assistant p,
+#staff-assistant ul {
+  margin-block: 0;
+}
+#staff-assistant .v-between small {
+  flex: 1 1 18rem;
+  color: var(--muted);
+}
+#staff-evidence {
+  border-radius: 14px;
+  background: #eff7f4;
+}
+#staff-evidence summary {
+  padding: 12px 16px;
+  font-weight: 650;
+  cursor: pointer;
+  color: var(--primary);
+}
+#staff-evidence > div {
+  padding: 0 16px 14px;
+  display: grid;
+  gap: 8px;
+}
+#staff-evidence ul {
+  padding-inline-start: 1.2em;
+}
+#staff-result:not([hidden]) {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+#agent-sign textarea[name='professional'] {
+  min-height: 12rem;
+}
+@media (max-width: 540px) {
+  #staff-assistant .staff-task-line label {
+    flex-basis: 100%;
+  }
+  #staff-assistant :is(#staff-generate, #staff-apply) {
+    width: 100%;
+  }
+}

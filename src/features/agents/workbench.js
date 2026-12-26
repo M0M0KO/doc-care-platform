@@ -3,7 +3,9 @@ import { releaseKey } from '../staff/care-review-sources.js';
 import { openCareDecisions, sourceKey } from '../staff/care-review.js';
 import { state } from '../../data/store.js';
 import { dialog } from '../../core/dom.js';
+import { renderMarkdown } from '../../ui/markdown.js';
 import { compose, contrast, signReport, signedReports, synthesis } from './releases.js';
+import { installStaffAssistant } from './staff-assist.js';
 
 export function registerAgents(ui) {
   const { h, t, btn, action, field, area, input, tick, tag, icon, modal, error, handlers, forms } = ui;
@@ -43,7 +45,9 @@ export function registerAgents(ui) {
     return `<details class="agent-changes"><summary>${t('对比上次签发', 'Compare with previous release')} · ${h(delta.map((x) => x.after.title).join(' / '))}</summary>${diff}</details>`;
   }
   function stamp(entry) {
-    return `<p>${t('模拟医生审核', 'Simulated clinician review')} · ${h(entry.physician)} · ${h(entry.at.replace('T', ' '))} UTC+8</p><div class="agent-brief"><b>${t('家属简报', 'Family brief')}</b><p>${h(entry.brief)}</p></div>`;
+    return `<p>${t('模拟医生审核', 'Simulated clinician review')} · ${h(entry.physician)} · ${h(entry.at.replace('T', ' '))} UTC+8</p>
+      ${entry.professional ? `<section class="agent-section"><h3>${t('专业版 · 仅供团队查阅', 'Professional note · Team only')}</h3><div class="assistant-md">${renderMarkdown(entry.professional)}</div></section>` : ''}
+      <div class="agent-brief"><b>${t('家属简报', 'Family brief')}</b><p>${h(entry.brief)}</p></div>`;
   }
   const title = (v) => t(`第 ${v} 版`, `Version ${v}`);
   const synthesisName = () => t('智能体综合报告', 'Combined agent report');
@@ -86,6 +90,7 @@ export function registerAgents(ui) {
     return d ? { ...d, patient, visit } : null;
   }
   const canSign = (d) => !d.current && d.ready.length > 0 && ui.signedInStaff() && !d.patient.archivedAt;
+  installStaffAssistant(ui, { staffContext, canSign, review });
   const reviewBtn = () =>
     btn('check', t('医生审核', 'Clinician review'), action('agent-review'), 'solid');
 
@@ -125,7 +130,7 @@ export function registerAgents(ui) {
     const other = rows.filter((x) => x.status !== 'ready');
     const card = (x) =>
       `<div class="agent-card" data-agent="${h(x.key)}"><div class="v-between"><b>${h(x.title)}</b>${tag(status(x), 'quiet')}</div><p class="v-muted">${h(x.summary)}</p>${btn('file', t('单项报告', 'Individual report'), action('agent-open', x.key) + ' aria-label="' + h(x.title + ' · ' + t('单项报告', 'Individual report')) + '"', 'soft')}</div>`;
-    return `<details id="agent-workspace" class="v-box agency" ${expanded ? 'open' : ''}><summary class="v-between"><strong>${icon('chart')}${t('多模态智能体', 'Multimodal agents')} · ${ready.length} ${t('项可用', 'available')}</strong><span>${tag(current ? t('已签发', 'Released') : history.length ? t('有更新，待审核', 'Changes to review') : t('模拟草稿', 'Demo draft'), current ? '' : 'warm')}<span class="agent-arrow" aria-hidden="true"></span></span></summary>
+    return `${ui.staffAssistant(d)}<details id="agent-workspace" class="v-box agency" ${expanded ? 'open' : ''}><summary class="v-between"><strong>${icon('chart')}${t('多模态智能体', 'Multimodal agents')} · ${ready.length} ${t('项可用', 'available')}</strong><span>${tag(current ? t('已签发', 'Released') : history.length ? t('有更新，待审核', 'Changes to review') : t('模拟草稿', 'Demo draft'), current ? '' : 'warm')}<span class="agent-arrow" aria-hidden="true"></span></span></summary>
     <div class="v-stack"><span class="v-muted">${warning()}</span>${overview(rows)}${changes(d.changes)}
     <div class="v-row">${ready.length ? btn('file', synthesisName() + ' · ' + title(version), action('agent-open', 'all'), 'soft') : ''}${canSign(d) ? reviewBtn() : ''}${current ? careButton(d, d.latest) : ''}</div>
     <div class="agent-grid">${ready.map(card).join('')}</div>
@@ -176,13 +181,19 @@ export function registerAgents(ui) {
   }
   let preview = null,
     approval = null;
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    approval = null;
+    preview = null;
+    dialog.querySelector('#agent-sign, #agent-document')?.remove();
+  });
   function open(key, v = '') {
     const r = report(key, v);
     if (!r) return;
     preview = { key, v, token: r.d.token };
     modal(
       r.name,
-      r.body,
+      `<div id="agent-document">${r.body}</div>`,
       '',
       '',
       ui.signedInStaff()
@@ -206,28 +217,34 @@ export function registerAgents(ui) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1500);
   };
-  handlers['agent-review'] = () => {
+  handlers['agent-review'] = () => review();
+  function review(drafts) {
     const d = staffContext();
     if (!d || !canSign(d)) return;
-    approval = d.token;
+    approval = { token: d.token, valid: drafts?.valid };
     modal(
       t('医生审核与签发', 'Clinician review and release'),
       `<form class="v-stack" id="agent-sign" data-ui-form="agentSign"><b>${h(ui.patientOption(d.patient.id))} · ${h(d.date)} · ${title(d.version)}</b>
     ${overview(d.rows)}${changes(d.changes)}
     ${ui.more(t('核对各项依据', 'Review source details'), d.ready.map(section).join(''), false, 'folder')}
+    ${drafts ? ui.hint(t('已带入 AI 草稿。请对照原始资料修改，仅家属简报会分享给家属。', 'AI drafts included. Verify and edit before release. Only the family brief will be shared.'), true) : ''}
     ${field(t('审核医生（模拟）', 'Reviewing clinician (demo)'), input('physician', '', 'required maxlength="60"'))}
-    ${field(t('给家属的简报', 'Message for the family'), area('brief', '', t('用日常语言说明观察到的变化、局限和照护安排。', 'Describe observations, limitations and next care steps in plain language.'), 'required maxlength="600"'))}
-    ${tick('confirm', t('我已核对纳入的资料和简报，确认模拟签发。', 'I checked the included sources and family brief for this simulated release.'))}
-    <span class="v-muted">${warning()}</span></form>`,
+    ${drafts?.professional ? field(t('专业版 · 仅供团队查阅（可删去）', 'Professional note · Team only (optional)'), area('professional', drafts.professional, '', 'maxlength="12000"')) : ''}
+    ${field(t('给家属的简报（限 600 字）', 'Message for the family (up to 600 characters)'), area('brief', drafts?.brief || '', t('用日常语言说明观察到的变化、局限和照护安排。', 'Describe observations, limitations and next care steps in plain language.'), 'required maxlength="600"'))}
+    ${tick('confirm', t('我已核对资料和本次签发内容，确认模拟签发。', 'I checked the sources and all text for this simulated release.'))}
+    <span class="v-muted">${drafts ? t('模型仅使用文字摘要，未运行原始数据分析。', 'Only text summaries were used. No raw analysis was run.') : warning()}</span></form>`,
       'agent-sign',
       t('签发家属简报', 'Release family brief'),
     );
-  };
+  }
   forms.agentSign = (form, val) => {
     const d = staffContext();
     if (!dialog.open || form.id !== 'agent-sign' || !d || !canSign(d) || !approval) return;
+    if (approval.valid && !approval.valid())
+      return error(t('资料或权限已变，请重新核对。', 'Records or access changed. Check again.'));
     const result = signReport(state, d.patient.id, d.visit.id, ui.signedInStaff(), {
-      token: approval,
+      token: approval.token,
+      professional: val('professional'),
       physician: val('physician'),
       brief: val('brief'),
       confirmed: val('confirm') === 'on',
