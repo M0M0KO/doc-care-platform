@@ -140,6 +140,7 @@ export function registerAudit(ui) {
     for (const r of state.serviceRequests)
       if (r.acceptedAt)
         add('checks', r.patientId, { at: r.acceptedAt, by: r.acceptedBy, event: 'claim' });
+    for (const r of ui.researchActivity?.() || []) add('records', '', r, r.title, r.detail);
     return entries
       .reverse()
       .filter((x) => scope === 'all' || scope === x.category)

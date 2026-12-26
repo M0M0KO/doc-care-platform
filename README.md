@@ -2,15 +2,19 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-自有域名第 59 版 · 中文 / English · GPT 演示站保留第 52 版
+自有域名第 60 版 · 中文 / English · GPT 演示站保留第 52 版
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
-仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 59 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
+仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 60 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
 
-This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v59. The GPT demo remains on v52.
+This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v60. The GPT demo remains on v52.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+工作人员在患者档案下查看「长期恢复历程」并记录阶段结局，家属可看已核对量表的跨访视趋势和明确分享的小结。管理员在「多中心研究」筛选内置模拟访视，查看质控与时间跨度，单次授权后可下载去标识清单。研究设置、队列和授权日志仅保留在当前标签页。
+
+Staff can record follow-up milestones. Families see checked longitudinal assessments and explicitly shared updates. The admin research view includes demo centers, cohorts, quality, collection intervals and single-use export approval. Research metadata and audit events stay in the current tab.
 
 「手表监测」支持设备流转、日周月趋势、模拟心率、PPG、活动和贴肤温度，以及缺测、补传与时间对照。手环报告按已结束的访视日与已核对的检查时段生成。样本全部为虚构数据，不连接真实设备。
 
@@ -20,9 +24,9 @@ The wristband demo covers device assignment, gaps, backfill, daily to monthly vi
 
 The observation lesson includes a silent bilingual example and practice. A checklist guide, volunteer prompts and professional review connect observations to care tasks without scoring them.
 
-「分析工具」与「综合报告」按访视汇总已核对的各模态资料，可下载单项和综合报告，比较签发版本。新增量表会刷新草稿。工作人员可模拟医生审核，家属仅收到确认后的简报。既有资料汇总独立更新。
+第 10 位模拟患者提供单独的预置 MRI 处理示例。原始文件不会被读取或计算。「分析工具」与「综合报告」按访视汇总已核对的各模态资料，可下载单项和综合报告，比较签发版本。新增量表会刷新草稿。工作人员可模拟医生审核，家属仅收到确认后的简报。既有资料汇总独立更新。
 
-Visit-based agent drafts use preset examples and checked sources only. No raw signal or image analysis runs. Staff can compare and download reports and simulate clinician sign-off. Only released briefs are shown to families alongside the existing record summary.
+Case 10 includes a separate preset MRI workflow. Visit-based agent drafts use preset examples and checked sources only. No raw signal or image analysis runs. Staff can compare and download reports and simulate clinician sign-off. Only released briefs are shown to families alongside the existing record summary.
 
 ## 采集与照护
 

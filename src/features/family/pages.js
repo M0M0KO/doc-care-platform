@@ -104,7 +104,7 @@ function registerFamily(ui) {
       ${ui.familyRecent(c)}
       ${ui.careShelf()}
       ${j.contact || j.stage === 'discharge' ? `<div class="v-box v-between"><div><h2>${icon('family')}${t('出院交接', 'Going home')}</h2><p>${j.contact ? `${t('联系人', 'Contact')} · ${h(j.contact)}` : t('和团队确认照护计划、手表和下次联系。', 'Check your plan, watch and next call with the team.')}</p></div>${btn('phone', t('找工作人员', 'Get help'), go('care-help'), 'soft')}</div>` : ''}
-      ${ui.familyJourney(c)}`;
+      ${ui.recovery(c.patient)}${ui.familyJourney(c)}`;
   });
   const observations = [
     ['眼睛睁开过', 'eye'],

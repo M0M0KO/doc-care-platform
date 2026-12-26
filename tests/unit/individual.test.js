@@ -220,3 +220,34 @@ test('演示书面报告严格匹配原文并按模态摘录，手环快照不�
   d.patients[0].device = '';
   assert.equal(find(d, 'wear').status, 'missing');
 });
+
+test('独立仿真 MRI 示例不会在修改记录或登记其他文件后继续给出预置分析', () => {
+  const d = initialState();
+  d.sampleTasksAdded = true;
+  const p = 'DOC-0010',
+    v = 'VIS-DOC-0010-01';
+  const images = () => individualReports(d, p, v).filter((x) => x.mode === 'sample' && x.key !== 'wear');
+  assert.equal(images().length, 5);
+  assert.match(
+    images()
+      .find((x) => x.key === 'diffusion')
+      .findings.join(' '),
+    /62 个/,
+  );
+  d.fileSubmissions.push({
+    patientId: p,
+    visitId: v,
+    kind: 'diffusion',
+    date: '2026-11-17',
+    id: 'other-file',
+    name: 'file.nii',
+  });
+  assert.ok(!images().some((x) => x.key === 'diffusion'));
+  assert.ok(
+    saveCollection(d, p, v, 't2', { qc: 'fail', reason: '核对时发现错误' }, 'staff', '2026-12-01T10:00')
+      .ok,
+  );
+  assert.ok(!images().some((x) => x.key === 't2'));
+  d.sampleTasksAdded = false;
+  assert.equal(images().length, 0);
+});

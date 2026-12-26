@@ -15,6 +15,7 @@ export function isManagementRoute(route) {
     'admin-settings',
     'admin-team',
     'admin-stats',
+    'admin-research',
     'admin-log',
     'admin-patients',
   ].includes(route);

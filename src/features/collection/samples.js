@@ -3,6 +3,39 @@ import { defaultStaffRef, secondStaffRef } from '../staff/ownership.js';
 // Only the original demo visit with its matching synthetic observation is eligible.
 // Never insert sample records into the clinical, imaging or assessment source arrays.
 export function collectionSample(data, patient, visit, draft) {
+  // A separate synthetic acquisition, independent of the original nine histories.
+  if (
+    data.sampleTasksAdded === true &&
+    patient.id === 'DOC-0010' &&
+    visit.id === 'VIS-DOC-0010-01' &&
+    visit.date === '2026-11-17' &&
+    patient.enrolled === visit.date &&
+    patient.records?.[0]?.text === '完成演示档案登记与资料授权记录'
+  ) {
+    const scans = {
+      t1: ['13:00', '13:06'],
+      t2: ['13:08', '13:13'],
+      diffusion: ['13:15', '13:26'],
+      rest: ['13:28', '13:38'],
+      asl: ['13:40', '13:46'],
+    };
+    return {
+      rows: Object.fromEntries(
+        Object.entries(scans).map(([key, [start, end]]) => [
+          key,
+          {
+            plan: 'required',
+            start: visit.date + 'T' + start,
+            end: visit.date + 'T' + end,
+            raw: true,
+            derived: true,
+            qc: 'pass',
+            presetScan: true,
+          },
+        ]),
+      ),
+    };
+  }
   const index = Number(patient.id.slice(-1));
   if (
     !data.sampleTasksAdded ||

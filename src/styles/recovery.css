@@ -1,0 +1,53 @@
+.milestones {
+  overflow-wrap: anywhere;
+}
+.milestones > summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.55rem;
+  list-style: none;
+}
+.milestones > summary::-webkit-details-marker {
+  display: none;
+}
+.milestones > summary strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 1.1rem;
+}
+.milestones summary .recovery-mark::after {
+  content: '⌄';
+  font-size: 1.2rem;
+  margin-left: 0.45rem;
+}
+.milestones[open] summary .recovery-mark::after {
+  content: '⌃';
+}
+.milestones > .v-stack {
+  margin-top: 1rem;
+}
+.recovery-list {
+  display: grid;
+  gap: 0.9rem;
+  padding: 0;
+  margin: 0.15rem 0;
+  list-style: none;
+}
+.recovery-list li {
+  padding: 0.85rem 1rem 0.9rem 1.25rem;
+  border-left: 4px solid #57ae96;
+  background: #f2f9f6;
+  border-radius: 0 1rem 1rem 0;
+}
+.recovery-list p {
+  margin: 0.35rem 0;
+  white-space: pre-wrap;
+}
+.milestones .v-more {
+  max-width: 100%;
+  min-width: 0;
+}

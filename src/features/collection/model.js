@@ -171,10 +171,12 @@ function projection(data, patient, visit, register) {
   );
   const rows = collectionKeys.map((key) => {
     const sources = byKey[key].sort(order);
+    const preset = sample?.rows[key];
+    const seed = preset?.presetScan && sources.length ? undefined : preset;
     const checked = sources.length > 0 && sources.every((s) => s.level === 'assessment' && s.verified);
     const row = {
       key,
-      sample: !!sample?.rows[key],
+      sample: !!seed,
       plan: 'unknown',
       plannedAt: '',
       date: '',
@@ -187,7 +189,7 @@ function projection(data, patient, visit, register) {
       note: '',
       task: false,
       history: [],
-      ...sample?.rows[key],
+      ...seed,
       ...register.rows?.[key],
     };
     row.history = row.history.map((entry) => ({ ...entry }));

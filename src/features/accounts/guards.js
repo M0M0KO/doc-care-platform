@@ -161,6 +161,10 @@ export function installAccessGuards({
           if (!admin() || currentRoute() !== 'admin-settings') block();
           return;
         }
+        if (op?.startsWith('research-') || el.closest('[data-research]')) {
+          if (!admin() || currentRoute() !== 'admin-research' || event === 'submit') block();
+          return;
+        }
         if (event === 'submit') {
           if (
             (!role && el.id !== 'account-login') ||

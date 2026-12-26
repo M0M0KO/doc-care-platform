@@ -27,6 +27,7 @@ function createNavigation({ t, h, staff, home, action, btn, go }, { reviewing, a
         'admin-team': 'team',
         'admin-log': 'log',
         'admin-stats': 'stats',
+        'admin-research': 'research',
         'admin-patients': 'patients',
       }[currentRoute()] || 'staff';
     const links = [['home', '管理首页', 'Home', 'home', ''], ...adminSections];
@@ -37,7 +38,7 @@ function createNavigation({ t, h, staff, home, action, btn, go }, { reviewing, a
     return (
       toggle +
       railFrame(
-        `<nav class="v-width v-navigation family-nav management-nav" aria-label="${t('管理功能', 'Administration')}">${links.map(([id, cn, en, art, tone]) => `<button type="button" class="bg-${tone}" ${action('admin-view', id)} ${active === id ? 'aria-current="page"' : ''}>${['home', 'staff', 'team', 'chart', 'notes', 'settings'].includes(art) ? icon(art) : pic(art)}<span>${t(cn, en)}</span></button>`).join('')}</nav>`,
+        `<nav class="v-width v-navigation family-nav management-nav" aria-label="${t('管理功能', 'Administration')}">${links.map(([id, cn, en, art, tone]) => `<button type="button" class="bg-${tone}" ${action('admin-view', id)} ${active === id ? 'aria-current="page"' : ''}>${['home', 'staff', 'team', 'chart', 'database', 'notes', 'settings'].includes(art) ? icon(art) : pic(art)}<span>${t(cn, en)}</span></button>`).join('')}</nav>`,
       )
     );
   }

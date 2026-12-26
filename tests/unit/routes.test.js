@@ -50,6 +50,7 @@ const accessible = {
     'admin-team',
     'admin-patients',
     'admin-stats',
+    'admin-research',
     'admin-log',
   ],
 };

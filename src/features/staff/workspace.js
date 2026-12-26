@@ -278,13 +278,13 @@ function registerStaff(ui) {
           : tab === 'data'
             ? recordPanel(c)
             : tab === 'report'
-              ? `${reportPanel(c)}${btn('edit', t('补充资料', 'Add records'), action('case-tab', 'data'), 'soft')}`
+              ? `${ui.agentWorkspace(c)}${reportPanel(c)}${btn('edit', t('补充资料', 'Add records'), action('case-tab', 'data'), 'soft')}`
               : `<section class="v-box v-stack"><div class="v-between"><h2>${h(label(p.sex))} · ${p.age} ${t('岁', 'years')} · ${h(label(p.setting))}</h2>${tag(outcomeName(p.vitalStatus), 'quiet')}</div>
           ${j.source ? `<p>${h(stageTitle(j.stage))} · ${h(t(j.source, label(j.source).replace(/^工作人员登记：/, 'Staff · ')))}</p>` : ''}
           ${j.contact ? `<p>${t('交接联系人', 'Handover contact')} · ${h(j.contact)}</p>` : ''}
           ${j.notes ? `<p>${h(j.notes)}</p>` : ''}
           <div class="v-row">${eligible(p) ? btn('phone', t('电话随访', 'Log call'), action('follow', p.id), 'solid') : ''}${btn('calendar', t('出院交接', 'Handover'), action('journey', p.id))}${eligible(p) && ui.signedInStaff() ? btn('plus', t('安排照护', 'Care plan'), action('plan')) : ''}</div></section>
-          ${ui.scheduleSummary(p)}${ui.behaviorQueue(p.id)}
+          ${ui.scheduleSummary(p)}${ui.recovery(p)}${ui.behaviorQueue(p.id)}
           ${c.tasks.length ? `<div class="v-box v-stack"><h2>${t('待办', 'Tasks')}</h2>${taskRows(c.tasks)}</div>` : ''}
           ${careDesk(p)}${recent(p.id)}${history(c)}
           ${c.device ? `<div class="v-box v-between"><div class="v-task-lead">${pic('watch')}<div><b>${h(c.device.id)}</b><p>${c.device.wear.skinTemperature === null ? t('没有读数', 'No reading') : `${t('贴肤温度', 'Skin temperature')} · ${c.device.wear.skinTemperature} °C`}</p></div></div>${btn('watch', t('记录佩戴', 'Log wear'), action('simulate', c.device.id))}</div>` : ''}`

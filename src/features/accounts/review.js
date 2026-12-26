@@ -42,6 +42,7 @@ export function createReview(
       settings: 'admin-settings',
       team: 'admin-team',
       stats: 'admin-stats',
+      research: 'admin-research',
       patients: 'admin-patients',
       log: 'admin-log',
     };

@@ -5,7 +5,7 @@ import { assessmentWhen, compareAssessments } from '../assessments/visits.js';
 import { collectionName, categories, contextFields, offsetLabel } from '../collection/labels.js';
 import { getCollection } from '../collection/model.js';
 import { canonicalReportInput, inReportWindow } from '../reports/inputs.js';
-import { clinicalValue, sampleExcerpt } from './samples.js';
+import { clinicalValue, sampleExcerpt, simulatedScan } from './samples.js';
 
 const series = [
   ['自发行为观察', 'Observation'],
@@ -425,7 +425,32 @@ export function individualReports(data, patientId, visitId, lang = 'zh') {
       out.summary = t('本次访视不适用。', 'Not applicable to this visit.');
       inputs = 'skip';
     } else if (row.key === 'CRS-R' || row.key === 'SECONDs') inputs = scale(out, row, records, t);
-    else inputs = material(out, row, view, assets, familyOnly, t);
+    else {
+      inputs = material(out, row, view, assets, familyOnly, t);
+      // Never attach a preset finding to submitted or edited data.
+      if (
+        row.presetScan &&
+        !row.sources.length &&
+        !patient.collection?.[visitId]?.rows?.[row.key] &&
+        out.status === 'ready' &&
+        simulatedScan[row.key]
+      ) {
+        out.mode = 'sample';
+        out.summary = t(
+          '模拟流程已完成 · 质控、预处理、派生结果',
+          'Demo workflow complete · QC, preprocessing and output',
+        );
+        out.findings.push(t(...simulatedScan[row.key]));
+        out.limits = [
+          t(
+            '仅展示预置结果，未读取或计算影像。',
+            'Preset output only. No images were read or processed.',
+          ),
+        ];
+        out.sources.push(t('内置模拟序列', 'Built-in simulation') + ' · ' + row.key.toUpperCase());
+        inputs.preset = simulatedScan[row.key];
+      }
+    }
     const versionKey = version([patientId, visitId, visit.date, out.key, out.status, out.mode, inputs]);
     return { ...out, versionKey };
   });

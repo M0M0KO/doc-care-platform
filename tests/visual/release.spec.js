@@ -46,6 +46,7 @@ const workspaces = {
     'admin-team',
     'admin-patients',
     'admin-stats',
+    'admin-research',
     'admin-log',
     'admin-assistants',
     'admin-settings',
@@ -61,7 +62,10 @@ async function capture(page) {
     await document.fonts.ready;
     // Let pressed buttons finish returning to full size before rasterizing their labels.
     await Promise.allSettled(
-      document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished),
+      document
+        .getAnimations()
+        .filter((a) => a instanceof CSSTransition)
+        .map((a) => a.finished),
     );
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const boxes = Array.from(
@@ -162,8 +166,9 @@ for (const width of [1440, 390]) {
               await both((page) =>
                 page.locator('#schedule-form [name="patient"]').selectOption('DOC-0001'),
               );
-              await both((page) => page.locator('[data-ui="quick-slot"][data-val="tomorrow"]').click());
+              // Expand the form before pressing the shortcut so the dialog doesn't recenter mid-click.
               await both((page) => page.locator('#schedule-form [name="repeat"]').selectOption('7'));
+              await both((page) => page.locator('[data-ui="quick-slot"][data-val="tomorrow"]').click());
               await compare('随访计划');
               await both((page) => page.keyboard.press('Escape'));
             }

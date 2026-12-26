@@ -62,3 +62,26 @@ const translations = new Map([
 export function clinicalValue(value, t) {
   return t(value, translations.get(value) ?? value);
 }
+
+export const simulatedScan = {
+  t1: [
+    '预置分割掩膜覆盖 160 层，2 层边缘已标记供复核。',
+    'Preset segmentation spans 160 slices. Two edge slices are flagged for review.',
+  ],
+  t2: [
+    '已在示例中将 32 层 T2 图像与 T1 对齐，保留叠加图供复核。',
+    'The example aligns 32 T2 slices to T1 and includes an overlay for review.',
+  ],
+  diffusion: [
+    '预置弥散序列含 64 个方向，2 个方向标为运动伪影，其余 62 个用于示例张量拟合。',
+    'The preset includes 64 diffusion directions. Two are flagged for motion and 62 remain in the example fit.',
+  ],
+  rest: [
+    '预置静息态序列 300 帧，去除标记的 18 帧后，示例使用 282 帧生成连接矩阵。',
+    'The simulated resting run has 300 frames. The example matrix uses 282 after excluding 18 flagged frames.',
+  ],
+  asl: [
+    '预置灌注序列含 30 对标记和对照图像，示例保留 29 对用于差值图。',
+    'The perfusion example retains 29 of 30 label and control pairs for the difference map.',
+  ],
+};

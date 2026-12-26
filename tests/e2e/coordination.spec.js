@@ -266,7 +266,8 @@ test('手机管理菜单切回首页，管理偏好在工作人员和家属实�
   await login(page, '900001');
   await action(page, 'admin-view', 'team').click();
   await action(page, 'admin-menu').click();
-  await expect(page.locator('.management-nav button')).toHaveCount(10);
+  await expect(page.locator('.management-nav button')).toHaveCount(11);
+  await expect(page.locator('.management-nav [data-val="research"]')).toBeVisible();
   await page.locator('.management-nav [data-val="settings"]').click();
   await control(page, 'coord-settings', 'callback').fill('14:30');
   await submit(page, 'coord-settings');

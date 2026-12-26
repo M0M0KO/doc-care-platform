@@ -1,0 +1,124 @@
+[data-research] {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-research] :is(small, legend) {
+  color: var(--muted);
+}
+.rs-controls,
+.rs-metrics,
+.rs-people,
+.rs-items {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.rs-controls {
+  align-items: end;
+}
+.rs-controls :is(select, label),
+.rs-items label {
+  min-width: 0;
+  max-width: 100%;
+}
+.rs-controls select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.rs-people label,
+.rs-metric,
+.rs-items {
+  padding: 14px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+}
+.rs-people label:has(:checked),
+.rs-status {
+  background: #e7f5ef;
+}
+.rs-people small,
+.rs-grid strong small {
+  display: block;
+}
+.rs-status {
+  padding: 12px 16px;
+  border-radius: 12px;
+}
+.rs-metric {
+  display: grid;
+  gap: 6px;
+}
+.rs-metric strong {
+  color: #116b5c;
+  font-size: 1.45em;
+}
+[data-research] [data-ui='research-load'] {
+  white-space: normal;
+  max-width: 100%;
+  text-align: left;
+}
+.rs-line {
+  display: grid;
+  grid-template-columns: 2fr repeat(6, minmax(0, 1fr));
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+}
+.rs-line + .rs-line {
+  border-top: 1px solid var(--line);
+}
+.rs-line span small {
+  display: none;
+}
+.rs-bars {
+  display: grid;
+  gap: 8px;
+}
+.rs-bars label {
+  display: grid;
+  grid-template-columns: 7em 1fr 2em;
+  gap: 10px;
+  align-items: center;
+}
+.rs-bars progress {
+  width: 100%;
+  min-width: 0;
+  accent-color: #116b5c;
+}
+@container (max-width: 760px) {
+  .rs-header {
+    display: none;
+  }
+  .rs-line {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+  .rs-line strong {
+    grid-column: 1/-1;
+  }
+  .rs-line span small {
+    display: block;
+  }
+  .rs-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@container (max-width: 480px) {
+  [data-research] .v-btn {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .rs-metrics,
+  .rs-line {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rs-bars label {
+    grid-template-columns: 5em 1fr 2em;
+  }
+}

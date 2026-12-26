@@ -518,6 +518,8 @@
 }
 .v-mode #dialog .dialog-header h2 {
   font-size: 1.25rem;
+  /* Keep the title on a whole pixel beside the 46px close button as the form grows. */
+  line-height: 1.6;
 }
 .v-mode #dialog .dialog-header .icon-button {
   font-size: 1.7rem;

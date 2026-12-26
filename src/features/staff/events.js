@@ -1,3 +1,4 @@
+import { phaseTitle } from '../recovery/model.js';
 import { planCaption, sourceName } from './care-review.js';
 import { surveyText } from '../volunteer/survey.js';
 import { eventName, describeChange } from '../coordination/actions.js';
@@ -147,6 +148,15 @@ export function patientEvents(data, patientId, ui) {
         r.notes,
       );
     }
+  for (const row of p.milestones || []) {
+    add(
+      'care',
+      row.date,
+      t('阶段随访', 'Follow-up milestone') + ' · ' + phaseTitle(row.phase, t),
+      [row.source, row.by],
+      row.note,
+    );
+  }
   for (const r of mine(data.outcomeRecords)) {
     add(
       'care',

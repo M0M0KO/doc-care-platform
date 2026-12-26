@@ -48,3 +48,17 @@ test('小屏管理员只读查看分析，不能签发或下载', async ({ page 
   await expect(action(page, 'agent-download')).toHaveCount(0);
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('第十位模拟患者各 MRI 序列有各自独立的示例，切换患者不会串用结果', async ({ page }) => {
+  await login(page, 'staff');
+  await navigate(page, 'work-integrations');
+  const chooser = page.locator('#professional-patient');
+  await chooser.selectOption('DOC-0010');
+  for (const id of ['t1', 't2', 'diffusion', 'rest', 'asl']) {
+    await action(page, 'agent-open', id).click();
+    await expect(page.locator('#dialog')).toContainText('仅展示预置结果');
+    await page.keyboard.press('Escape');
+  }
+  await chooser.selectOption('DOC-0009');
+  await expect(action(page, 'agent-open', 'diffusion')).toHaveCount(0);
+});
