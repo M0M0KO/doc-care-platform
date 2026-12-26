@@ -41,9 +41,9 @@ The wristband demo covers device assignment, gaps, backfill, daily to monthly vi
 
 The observation lesson includes a silent bilingual example and practice. A checklist guide, volunteer prompts and professional review connect observations to care tasks without scoring them.
 
-第 10 位模拟患者提供单独的预置 MRI 处理示例。原始文件不会被读取或计算。「分析工具」与「综合报告」按访视汇总已核对的各模态资料，可下载单项和综合报告，比较签发版本。新增量表会刷新草稿。工作人员可模拟医生审核，家属仅收到确认后的简报。既有资料汇总独立更新。
+第 10 位模拟患者保留预置 MRI 处理示例。另可在本地演示工作区独立运行虚构文件的计算和质控。「分析工具」与「综合报告」按访视汇总已核对的各模态资料，可下载单项和综合报告，比较签发版本。新增量表会刷新草稿。工作人员可模拟医生审核，家属仅收到确认后的简报。既有资料汇总独立更新。
 
-Case 10 includes a separate preset MRI workflow. Visit-based agent drafts use preset examples and checked sources only. No raw signal or image analysis runs. Staff can compare and download reports and simulate clinician sign-off. Only released briefs are shown to families alongside the existing record summary.
+Case 10 includes a separate preset MRI workflow. Local demo staff can run separate signal and image checks on synthetic files. Each visit keeps reviewed calculations separate from preset records. Staff can compare and download reports and simulate clinician sign-off. Only released briefs are shown to families alongside the existing record summary.
 
 ## 采集与照护
 
@@ -115,6 +115,24 @@ npm run dev
 2. 设置调用上限和失效时间（本机时间，最长 30 天）。「更多生成设置」可指定思考强度和输出上限。点击「生成临时授权」不会调用模型。新授权替换当前授权。试连、交班草稿和各智能体共用总次数，每次请求送达供应商前扣一次，失败也计次。刷新管理页可查看余量，也可手动停用。
 3. 选择「体验家属助手」会切换到默认模拟家属。勾选「用 AI 解读记录」，展开查看资料摘要，再输入问题或点快捷问题。也可以点「试问三类记录有哪些变化」填入示例问题后再发送。只有一次额度时可直接提问，跳过试连。
 4. 选择「打开交班测试」可单独试写两组预设的交班草稿。交班测试与家属助手都支持 Markdown。
+
+#### 工作人员本机计算 · Local file analysis
+
+1. 登录演示工作人员，打开「分析工具」，选择虚构患者和访视。在「原始数据分析」选检查类型和「运行样例」，或选本机虚构文件。计算在浏览器后台线程进行，无需模型授权。每次计算限时 60 秒。
+2. 查看曲线、首帧切片（如有）、指标和限制。核对后可纳入单项和综合报告草稿，或按检查类型从草稿移除。每次访视的同一类型只保留一组当前结果。已签发的报告保留当时的内容。内置样例是通用测试信号，不代表该患者的既往检查，不改变资料登记和补采任务。
+3. 计算阶段不上传文件。人工核对后，本地只保存指标、限制和核对信息，不保留原始文件、文件名、波形、像素或文件头。需要模型整理时，在工作人员 AI 区勾选发送已核对的指标并检查本次摘要，按已授权范围和摘要长度截取。刷新浏览器后，需要重新计算并核对才可发送。
+
+| 本机输入 | 支持范围 | 输出与限制 |
+| --- | --- | --- |
+| EEG | [EDF](https://www.edfplus.info/specs/edf.html) 或连续 EDF+C，至多 64 MiB，有 EEG 前缀的通道，统一整数采样率 80–4096 Hz，至少 2 秒 | 可用窗、频谱、主峰、分频段功率，不判断发作或意识状态 |
+| 结构 MRI | 3D 影像 | 非空层、强度分布，不进行组织分割或病变识别 |
+| 静息态、任务态 fMRI | 至少两帧 | 时间信噪比、帧间差异，不做头动校正、连接或激活分析 |
+| 弥散 MRI | 4D DWI 及配套 [bval 与 bvec](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html#required-gradient-orientation-information)，各至多 256 KiB | 方向 ADC，符合张量拟合条件时汇总 FA、MD，不做运动或畸变校正 |
+| PET | 静态或多帧重建图像 | 强度与正负值占比，不计算 SUV |
+
+影像接受 [NIfTI-1 单文件](https://nifti.nimh.nih.gov/nifti-1/documentation/nifti1fields.html) `.nii` 或 `.nii.gz`，解压前后均不超过 128 MiB，最多 33,554,432 个标量样本。不支持 DICOM 或设备原始采集流。仅供虚构数据工程测试，未进行临床验证。
+
+In the local demo, open **Staff → Analysis tools → Raw data analysis**. Choose a synthetic sample or file, review the results, then add the measurements to the current visit’s draft. Browsers process continuous EDF/EDF+C (64 MiB) or NIfTI-1 .nii/.nii.gz (128 MiB expanded, up to 33,554,432 samples). DWI requires matching .bval and .bvec files. Only explicitly selected, reviewed summaries can be sent to an authorized model. Reloading requires a fresh computation and review for model use. Built-in test signals do not represent patient measurements. These checks have no clinical validation.
 
 #### 本机多角色智能体
 

@@ -1,0 +1,106 @@
+#raw-panel {
+  background: white;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#raw-panel p,
+#raw-panel h3,
+.raw-metrics,
+.raw-plots figure {
+  margin: 0;
+}
+#raw-panel [hidden],
+#raw-panel :empty:is(p, #raw-output),
+#staff-local[hidden] {
+  display: none;
+}
+#raw-panel #raw-files input[type='file'] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+#raw-panel :is(.v-stack, .v-field, .v-two, select, .raw-toolbar > *) {
+  min-width: 0;
+  max-width: 100%;
+}
+.raw-toolbar,
+.raw-metrics,
+.raw-plots {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+.raw-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 10px;
+}
+.raw-metrics div,
+.raw-plots figure,
+.raw-limits {
+  border-radius: 14px;
+  padding: 14px;
+  background: #f0f7f5;
+  min-width: 0;
+}
+.raw-metrics dd {
+  margin: 6px 0 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.raw-metrics dt,
+.raw-plots figcaption {
+  color: #405d59;
+}
+.raw-plots svg {
+  margin: auto;
+  display: block;
+  width: 100%;
+  max-height: 205px;
+  color: var(--primary);
+}
+.raw-plots canvas {
+  display: block;
+  max-width: 100%;
+  width: 12rem;
+  max-height: 15rem;
+  object-fit: contain;
+  margin: auto;
+}
+.raw-plots figure:has(canvas) {
+  text-align: center;
+  display: grid;
+  gap: 10px;
+  align-content: center;
+}
+.raw-plots summary {
+  padding-block: 10px;
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 600;
+}
+.raw-points {
+  overflow: auto;
+  max-height: 14rem;
+}
+.raw-limits {
+  background: #f8f9f6;
+}
+.raw-limits ul {
+  margin: 6px 0 0;
+  padding-inline-start: 1.2em;
+}
+#raw-panel .v-tick,
+#staff-local {
+  align-items: flex-start;
+  line-height: 1.6;
+}
+#raw-panel .v-tick input,
+#staff-local input {
+  flex-shrink: 0;
+}
+@media (max-width: 560px) {
+  #raw-panel .v-btn {
+    width: 100%;
+  }
+}

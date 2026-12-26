@@ -1,3 +1,4 @@
+import { checkedForModel } from '../raw/reviews.js';
 import { agentDefinitions, scopeLabels } from '../../../scripts/care-agents.mjs';
 import { state, demoWorkspace } from '../../data/store.js';
 import { demoNames } from '../../demo/patients.js';
@@ -46,6 +47,7 @@ export function installStaffAssistant(ui, { staffContext, canSign, review }) {
           ${btn('', t('刷新授权', 'Refresh access'), 'id="staff-refresh"', 'plain')}
         </div>
         <p id="staff-ai-status" class="v-muted" role="status"></p>
+        <label id="staff-local" class="v-tick" hidden><input type="checkbox" id="staff-include-qc"><span>${t('同时发送本页已核对的虚构计算指标（不含文件）', 'Include synthetic metrics reviewed on this page, without files')}</span></label>
         <details id="staff-evidence" hidden>
           <summary></summary><div></div>
         </details>
@@ -94,13 +96,15 @@ export function installStaffAssistant(ui, { staffContext, canSign, review }) {
       );
     let serial = 0;
     let snapshot;
-    const contextFor = (scopes) => patientContext(state, patient, visit, scopes, languageAtOpen);
+    const include = find('include-qc');
+    const contextFor = (scopes, withChecked) =>
+      patientContext(state, patient, visit, scopes, languageAtOpen, withChecked);
     function matches(item, d) {
       return (
         d &&
         !d.patient.archivedAt &&
         d.token === item.token &&
-        JSON.stringify(contextFor(item.access.scopes)) === JSON.stringify(item.context)
+        JSON.stringify(contextFor(item.access.scopes, item.withChecked)) === JSON.stringify(item.context)
       );
     }
 
@@ -108,6 +112,7 @@ export function installStaffAssistant(ui, { staffContext, canSign, review }) {
       const order = ++serial;
       const id = select.value;
       snapshot = undefined;
+      find('local').hidden = true;
       generate.disabled = true;
       question.required = id === 'staff';
       question.placeholder =
@@ -138,7 +143,10 @@ export function installStaffAssistant(ui, { staffContext, canSign, review }) {
         }
         const d = staffContext();
         if (!d || d.patient.archivedAt) return;
-        const context = contextFor(access.scopes);
+        const available = checkedForModel(d.patient, d.visit, access.scopes).length > 0;
+        find('local').hidden = !available;
+        const withChecked = available && include.checked;
+        const context = contextFor(access.scopes, withChecked);
         const sources = Object.entries(context);
         if (!sources.length) {
           status.textContent = t(
@@ -147,7 +155,7 @@ export function installStaffAssistant(ui, { staffContext, canSign, review }) {
           );
           return;
         }
-        snapshot = { id, access, token: d.token, context };
+        snapshot = { id, access, token: d.token, context, withChecked };
         const names = sources.map(([key]) => t(...scopeLabels[key]));
         evidence.querySelector('summary').textContent =
           t('查看将发送的摘要', 'Preview the summary') + ' · ' + names.join(t('、', ', '));
@@ -193,7 +201,7 @@ export function installStaffAssistant(ui, { staffContext, canSign, review }) {
       result.innerHTML = `<div class="v-between"><b>${h(t(...agentDefinitions[id].title))} · ${t('待人工核对', 'Review required')}</b>
         <small>${h(meta.join(' · '))}</small></div>
         <div class="assistant-md">${renderMarkdown(response.text)}</div>
-        <p class="v-muted">${t('仅整理文字摘要，未分析原始文件。请核对来源，内容不会自动写入档案或发送给家属。', 'Only text summaries were used. Verify the sources. Nothing is saved or shared automatically.')}</p>
+        <p class="v-muted">${t('模型仅整理所选文字摘要，未接收原始文件。请核对来源，内容不会自动写入档案或发送给家属。', 'Only text summaries were used. Verify the sources. Nothing is saved or shared automatically.')}</p>
         ${canReview ? `<div class="v-between"><small>${hint}</small>${btn('check', t('带入医生审核', 'Review for release'), 'id="staff-apply"', 'soft')}</div>` : ''}`;
       result.hidden = false;
       if (!canReview) return;
@@ -216,7 +224,9 @@ export function installStaffAssistant(ui, { staffContext, canSign, review }) {
         review({ professional: selected.professional?.text, brief: selected.brief?.text, valid });
       };
     }
+    include.onchange = () => prepare();
     select.onchange = () => {
+      include.checked = false;
       question.value = '';
       prepare();
     };
@@ -245,7 +255,12 @@ export function installStaffAssistant(ui, { staffContext, canSign, review }) {
         return;
       }
       const order = ++serial;
-      generate.disabled = refresh.disabled = select.disabled = question.disabled = true;
+      generate.disabled =
+        refresh.disabled =
+        select.disabled =
+        question.disabled =
+        include.disabled =
+          true;
       result.hidden = true;
       status.textContent = t('正在整理本次摘要…', 'Generating from this summary…');
       try {
@@ -261,7 +276,8 @@ export function installStaffAssistant(ui, { staffContext, canSign, review }) {
           return;
         }
         showOutput(item, response);
-        refresh.disabled = select.disabled = question.disabled = false;
+        include.checked = false;
+        refresh.disabled = select.disabled = question.disabled = include.disabled = false;
         prepare(true);
       } catch (err) {
         if (active() && order === serial)
@@ -270,7 +286,8 @@ export function installStaffAssistant(ui, { staffContext, canSign, review }) {
             'Generation failed. Check the allowance before trying again.',
           );
       } finally {
-        if (active() && order === serial) refresh.disabled = select.disabled = question.disabled = false;
+        if (active() && order === serial)
+          refresh.disabled = select.disabled = question.disabled = include.disabled = false;
       }
     };
     prepare();

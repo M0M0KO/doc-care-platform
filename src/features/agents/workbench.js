@@ -10,13 +10,22 @@ import { installStaffAssistant } from './staff-assist.js';
 export function registerAgents(ui) {
   const { h, t, btn, action, field, area, input, tick, tag, icon, modal, error, handlers, forms } = ui;
   const lang = () => t('zh', 'en');
-  const warning = () =>
-    t(
-      '仅演示预置样例和已核对资料的整理，未运行原始数据分析。不能替代医生诊断。',
-      'Demo of preset examples and checked records. No raw analysis or clinical diagnosis.',
-    );
+  const warning = (rows = []) =>
+    rows.some((row) => row.mode === 'computed')
+      ? t(
+          '本机计算项目已单独标明。其余项目按资料或预置样例汇总。仅供演示，不能替代医生诊断。',
+          'Local computations are labeled separately from records and presets. Demo only, not a diagnosis.',
+        )
+      : t(
+          '仅演示预置样例和已核对资料的整理，未运行原始数据分析。不能替代医生诊断。',
+          'Demo of preset examples and checked records. No raw analysis or clinical diagnosis.',
+        );
   const mode = (x) =>
-    x.mode === 'sample' ? t('预置模拟', 'Preset example') : t('资料整理', 'Record summary');
+    x.mode === 'computed'
+      ? t('已核对计算结果', 'Reviewed calculation')
+      : x.mode === 'sample'
+        ? t('预置模拟', 'Preset example')
+        : t('资料整理', 'Record summary');
   const status = (x) =>
     ({
       missing: t('无资料', 'Unavailable'),
@@ -131,7 +140,7 @@ export function registerAgents(ui) {
     const card = (x) =>
       `<div class="agent-card" data-agent="${h(x.key)}"><div class="v-between"><b>${h(x.title)}</b>${tag(status(x), 'quiet')}</div><p class="v-muted">${h(x.summary)}</p>${btn('file', t('单项报告', 'Individual report'), action('agent-open', x.key) + ' aria-label="' + h(x.title + ' · ' + t('单项报告', 'Individual report')) + '"', 'soft')}</div>`;
     return `${ui.staffAssistant(d)}<details id="agent-workspace" class="v-box agency" ${expanded ? 'open' : ''}><summary class="v-between"><strong>${icon('chart')}${t('多模态智能体', 'Multimodal agents')} · ${ready.length} ${t('项可用', 'available')}</strong><span>${tag(current ? t('已签发', 'Released') : history.length ? t('有更新，待审核', 'Changes to review') : t('模拟草稿', 'Demo draft'), current ? '' : 'warm')}<span class="agent-arrow" aria-hidden="true"></span></span></summary>
-    <div class="v-stack"><span class="v-muted">${warning()}</span>${overview(rows)}${changes(d.changes)}
+    <div class="v-stack"><span class="v-muted">${warning(rows)}</span>${overview(rows)}${changes(d.changes)}
     <div class="v-row">${ready.length ? btn('file', synthesisName() + ' · ' + title(version), action('agent-open', 'all'), 'soft') : ''}${canSign(d) ? reviewBtn() : ''}${current ? careButton(d, d.latest) : ''}</div>
     <div class="agent-grid">${ready.map(card).join('')}</div>
     ${other.length ? ui.more(t('本次未纳入', 'Not included') + ' (' + other.length + ')', other.map((x) => `<div class="v-line"><b>${h(x.title)} · ${status(x)}</b><p>${h(x.summary)}</p></div>`).join(''), false, 'folder') : ''}
@@ -165,7 +174,7 @@ export function registerAgents(ui) {
     const version = release?.version || d.version;
     const heard = release ? t('已签发', 'Released') : t('草稿', 'Draft');
     const name = (single?.title || synthesisName()) + ' · ' + title(version) + ' · ' + heard;
-    const body = `<p>${h(d.patient.id)} · ${h(release?.date || d.date)}</p><p class="v-muted">${warning()}</p>
+    const body = `<p>${h(d.patient.id)} · ${h(release?.date || d.date)}</p><p class="v-muted">${warning(single ? [single] : rows)}</p>
    ${
      single
        ? section(single)
@@ -232,7 +241,7 @@ export function registerAgents(ui) {
     ${drafts?.professional ? field(t('专业版 · 仅供团队查阅（可删去）', 'Professional note · Team only (optional)'), area('professional', drafts.professional, '', 'maxlength="12000"')) : ''}
     ${field(t('给家属的简报（限 600 字）', 'Message for the family (up to 600 characters)'), area('brief', drafts?.brief || '', t('用日常语言说明观察到的变化、局限和照护安排。', 'Describe observations, limitations and next care steps in plain language.'), 'required maxlength="600"'))}
     ${tick('confirm', t('我已核对资料和本次签发内容，确认模拟签发。', 'I checked the sources and all text for this simulated release.'))}
-    <span class="v-muted">${drafts ? t('模型仅使用文字摘要，未运行原始数据分析。', 'Only text summaries were used. No raw analysis was run.') : warning()}</span></form>`,
+    <span class="v-muted">${drafts ? t('模型仅使用已选文字摘要，未接收原始文件。', 'Only selected summaries were sent to the model. No raw files were sent.') : warning(d.rows)}</span></form>`,
       'agent-sign',
       t('签发家属简报', 'Release family brief'),
     );

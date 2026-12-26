@@ -1,3 +1,4 @@
+import { rawPanel } from '../raw/panel.js';
 import { activeDevices } from '../watch/alerts.js';
 import { imagingKinds } from '../../config/imaging.js';
 import { legacyHooks } from '../../core/hooks.js';
@@ -276,8 +277,8 @@ function registerTools(ui) {
       'metadata-blocked': 'Check details and permission',
       'runtime-pending': 'Waiting for analysis service',
     };
-    return `${intro('work-integrations', 'chart', btn('file', t('返回综合报告', 'Back to reports'), go('work-reports')) + btn('notes', t('检查准备情况', 'Check inputs'), action('plan-inputs'), 'solid'))}${visits(c, true)}${ui.agentWorkspace(c, true)}
-      ${hint(t('只核对登记项，不运行脑电或影像分析。', 'Checks recorded inputs only. No EEG or imaging analysis runs.'))}
+    return `${intro('work-integrations', 'chart', btn('file', t('返回综合报告', 'Back to reports'), go('work-reports')) + btn('notes', t('检查准备情况', 'Check inputs'), action('plan-inputs'), 'solid'))}${visits(c, true)}${rawPanel(ui,c)}${ui.agentWorkspace(c, true)}
+      ${hint(t('「检查准备情况」只核对资料登记。文件计算需单独运行。', 'Check inputs reviews registrations only. File analysis runs separately.'))}
       ${job ? more(t(`上次核对 · ${job.id}`, `Last check · ${job.id}`), job.tasks.map((task) => `<div class="v-between v-line"><b>${h(t(task.name, agentNames[task.agentId]))}</b>${tag(t(taskLabel(task.status), statuses[task.status]))}</div>`).join(''), true, 'notes') : ''}
       `;
   });

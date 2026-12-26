@@ -1,3 +1,4 @@
+import { addCheckedMetrics } from '../raw/reviews.js';
 import { familySamples } from '../../demo/family-records.js';
 import { assessmentTotal, CRS_R_FIELDS } from '../assessments/scoring.js';
 import { assessmentVisit, assessmentWhen, compareAssessments } from '../assessments/visits.js';
@@ -342,7 +343,14 @@ function bounded(groups) {
 
 // Reused by the preview and the actual request. This projection never includes
 // model drafts, source files, IDs, names, or arbitrary clinical and call notes.
-export function patientContext(data, patientId, visitId, scopes, language = 'zh') {
+export function patientContext(
+  data,
+  patientId,
+  visitId,
+  scopes,
+  language = 'zh',
+  includeChecked = false,
+) {
   const patient = demoPatient(data, patientId);
   if (!patient || !visitId || !Array.isArray(scopes)) return {};
   const all = data.imaging.visits.filter((v) => v.patientId === patient.id);
@@ -377,5 +385,6 @@ export function patientContext(data, patientId, visitId, scopes, language = 'zh'
   if (allowed.has('care')) care(data, patient, end, visits, t, add);
   if (allowed.has('followup')) followup(data, patient, end, visits, t, add);
   if (allowed.has('reports')) releases(patient, visits, t, add);
+  if (includeChecked) addCheckedMetrics(patient, visit, scopes, t, add);
   return bounded(groups);
 }

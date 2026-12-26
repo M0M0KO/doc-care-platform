@@ -10,11 +10,26 @@ export function signedReports(patient, visitId) {
 
 export function contrast(rows, previous) {
   if (!previous) return [];
-  return rows.flatMap((r) => {
+  const changes = rows.flatMap((r) => {
     const before = previous.find((p) => p.key === r.key);
     if (before?.versionKey === r.versionKey) return [];
     return [{ before, after: r }];
   });
+  // A previous local result may no longer apply to this visit or method.
+  for (const before of previous) {
+    if (before.mode === 'computed' && !rows.some((r) => r.key === before.key)) {
+      const after = {
+        key: before.key,
+        title: before.title,
+        status: 'missing',
+        summary: '—',
+        findings: [],
+        limits: [],
+      };
+      changes.push({ before, after });
+    }
+  }
+  return changes;
 }
 
 // Rebuild when opening a view and again at sign-off. Released versions are bilingual snapshots.
@@ -96,6 +111,7 @@ export function synthesis(rows, lang) {
     );
   else if (dates.length) notes.push(t('资料日期', 'Source date') + ' · ' + dates[0]);
   for (const r of behavior) notes.push(r.title + ' · ' + r.summary);
+  for (const r of ready.filter((r) => r.mode === 'computed')) notes.push(r.title + ' · ' + r.summary);
   if (hold.length)
     notes.push(
       t('待核对或质控未通过，未纳入', 'Withheld pending review or quality checks') +

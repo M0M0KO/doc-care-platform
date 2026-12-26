@@ -1,3 +1,4 @@
+import { reviewedRows } from '../raw/reviews.js';
 import { wearableReport } from '../wearable/report.js';
 import { imagingKinds } from '../../config/imaging.js';
 import { assessmentTotal, CRS_R_FIELDS } from '../assessments/scoring.js';
@@ -390,7 +391,7 @@ export function individualReports(
   const records = (data.assessments || []).filter(
     (a) => a.patientId === patientId && inReportWindow(a, visit, data.imaging.visits),
   );
-  return [...view.rows, { key: 'wear' }].map((row) => {
+  const reports = [...view.rows, { key: 'wear' }].map((row) => {
     const out = blank(row.key, t);
     let inputs = null;
     if (row.key === 'wear') {
@@ -459,4 +460,5 @@ export function individualReports(
     ]);
     return { ...out, versionKey };
   });
+  return reports.concat(reviewedRows(patient, visit, t));
 }

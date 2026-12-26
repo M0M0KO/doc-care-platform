@@ -19,6 +19,7 @@ function protectPage(html, script) {
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "media-src 'self' data: blob:",
+    "worker-src blob:",
     "connect-src 'self' https://uizilyuvkdossgfalyiv.supabase.co",
   ].join('; ');
   const start = /<head>\s*<meta charset="utf-8">/i;
