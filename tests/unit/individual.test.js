@@ -175,7 +175,8 @@ test('SECONDs 分开显示达标与次数，不能据缺项或仅有的总分臆
   assert.notEqual(find(d, 'SECONDs').versionKey, r.versionKey);
 });
 
-test('演示书面报告严格匹配原文并按模态摘录，手环快照不冒充检查当天的测量', () => {
+test('演示书面报告严格匹配原文并按模态摘录，手环快照不冒充检查当天的测量', (ctx) => {
+  ctx.mock.method(Date, 'now', () => Date.parse('2026-12-26T04:00Z'));
   const d = initialState();
   d.sampleTasksAdded = true;
   d.dailyCareRecords.push({
@@ -203,11 +204,19 @@ test('演示书面报告严格匹配原文并按模态摘录，手环快照不�
   assert.doesNotMatch(JSON.stringify(find(d, 'eeg')), /private|慢波/);
   const wear = find(d, 'wear');
   assert.equal(wear.mode, 'sample');
-  assert.deepEqual(wear.dates, []);
-  assert.match(wear.findings.join(' '), /33.1 °C/);
+  assert.ok(wear.dates.includes(first.date));
+  assert.match(wear.findings.join(' '), /15 \/ 30/);
+  assert.doesNotMatch(wear.findings.join(' '), /近 24 小时/);
+  // A legacy assignment without timing can only supply a current snapshot.
+  d.patients[0].records = [];
+  const snapshot = find(d, 'wear');
+  assert.deepEqual(snapshot.dates, []);
+  assert.match(snapshot.findings.join(' '), /33.1 °C/);
   d.devices[0].wear.skinTemperature = null;
-  assert.notEqual(find(d, 'wear').versionKey, wear.versionKey);
+  assert.notEqual(find(d, 'wear').versionKey, snapshot.versionKey);
   assert.match(find(d, 'wear').findings.join(' '), /暂无读数/);
   d.devices[0].patientId = 'DOC-0002';
+  assert.equal(find(d, 'wear').status, 'pending');
+  d.patients[0].device = '';
   assert.equal(find(d, 'wear').status, 'missing');
 });

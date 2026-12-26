@@ -19,6 +19,7 @@ export function installAccessGuards({
 }) {
   const canBrowse = new Set([
     'rail-toggle',
+    'wearable-view',
     'lesson-video',
     'lesson-try',
     'guide-choice',
@@ -78,7 +79,7 @@ export function installAccessGuards({
     'help-topic',
   ]);
   const browseFields =
-    '.patient-filters select,#timeline-search,#timeline-start,#timeline-end,#call-when,#review-section,#task-size,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit';
+    '.patient-filters select,#wearable-patient,#wearable-visit,#wearable-date,#timeline-search,#timeline-start,#timeline-end,#call-when,#review-section,#task-size,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit';
   function lockView(root) {
     if (!reviewing()) return;
     root.querySelectorAll('input,textarea,select,button').forEach((el) => {

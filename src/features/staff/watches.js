@@ -31,7 +31,9 @@ export function watchRows(devices, ui) {
               `No readings for ${duration(wear.missingMinutes)}`,
             )
           : t(`贴肤温度 ${wear.skinTemperature} °C`, `Skin temperature ${wear.skinTemperature} °C`);
-      const log = state.careEvents.filter((event) => event.deviceId === d.id).reverse();
+      const log = state.careEvents
+        .filter((event) => event.deviceId === d.id && event.patientId === d.patientId)
+        .reverse();
       return `<article class="v-line v-task">
       ${pic('watch')}<div class="v-task-main">
         <div class="v-row"><strong>${h(patientOption(d.patientId))}</strong>${tag(value, removed || missing ? 'warm' : '')}</div>
@@ -53,6 +55,7 @@ export function watchRows(devices, ui) {
         }
       </div>
       <div class="v-row watch-actions">
+        ${btn('chart', t('看趋势', 'Trends'), action('wearable-view', 'patient:' + d.patientId), 'soft')}
         ${btn('watch', t('记录佩戴', 'Log wear'), action('simulate', d.id), 'soft')}
         ${btn('folder', t('看档案', 'File'), action('patient', d.patientId), 'plain')}
       </div></article>`;

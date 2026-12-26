@@ -59,6 +59,10 @@ async function capture(page) {
   const content = await page.evaluate(async () => {
     if (!document.querySelector('dialog[open]')) window.scrollTo({ top: 0, behavior: 'instant' });
     await document.fonts.ready;
+    // Let pressed buttons finish returning to full size before rasterizing their labels.
+    await Promise.allSettled(
+      document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished),
+    );
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const boxes = Array.from(
       document.querySelectorAll('#v-top *, #main *, #dialog *, #trial *, .bar *, footer *'),

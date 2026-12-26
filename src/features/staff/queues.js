@@ -596,7 +596,7 @@ export function registerQueues(ui) {
         </div>
         ${lateFilters(ui, 'filter', filter, statuses)}
         <div class="v-stack" id="v-results">${html}</div>
-      </section>`;
+      </section>${route === 'work-watch' ? ui.wearablePanel(ui.ctx()) : ''}`;
   }
   for (const route of Object.keys(pages)) register(route, () => renderQueue(route));
 

@@ -18,7 +18,11 @@ function seedSeconds(t) {
     '0/3 · 0/3 · 0/3 · 0/3',
     2,
   );
-  const follows = observed('能按指令握手、抬眼。', 'Squeezed a hand and looked up on command.', '3/3 · 3/3');
+  const follows = observed(
+    '能按指令握手、抬眼。',
+    'Squeezed a hand and looked up on command.',
+    '3/3 · 3/3',
+  );
   const tracks = observed(
     '眼睛跟着镜子移动，每次至少 2 秒。',
     'Followed a moving mirror for at least 2 seconds each time.',
@@ -115,7 +119,11 @@ function seedSeconds(t) {
       skip,
       noTrack,
       noFix,
-      observed('左侧定位一次，未见预期反应。', 'Localized on the left once without anticipation.', '1/2'),
+      observed(
+        '左侧定位一次，未见预期反应。',
+        'Localized on the left once without anticipation.',
+        '1/2',
+      ),
       quiet,
       brief,
     ],
@@ -177,7 +185,9 @@ function seedSeconds(t) {
     };
     if (paired[i])
       paired[i].forEach((scores, j) => {
-        const a = state.assessments.find((x) => x.id === 'ASSESS-' + String(i * 6 + j + 3).padStart(4, '0'));
+        const a = state.assessments.find(
+          (x) => x.id === 'ASSESS-' + String(i * 6 + j + 3).padStart(4, '0'),
+        );
         if (
           !a ||
           a.patientId !== id ||
@@ -201,12 +211,15 @@ function seedSeconds(t) {
       });
     r.examiner = t('康复科 · 林医生（模拟）', 'Rehabilitation · Dr Lin (demo)');
     const previous = new Date(Date.parse(r.date) - 3 * 86400000).toISOString().slice(0, 10);
-    if (!state.assessments.some((a) => a.patientId === id && a.type === 'SECONDs' && a.date === previous)) {
+    if (
+      !state.assessments.some((a) => a.patientId === id && a.type === 'SECONDs' && a.date === previous)
+    ) {
       const earlier = {
         ...r,
         ...before,
         id: newCareId('ASSESS', state.assessments),
         date: previous,
+        time: '',
         reviewed: true,
         sampleCheck: false,
       };

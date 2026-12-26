@@ -1,3 +1,4 @@
+import { wearableReport } from '../wearable/report.js';
 import { imagingKinds } from '../../config/imaging.js';
 import { assessmentTotal, CRS_R_FIELDS } from '../assessments/scoring.js';
 import { assessmentWhen, compareAssessments } from '../assessments/visits.js';
@@ -396,8 +397,25 @@ export function individualReports(data, patientId, visitId, lang = 'zh') {
   return [...view.rows, { key: 'wear' }].map((row) => {
     const out = blank(row.key, t);
     let inputs = null;
-    if (row.key === 'wear') inputs = deviceReport(out, data, patient, t);
-    else if (row.qc === 'fail') {
+    if (row.key === 'wear') {
+      const report = wearableReport(data, patientId, visitId, lang);
+      if (report.available) {
+        out.title = report.title;
+        out.summary = report.summary;
+        out.status = 'ready';
+        out.mode = 'sample';
+        out.findings = report.details;
+        out.limits = report.limitations;
+        out.dates = report.dates;
+        out.sources = [
+          t('模拟手环分钟记录', 'Simulated wristband minutes') + ' · ' + report.dates.join(' / '),
+        ];
+        inputs = report.signature;
+      } else if (report.conflict) {
+        out.status = 'pending';
+        out.summary = report.summary;
+      } else inputs = deviceReport(out, data, patient, t);
+    } else if (row.qc === 'fail') {
       out.status = 'failed';
       out.summary = t('本项质控未通过，未采用结果。', 'Quality check failed. Findings withheld.');
       out.limits.push(

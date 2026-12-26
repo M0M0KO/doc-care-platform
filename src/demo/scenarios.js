@@ -205,6 +205,7 @@ function createScenarios({ t, patientExists, seedSeconds }) {
             visitId,
             type,
             date,
+            ...(i === 0 && date === '2026-11-08' && { time: type === 'CRS-R' ? '10:15' : '11:05' }),
             source: t('专业评估表', 'Assessment form'),
             examiner: t('康复科', 'Rehabilitation team'),
             evidence: type,

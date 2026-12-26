@@ -42,7 +42,11 @@ test('家属跨日补录 CRS-R 自动纳入当前访视，同日反向补录按�
   });
   const report = data.informationReports.at(-1);
   expect(report.visitId).toBe(visit);
-  expect(report.assessmentSnapshot.filter((a) => a.time).map((a) => a.time)).toEqual(['09:15', '15:30']);
+  expect(
+    report.assessmentSnapshot
+      .filter((a) => a.time && a.type === 'CRS-R' && a.date === '2026-11-02')
+      .map((a) => a.time),
+  ).toEqual(['09:15', '15:30']);
   await action(page, 'scale-detail', row.id).click();
   await expect(page.locator('#dialog .crs-trend')).toContainText('09:15');
   await expect(page.locator('#dialog .crs-trend')).not.toContainText('15:30');

@@ -2,15 +2,19 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-自有域名第 58 版 · 中文 / English · GPT 演示站保留第 52 版
+自有域名第 59 版 · 中文 / English · GPT 演示站保留第 52 版
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
-仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 58 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
+仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 59 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
 
-This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v58. The GPT demo remains on v52.
+This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v59. The GPT demo remains on v52.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+「手表监测」支持设备流转、日周月趋势、模拟心率、PPG、活动和贴肤温度，以及缺测、补传与时间对照。手环报告按已结束的访视日与已核对的检查时段生成。样本全部为虚构数据，不连接真实设备。
+
+The wristband demo covers device assignment, gaps, backfill, daily to monthly views and time alignment. Every signal is synthetic. Reports use closed visit days and checked examination times.
 
 家属可在「照护知识」学习 SECONDs 相关日常观察，通过「记一笔」请团队复核。助手结合清单与回复给出提示。志愿者有随访提纲和缺项提醒，专业人员可关联复评并复核照护安排。家属和志愿者的反馈不会变成正式分数。
 

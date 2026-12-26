@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState } from '../../src/data/defaults.js';
+import { restoreGap } from '../../src/features/wearable/stream.js';
 import { compose, signReport, signedReports, synthesis } from '../../src/features/agents/releases.js';
 const pid = 'DOC-0001',
   vid = 'VIS-DOC-0001-01';
 const actor = { ref: 'staff' };
-test('签发必须复核最新内容和患者，已签发双语版随来源变化保留', () => {
+test('签发必须复核最新内容和患者，已签发双语版随来源变化保留', (ctx) => {
+  ctx.mock.method(Date, 'now', () => Date.parse('2026-12-26T04:00Z'));
   const d = initialState(),
     p = d.patients[0],
     get = () => compose(d, pid, vid);
@@ -21,6 +23,11 @@ test('签发必须复核最新内容和患者，已签发双语版随来源变�
   assert.equal(compose(d, pid, vid, 'en').current, true);
   const w = d.devices.find((x) => x.patientId === pid);
   w.battery = 13;
+  assert.equal(get().current, true);
+  assert.equal(
+    restoreGap(d, pid, { ...actor, name: '林晓' }, 'original-DOC-0001:2026-11-08:offline', '2026-11-08'),
+    '',
+  );
   assert.deepEqual(
     get().changes.map((x) => x.after.key),
     ['wear'],

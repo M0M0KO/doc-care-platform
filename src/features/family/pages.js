@@ -282,7 +282,7 @@ function registerFamily(ui) {
        </section>`
           : ui.empty('watch', t('还没关联手表', 'No watch linked'))
       }
-      <div class="v-row">${btn('phone', t('手表需要帮助', 'Watch help'), action('help-topic', '手表需要帮助'), 'solid')}${btn('edit', t('记手测体温', 'Log temperature'), action('logtemp'))}</div>`;
+      ${ui.wearablePanel(c)}<div class="v-row">${btn('phone', t('手表需要帮助', 'Watch help'), action('help-topic', '手表需要帮助'), 'solid')}${btn('edit', t('记手测体温', 'Log temperature'), action('logtemp'))}</div>`;
   });
   handlers.reply = (id) => {
     if (
