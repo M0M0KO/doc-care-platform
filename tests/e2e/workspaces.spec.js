@@ -89,18 +89,21 @@ test('管理员的九个入口、只读预览和可选的账号类型', async ({
   await page.locator('#account-login [name="code"]').fill(code);
   await page.locator('[form="account-login"]').click();
   await expect(page).toHaveURL(/#volunteer-calls$/);
-  const calls = page.locator('#main [data-ui="vol-note"]');
+  const calls = page.locator('#main [data-ui="vol-claim"]');
   await expect(calls).toHaveCount(1);
   await expect(calls).toHaveAttribute('data-val', 'DOC-0003');
 });
 
 test('志愿者仅看到被分配的编号，随访记录在刷新后仍可见', async ({ page }) => {
   await login(page, 'volunteer');
+  const claims = page.locator('#main [data-ui="vol-claim"]');
   const notes = page.locator('#main [data-ui="vol-note"]');
-  await expect(notes).toHaveCount(2);
+  await expect(claims).toHaveCount(2);
+  await expect(notes).toHaveCount(0);
   await expect(page.locator('#main')).not.toContainText('王建国');
   await navigate(page, 'work-reports', 'volunteer-calls');
-  await notes.first().click();
+  await claims.first().click();
+  await notes.click();
   await page.locator('#vol-note .v-choice').first().click();
   await page.locator('#vol-note [name="notes"]').fill('虚构随访记录');
   await page.locator('[form="vol-note"]').click();

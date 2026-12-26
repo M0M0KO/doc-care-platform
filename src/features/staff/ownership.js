@@ -16,7 +16,13 @@ export function taskOwner(assignments, id, members) {
 export function assignTask(data, task, member, actor, at = workTime(), detail = {}) {
   const previous = data.taskAssignments[task.id];
   const ref = member?.ref || '';
-  if (!previous && !ref) return false;
+  if (!actor || (!previous && !ref)) return false;
+  // Only the named recipient can accept an offer. Other owner changes require an audited admin action.
+  const accepting = detail.event === 'accept';
+  const reassigning = detail.event === 'reassign';
+  if (accepting && (!ref || previous?.handoff?.toRef !== ref || actor.ref !== ref)) return false;
+  if (reassigning && (actor.ref !== 'admin' || !detail.reason?.trim())) return false;
+  if ((previous?.staffRef || previous?.handoff) && !accepting && !reassigning) return false;
   if (previous?.staffRef === ref && (!previous.operator || ref)) return false;
   const event = {
     at,
@@ -26,7 +32,7 @@ export function assignTask(data, task, member, actor, at = workTime(), detail = 
     ...detail,
   };
   const history = [...(previous?.history || [])];
-  if (previous?.handoff)
+  if (previous?.handoff && !accepting)
     history.push({
       event: 'withdraw',
       at,

@@ -12,7 +12,9 @@ const CareCloud = (() => {
   const auth = enabled && JSON.parse(storage.getItem(authKey) || 'null');
   const active =
     !!auth &&
-    ['demo-admin', 'demo-family', 'demo-staff', 'demo-volunteer'].includes(storage.getItem('care.access.v2'));
+    ['demo-admin', 'demo-family', 'demo-staff', 'demo-volunteer'].includes(
+      storage.getItem('care.access.v2'),
+    );
   const fields = [
     'patients',
     'devices',
@@ -127,7 +129,12 @@ const CareCloud = (() => {
   let dirty = false,
     busy = false,
     stopped = false,
+    stale = false,
     last = '';
+  const callsReady = () =>
+    !active || !(dirty || stale || stopped || storage.getItem('care.cloud.pending'));
+  const notifyCallControls = () => window.dispatchEvent(new Event('care-cloud-calls'));
+  let verifyCall = () => !active;
   function start(t, getState) {
     if (!active) return;
     const status = document.createElement('div');
@@ -171,9 +178,13 @@ const CareCloud = (() => {
     main.before(status);
     const ok = () =>
       (label.textContent =
-        t('模拟库已连接 · 仅限虚构资料', 'Demo connected · Synthetic data only') + ' · v' + auth.revision);
+        t('模拟库已连接 · 仅限虚构资料', 'Demo connected · Synthetic data only') +
+        ' · v' +
+        auth.revision);
     last =
-      auth.revision && !storage.getItem('care.cloud.pending') ? JSON.stringify(snapshot(getState())) : '';
+      auth.revision && !storage.getItem('care.cloud.pending')
+        ? JSON.stringify(snapshot(getState()))
+        : '';
     ok();
     async function sync() {
       if (busy || stopped) return;
@@ -187,9 +198,13 @@ const CareCloud = (() => {
         }
         dirty = true;
         storage.setItem('care.cloud.pending', '1');
+        notifyCallControls();
         restore(data);
         label.textContent = t('正在同步模拟记录…', 'Saving demo…');
-        auth.revision = await api('/rest/v1/rpc/save_care_demo', { expected: auth.revision, snapshot: data });
+        auth.revision = await api('/rest/v1/rpc/save_care_demo', {
+          expected: auth.revision,
+          snapshot: data,
+        });
         if (stopped || !storage.getItem(authKey)) return;
         storage.setItem(authKey, JSON.stringify(auth));
         storage.removeItem('care.cloud.pending');
@@ -210,6 +225,7 @@ const CareCloud = (() => {
       } finally {
         busy = false;
         if (dirty && !stopped) sync();
+        else notifyCallControls();
       }
     }
     window.addEventListener('care-save', sync);
@@ -223,7 +239,10 @@ const CareCloud = (() => {
       if (document.hidden || busy || stopped) return;
       try {
         const row = await read(auth.token, false);
-        if (busy || dirty || row.revision <= auth.revision) return;
+        if (busy || dirty || stopped) return false;
+        if (row.revision <= auth.revision) return callsReady();
+        stale = true;
+        notifyCallControls();
         if (editing || dialog.open || document.activeElement?.matches('input,textarea,select')) {
           refresh.hidden = false;
           refresh.style.display = '';
@@ -240,12 +259,24 @@ const CareCloud = (() => {
         );
       }
     }
+    // Recheck the assigned round before allowing a volunteer to start a simulated call.
+    verifyCall = check;
     if (auth.revision) check();
     setInterval(check, 30000);
     window.addEventListener('focus', check);
     sync();
   }
-  return { active, settings, start, clear, records: active ? cache : 'care.demo.records' };
+  return {
+    active,
+    settings,
+    start,
+    clear,
+    records: active ? cache : 'care.demo.records',
+    get callsReady() {
+      return callsReady();
+    },
+    verifyCall: () => verifyCall(),
+  };
 })();
 
 export { CareCloud };

@@ -8,6 +8,15 @@ import { state } from '../../data/store.js';
 import { staffTasks } from '../../legacy/staff.js';
 import { listTools } from './lists.js';
 import { watchRows } from './watches.js';
+import {
+  isLateFilter,
+  lateFilters,
+  matchesLate,
+  taskDeadline,
+  waitClock,
+  waitLines,
+  waitText,
+} from '../coordination/overdue.js';
 
 export function registerQueues(ui) {
   const {
@@ -29,7 +38,7 @@ export function registerQueues(ui) {
     opt,
   } = ui;
   const { pageBar, search } = listTools(ui);
-  const { team, ownerTag, ownerOf, assignmentPanel, memberOptions } = createTeam(ui, view);
+  const { team, ownerTag, ownerOf, assignmentPanel } = createTeam(ui, view);
   const groups = {
     contact: ['打电话', 'Calls', 'call', 'butter'],
     review: ['核对资料', 'Review', 'folder', 'mint'],
@@ -101,14 +110,16 @@ export function registerQueues(ui) {
       incomplete: t('待补资料', 'Waiting for records'),
       retry: t('约好回拨', 'Call back arranged'),
     };
-    const scheduled = p.followUp;
+    const scheduled = taskTiming(task, state);
     return {
       title:
         scheduled?.kind === 'callback'
           ? t('预约回拨', 'Call back')
-          : scheduled?.kind === 'records'
-            ? t('补资料随访', 'Follow up on records')
-            : t('电话随访', 'Follow-up call'),
+          : scheduled?.kind === 'retry'
+            ? t('内部重试', 'Internal retry')
+            : scheduled?.kind === 'records'
+              ? t('补资料随访', 'Follow up on records')
+              : t('电话随访', 'Follow-up call'),
       why: [Object.hasOwn(lastCall, result) && lastCall[result], scheduled?.note, label(p.setting)]
         .filter(Boolean)
         .join(' · '),
@@ -138,17 +149,21 @@ export function registerQueues(ui) {
       : open;
   }
   function timingLine(task) {
-    const time = taskTiming(task, state);
-    if (!time?.at) return '';
+    const clock = taskDeadline(task, state);
+    const time = clock.timing;
+    const waiting = waitLines(clock, t);
+    if (!time?.at) return waiting;
     const bucket = dueBucket(time.at);
     const caption =
       bucket === 'late'
         ? t('已逾期', 'Overdue')
         : bucket === 'today'
           ? t('今天', 'Today')
-          : t('已预约', 'Scheduled');
-    const retry = time.kind === 'callback' && !task.id.startsWith('FOLLOW-');
-    return `<p class="task-time ${bucket}">${icon('time', 16)}${caption} · ${retry ? t('回拨 ', 'Call back ') : ''}${h(scheduledTime(time.at))}</p>`;
+          : time.kind === 'callback'
+            ? t('已预约', 'Booked')
+            : t('计划时间', 'Planned');
+    const watchRetry = time.kind === 'retry' && !task.id.startsWith('FOLLOW-');
+    return `<p class="task-time ${bucket}">${icon('time', 16)}${caption} · ${watchRetry ? t('内部重试 ', 'Internal retry ') : ''}${h(scheduledTime(time.at))}</p>${waiting}`;
   }
   function taskRows(tasks) {
     const members = ui.staffMembers();
@@ -292,23 +307,29 @@ export function registerQueues(ui) {
     const now = workTime();
     const alerts = new Set(state.careAlerts.map((a) => a.id));
     const upcoming = [];
+    const clocks = new Map();
     const tasks = staffTasks().filter((task) => {
+      const clock = taskDeadline(task, state, now);
+      clocks.set(task.id, clock);
       if (route === 'work-calls') return task.category === 'contact' || !!task.callId;
       if (route === 'work-requests') return task.category === 'service';
       if (route === 'work-watch') return alerts.has(task.id);
-      if (dueBucket(taskTiming(task, state)?.at, now) !== 'later') return true;
+      // A future call can already have a handover that needs attention.
+      if (dueBucket(clock.timing?.at, now) !== 'later' || clock.overdue) return true;
       upcoming.push(task);
       return false;
     });
     const order = (task) => {
-      const at = taskTiming(task, state)?.at;
+      const clock = clocks.get(task.id),
+        at = clock.timing?.at;
       if (task.priority === 0 && (!at || at <= now)) return '0' + (at || '');
+      if (clock.overdue) return '1' + (clock.waits.find((w) => w.late)?.since || at);
       if (!at) return '4';
       const key = dueBucket(at, now);
-      return (key === 'late' ? '1' : key === 'later' ? '5' : at.length === 10 ? '3' : '2') + at;
+      return (key === 'later' ? '5' : at.length === 10 ? '3' : '2') + at;
     };
     tasks.sort((a, b) => order(a).localeCompare(order(b)));
-    return team(tasks, route, upcoming);
+    return { ...team(tasks, route, upcoming), clocks };
   }
   function bucket(route, task) {
     if (route === 'work-calls')
@@ -323,7 +344,7 @@ export function registerQueues(ui) {
     return task.category;
   }
 
-  function filters(route, tasks, filter) {
+  function filters(route, tasks, filter, nLate) {
     const count = (key) => tasks.filter((task) => bucket(route, task) === key).length;
     if (route === 'work-today' || route === 'work-history')
       return `<section class="v-tiles v-filters" aria-label="${t('按工作筛选', 'Filter tasks')}">
@@ -350,6 +371,7 @@ export function registerQueues(ui) {
         ['all', '全部求助', 'All open', tasks.length],
         ['pending', '待处理', 'Pending', count('pending')],
         ['progress', '跟进中', 'In progress', count('progress')],
+        ['late', '已逾期', 'Overdue', nLate],
       ],
       'work-watch': [
         ['all', '待核实提醒', 'Open alerts', tasks.length],
@@ -377,15 +399,19 @@ export function registerQueues(ui) {
     const completed = route === 'work-history';
     const rows = devices ? state.devices : (tasks ?? queue(route).rows);
     const matches = rows.filter((task) => {
-      if (!devices && filter !== 'all' && bucket(route, task) !== filter) return false;
+      if (isLateFilter(filter)) {
+        if (!matchesLate(taskDeadline(task, state), filter)) return false;
+      } else if (!devices && filter !== 'all' && bucket(route, task) !== filter) return false;
       if (route === 'work-calls' && stateView.when !== 'all') {
         const timing = taskTiming(task, state);
         if (
-          stateView.when === 'callback'
-            ? timing?.kind !== 'callback'
-            : stateView.when === 'today'
-              ? timing?.at?.slice(0, 10) !== workTime().slice(0, 10)
-              : dueBucket(timing?.at) !== stateView.when
+          stateView.when === 'late'
+            ? !taskDeadline(task, state).overdue
+            : ['callback', 'retry'].includes(stateView.when)
+              ? timing?.kind !== stateView.when
+              : stateView.when === 'today'
+                ? timing?.at?.slice(0, 10) !== workTime().slice(0, 10)
+                : dueBucket(timing?.at) !== stateView.when
         )
           return false;
       }
@@ -445,34 +471,50 @@ export function registerQueues(ui) {
   }
   // Only redraw when a date crosses a queue boundary. Leave an open dialog or
   // an active search field alone, including when coming back from another tab.
-  let lastMinute = '';
+  let lastMinute = workTime();
   function refreshTimes() {
     const route = currentRoute();
     if (
       document.hidden ||
       dialog.open ||
-      !['work-today', 'work-calls', 'work-watch'].includes(route) ||
-      !ui.signedInStaff()
+      ![
+        'work-today',
+        'work-calls',
+        'work-watch',
+        'work-requests',
+        'work-history',
+        'accounts',
+        'admin-team',
+        'admin-stats',
+      ].includes(route) ||
+      !(ui.adminActor() || staff())
     )
       return;
     const now = workTime();
     if (
       now === lastMinute ||
-      document.querySelector(
-        '.family-profile[open], #main details[open], #main input:focus, #main select:focus',
-      )
+      document.querySelector('.family-profile[open], #main input:focus, #main select:focus')
     )
       return;
     const changed =
       lastMinute.slice(0, 10) !== now.slice(0, 10) ||
       staffTasks().some((task) => {
-        const at = taskTiming(task, state)?.at;
+        const clock = taskDeadline(task, state, now);
+        const at = clock.timing?.at;
+        const before = taskDeadline(task, state, lastMinute);
         return (
-          at && (dueBucket(at, lastMinute) !== dueBucket(at, now) || (at > lastMinute && at <= now))
+          clock.waits.length !== before.waits.length ||
+          clock.late.size !== before.late.size ||
+          (at && (dueBucket(at, lastMinute) !== dueBucket(at, now) || (at > lastMinute && at <= now)))
         );
       });
     lastMinute = now;
     if (changed) legacyHooks.render();
+    else
+      document.querySelectorAll('#main .wait-clock').forEach((el) => {
+        const w = waitClock(state, el.dataset.wait, el.dataset.since, now);
+        if (w) el.textContent = waitText(w, t);
+      });
   }
   window.setInterval(refreshTimes, 15000);
   document.addEventListener('visibilitychange', refreshTimes);
@@ -481,7 +523,9 @@ export function registerQueues(ui) {
   function renderQueue(route) {
     lastMinute = workTime();
     const { filter, query, size } = view(route);
-    const { rows: tasks, bar } = queue(route);
+    const { rows: tasks, bar, clocks } = queue(route);
+    const statuses = clocks ? tasks.map((r) => clocks.get(r.id)) : [];
+    const nLate = statuses.filter((s) => s.overdue).length;
     const priority = tasks.filter(
       (task) => task.priority === 0 && dueBucket(taskTiming(task, state)?.at) !== 'later',
     ).length;
@@ -522,22 +566,45 @@ export function registerQueues(ui) {
             ['late', '已逾期', 'Overdue'],
             ['today', '今天', 'Today'],
             ['later', '后续计划', 'Upcoming'],
-            ['callback', '待回拨', 'Callbacks'],
+            ['callback', '预约回拨', 'Booked callbacks'],
+            ['retry', '内部重试', 'Internal retries'],
           ]
             .map(([k, cn, en]) => opt(k, t(cn, en), view(route).when))
             .join('')}</select></label>`
         : '';
-    return `${heading}${ui.staffCoordination(route)}${bar}${filters(route, tasks, filter)}
+    const overdue =
+      route === 'work-today'
+        ? btn(
+            'time',
+            t('已逾期', 'Overdue') + ' (' + nLate + ')',
+            action('filter', 'late') + ` aria-pressed="${filter === 'late'}"`,
+            filter === 'late' ? 'solid' : 'wait-button',
+          )
+        : '';
+    return `${heading}${ui.staffCoordination(route)}${bar}${filters(route, tasks, filter, nLate)}
       <section class="v-box v-stack">
         <div class="v-between v-tools">
-          ${clear}${timeFilter}<span role="status" id="v-count">${count}</span>
+          ${clear}${overdue}${timeFilter}<span role="status" id="v-count">${count}</span>
           <label class="queue-size">${t('每页', 'Per page')}<select id="task-size">${[5, 10, 20].map((n) => opt(n, n, size)).join('')}</select></label>
           ${search('v-task-search', query, placeholder)}
         </div>
+        ${lateFilters(ui, 'filter', filter, statuses)}
         <div class="v-stack" id="v-results">${html}</div>
       </section>`;
   }
   for (const route of Object.keys(pages)) register(route, () => renderQueue(route));
+
+  handlers['work-overdue'] = () => {
+    if (!ui.signedInStaff()) return;
+    Object.assign(view('work-today'), {
+      scope: 'team',
+      filter: 'late',
+      when: 'all',
+      query: '',
+      page: 1,
+    });
+    ui.show('work-today');
+  };
 
   ui.openReviews = () => {
     Object.assign(view('work-calls'), {
@@ -614,5 +681,5 @@ export function registerQueues(ui) {
     );
     dialog.querySelector('.dialog-header button').setAttribute('aria-label', t('关闭', 'Close'));
   };
-  return { taskRows, trackHandled, memberOptions, ownerOf, resetQueues: () => views.clear() };
+  return { taskRows, trackHandled, ownerOf, resetQueues: () => views.clear() };
 }

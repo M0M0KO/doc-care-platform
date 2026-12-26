@@ -1,0 +1,30 @@
+.v-mode .family-inbox-banner {
+  background: #edf9f4;
+  border-color: #b6e0d3;
+  gap: 14px;
+}
+.v-mode .family-inbox-banner h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.v-mode .family-inbox-banner p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+.v-mode .family-inbox-banner,
+.v-mode #family-inbox {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.v-mode #family-inbox,
+.v-mode #family-inbox .family-reply {
+  scroll-margin-top: 120px;
+}
+.v-mode #family-inbox .reply-actions {
+  margin-top: 12px;
+}
+.v-mode #family-inbox .family-reply:focus {
+  outline: 3px solid var(--v-ring);
+  outline-offset: 3px;
+}

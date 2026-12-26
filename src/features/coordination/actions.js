@@ -1,6 +1,8 @@
 export function eventName(event, t) {
   const names = {
     delegate: ['志愿者派单', 'Volunteer assignment'],
+    volunteerClaim: ['志愿者认领', 'Call claimed by volunteer'],
+    volunteerReturn: ['志愿者退回', 'Call returned to staff'],
     offer: ['发起交接', 'Handover offered'],
     accept: ['确认接手', 'Handover accepted'],
     withdraw: ['撤回交接', 'Handover withdrawn'],
@@ -27,6 +29,9 @@ export function eventName(event, t) {
   return t(...(Object.hasOwn(names, event) ? names[event] : names.assignStaff));
 }
 export function describeChange(row, t) {
+  if (row.event === 'volunteerReturn') return row.reason;
+  if (row.event === 'volunteerClaim') return t('认领本轮随访', 'Claimed this round');
+  if (row.event === 'delegate' && !row.to) return t('由工作人员随访', 'Staff call');
   const fallback = row.event === 'group' ? t('未分组', 'Ungrouped') : t('待分配', 'Unassigned');
   const hideBlank = ['grant', 'revoke'].includes(row.event);
   return [

@@ -3,6 +3,7 @@ import { staffTasks } from '../../legacy/staff.js';
 import { scheduledTime } from '../staff/schedule.js';
 import { checkCall, isOpenReview, reviewKey, volunteerTasks, waitingContact } from './work.js';
 import { legacyHooks } from '../../core/hooks.js';
+import { taskDeadline, waitLines } from './overdue.js';
 
 export function registerReviews(ui) {
   const {
@@ -77,6 +78,7 @@ export function registerReviews(ui) {
       patientOption(who.id) + ' · ' + t('志愿者审核', 'Call review'),
       `<form id="call-check" class="v-stack" data-ui-form="reviewCall" data-id="${h(id)}" data-call="${h(r.callId)}">
     <div class="v-between"><b>${h(r.operator)} · ${h(scheduledTime(r.date))}</b>${tag(r.result === 'contacted' ? t('已接通', 'Reached') : r.result === 'retry' ? t('约好回拨', 'Callback') : t('未接通', 'No answer'))}</div>
+    ${waitLines(taskDeadline(task, state), t)}
     <p>${h(r.notes || t('没有补充记录', 'No further notes'))}</p>
     ${r.nextContact ? `<p>${t('通话时约定回拨', 'Callback booked during this call')} · ${h(scheduledTime(r.nextContact))}</p>` : ''}
     ${request ? `<section class="v-note"><b>${t('家属问题需单独回复', 'Reply separately to the family')}</b><p>${h(request.notes)}</p>${request.status !== '已完成' ? btn('chat', t('处理问题', 'View request'), action('service', request.id), 'soft') : tag(t('已办结', 'Resolved'))}</section>` : ''}

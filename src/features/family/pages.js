@@ -1,5 +1,5 @@
-import { requestDate } from '../coordination/requests.js';
-import { workTime, scheduledTime } from '../staff/schedule.js';
+import { createMessages } from './messages.js';
+import { workTime } from '../staff/schedule.js';
 import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { newCareId, companionNow } from '../../core/records.js';
@@ -54,51 +54,11 @@ function registerFamily(ui) {
     return `<section class="care-shelf"><div class="v-between"><h2>${icon('book')} ${t('照护知识', 'Care topics')}</h2>${btn('book', t('查看全部', 'View all'), go('care-learning'), 'plain')}</div>
       <div class="care-links">${topics.map(([id, art, cn, en]) => `<button type="button" ${action('topic', id)}>${pic(art)}<strong>${h(t(cn, en))}</strong></button>`).join('')}</div></section>`;
   };
-  const repliesFor = (id) => state.serviceRequests.filter((r) => r.patientId === id);
-  const seenKey = (id) =>
-    'care.replies.' +
-    (demoWorkspace ? 'demo.' : 'local.') +
-    (sessionStorage.getItem('care.issued.current') || 'family') +
-    '.' +
-    id;
-  const replyCount = (id) => repliesFor(id).reduce((sum, r) => sum + (r.history?.length || 0), 0);
-  function requests(id) {
-    const list = repliesFor(id).reverse();
-    if (!list.length) return '';
-    list.sort((a, b) => requestDate(b).localeCompare(requestDate(a)));
-    const progress = (r) => {
-      const history = r.history || [];
-      const status = r.needsReply
-        ? t('追问待回复', 'Awaiting reply')
-        : r.status === '待工作人员处理'
-          ? r.acceptedAt
-            ? t('已接手', 'Accepted')
-            : t('待处理', 'Pending')
-          : label(r.status);
-      const title = ui.requestTitle(r);
-      const question = r.quickTopic ? ui.requestDetails(r) : r.notes;
-      return `<article class="v-line v-stack">
-        <div class="v-between"><h3>${h(title)}</h3>${tag(status, r.status === '已完成' ? '' : 'warm')}</div>
-        ${question ? `<p>${h(question)}</p>` : ''}
-        ${ui.publicUpdates(r)}
-        ${history
-          .slice()
-          .reverse()
-          .map(
-            (x) =>
-              `<div class="family-reply"><div class="v-between"><strong>${t('工作人员回复', 'Staff reply')} · ${h(label(x.status))}</strong><small>${h(scheduledTime(x.date) || x.date)}</small></div><p>${h(x.notes)}</p></div>`,
-          )
-          .join('')}
-        <div class="v-between">${r.createdAt ? `<small class="v-muted">${t('提交时间', 'Submitted')} · ${h(scheduledTime(r.createdAt) || r.createdAt)}</small>` : ''}${btn('chat', t('继续追问', 'Ask a follow-up'), action('family-question', r.id), 'soft')}</div>
-      </article>`;
-    };
-    return more(
-      t('我的求助进度与回复', 'My requests and replies') + ' (' + list.length + ')',
-      list.map(progress).join(''),
-      true,
-      'phone',
-    );
-  }
+  const { summary, requests } = createMessages(
+    ui,
+    () => state,
+    CareCloud.active ? 'cloud' : demoWorkspace ? 'demo' : 'local',
+  );
   function alertBlock(c) {
     const a = c.alerts.find((a) => !a.familyResponse && a.status !== 'review');
     if (!a)
@@ -110,8 +70,7 @@ function registerFamily(ui) {
   register('care-home', () => {
     const c = familyContext(),
       j = careJourney(c.patient.id);
-    const unread = replyCount(c.patient.id) - Number(sessionStorage.getItem(seenKey(c.patient.id)) || 0);
-    const open = repliesFor(c.patient.id).filter((r) => r.status !== '已完成').length;
+    const { unread, open, banner } = summary(c.patient.id);
     const badge = (text, count = '!') =>
       `<span class="v-stamp" aria-label="${h(text)}" title="${h(text)}">${h(count)}</span>`;
     return `<section class="v-hero">
@@ -119,7 +78,7 @@ function registerFamily(ui) {
         <div class="v-hero-profile"><span>${icon('person', 18)}${h(ui.displayName())}</span>${stageButton(c.patient.id)}</div>
       </div></section>
       ${alertBlock(c)}
-      ${unread > 0 ? `<div class="v-box v-between"><b>${t('工作人员有 ' + unread + ' 条新回复', unread + ' new staff replies')}</b>${btn('chat', t('查看回复', 'Read replies'), go('care-help'), 'soft')}</div>` : ''}
+      ${banner}
       <div class="family-today">${plans(c.patient.id) || ui.noPlans()}${ui.familyScheduling(c.patient)}</div>
       ${!unread && open ? `<div class="v-box v-between"><b>${t('还有 ' + open + ' 条求助在处理中', open + ' open requests')}</b>${ui.progressLink()}</div>` : ''}
       <section class="v-tiles" aria-label="${t('照护服务', 'Care actions')}">
@@ -131,9 +90,11 @@ function registerFamily(ui) {
                 : route === 'care-watch' &&
                     c.alerts.some((a) => !a.familyResponse && a.status !== 'review')
                   ? badge(t('请查看', 'Check'))
-                  : route === 'care-help' && open
-                    ? badge(t(`${open} 条处理中`, `${open} pending`), open)
-                    : '';
+                  : route === 'care-help' && unread
+                    ? badge(t(`${unread} 条未读`, `${unread} unread`), unread)
+                    : route === 'care-help' && open
+                      ? badge(t(`${open} 条处理中`, `${open} pending`), open)
+                      : '';
             return tile(art, ...ui.titles[route], go(route), tone, stamp);
           })
           .join('')}
@@ -378,7 +339,6 @@ function registerFamily(ui) {
       helpNotes.set(noteKey(c), d);
       ui.pendingHelp = null;
     }
-    if (!ui.admin()) sessionStorage.setItem(seenKey(c.patient.id), String(replyCount(c.patient.id)));
     return `${intro('care-help', 'call')}${ui.familyScheduling(c.patient)}${requests(c.patient.id)}<section class="callback-info">${pic('call')}<div><h2>${t('提交非紧急问题', 'Submit a non-urgent question')}</h2><p>${t('选择需要的帮助，提交后可在本页查看进度和回复。', 'Choose a topic and check back here for progress and replies.')}</p></div></section>
       ${hint(t('如遇紧急情况，请立即联系现场医护人员或当地急救服务，不要等待回复。', 'In an emergency, contact on-site medical staff or local emergency services immediately. Do not wait for a reply.'), true)}
       <form class="v-box v-stack" id="v-help" data-ui-form="help"><h2>${t('需要什么帮助？', 'How can we help?')}</h2>

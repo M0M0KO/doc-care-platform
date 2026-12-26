@@ -109,20 +109,26 @@ export function installAccessGuards({
         if (event === 'click' && el.id === 'cloud-read' && CareCloud.active) return;
         if (role === 'volunteer') {
           if (event === 'submit') {
-            if (
-              el.id !== 'vol-note' ||
-              el.dataset.uiForm !== 'volNote' ||
-              !canCall(el.dataset.id, el.dataset.call)
-            )
-              block();
+            const note = el.id === 'vol-note' && el.dataset.uiForm === 'volNote';
+            const returning = el.id === 'vol-return' && el.dataset.uiForm === 'volReturn';
+            if ((!note && !returning) || !canCall(el.dataset.id, note ? el.dataset.call : '')) block();
           } else if (op) {
             if (
-              !['logout', 'language', 'vol-call', 'vol-note', 'vol-section', 'vol-transfer'].includes(op)
+              ![
+                'logout',
+                'language',
+                'vol-call',
+                'vol-note',
+                'vol-claim',
+                'vol-return',
+                'vol-section',
+                'vol-transfer',
+              ].includes(op)
             )
               block();
           } else if (
             !el.closest(
-              '.family-profile summary,#vol-note,[form="vol-note"],[data-action="close-dialog"]',
+              '.family-profile summary,#vol-note,[form="vol-note"],#vol-return,[form="vol-return"],[data-action="close-dialog"]',
             )
           )
             block();

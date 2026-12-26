@@ -1,0 +1,24 @@
+.v-mode .vol-round-actions {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.v-mode .vol-return-note {
+  overflow-wrap: anywhere;
+}
+.v-mode .vol-return-note p {
+  white-space: pre-wrap;
+}
+@media (max-width: 680px) {
+  .v-mode .vol-patient .vol-round-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .v-mode #main .vol-round-actions .v-btn {
+    min-width: 0;
+    padding-inline: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

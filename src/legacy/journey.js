@@ -271,7 +271,7 @@ function uxTaskDialog(id) {
   const assignment = state.taskAssignments[id];
   legacyHooks.openDialog(
     task.title,
-    `<div class="ux-task-context"><strong>${escapeHtml(task.patientId)}</strong><span class="status ${task.priority === 0 ? 'amber' : 'gray'}">${escapeHtml(task.label)}</span></div><h3 class="detail-heading">为什么需要处理</h3><p>${escapeHtml(task.detail)}</p><p class="ux-muted">打开原始记录完成联系或核对，处理结果继续保留在患者档案中。</p><form id="ux-assignment-form" data-id="${escapeHtml(id)}"><label class="form-field">本任务承接人员<input class="field" name="operator" required maxlength="80" value="${escapeHtml(assignment?.operator || '')}" placeholder="填写演示人员"></label><button class="text-button" type="submit">保存承接人员</button><div id="ux-assignment-status" role="status">${assignment ? '已记录承接人员；任务尚未完成。' : ''}</div></form>`,
+    `<div class="ux-task-context"><strong>${escapeHtml(task.patientId)}</strong><span class="status ${task.priority === 0 ? 'amber' : 'gray'}">${escapeHtml(task.label)}</span></div><h3 class="detail-heading">为什么需要处理</h3><p>${escapeHtml(task.detail)}</p><p class="ux-muted">打开原始记录完成联系或核对，处理结果继续保留在患者档案中。</p><p class="ux-muted">当前负责人 · ${escapeHtml(assignment?.operator || '待分配')}。请在工作台领取任务或发起交接。</p>`,
     `<button class="button" data-work-action="patient" data-patient="${task.patientId}">查看患者档案</button><button class="button primary" ${task.action}>${task.category === 'review' ? '打开资料核对' : task.category === 'contact' ? '打开联系记录' : '办理家属诉求'}</button>`,
   );
 }
@@ -371,7 +371,7 @@ document.addEventListener('submit', (event) => {
   const form = event.target;
   if (
     !(form instanceof HTMLFormElement) ||
-    !['ux-journey-form', 'ux-assignment-form', 'ux-family-visit-form'].includes(form.id)
+    !['ux-journey-form', 'ux-family-visit-form'].includes(form.id)
   )
     return;
   event.preventDefault();
@@ -397,21 +397,6 @@ document.addEventListener('submit', (event) => {
     dialog.close();
     legacyHooks.render();
     legacyHooks.toast(existing ? '已打开这次记录' : '已建立记录日期，原资料继续保留');
-    return;
-  }
-  if (form.id === 'ux-assignment-form') {
-    if (state.portal.mode !== 'staff' || !staffTasks().some((item) => item.id === form.dataset.id))
-      return;
-    const operator = String(data.get('operator') || '').trim();
-    if (!operator) {
-      document.getElementById('ux-assignment-status').textContent = '请填写承接人员。';
-      return;
-    }
-    state.taskAssignments[form.dataset.id] = { operator, updatedAt: companionNow() };
-    legacyHooks.save();
-    legacyHooks.render();
-    document.getElementById('ux-assignment-status').textContent = '已记录承接人员；任务尚未完成。';
-    legacyHooks.toast('承接人员已保存');
     return;
   }
   const staff = state.portal.mode === 'staff',

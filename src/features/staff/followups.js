@@ -4,6 +4,7 @@ import { state } from '../../data/store.js';
 import {
   eligible,
   appointment,
+  planKind,
   workTime,
   scheduledTime,
   validFuture,
@@ -15,7 +16,7 @@ import {
 } from './schedule.js';
 import { assignTask } from './ownership.js';
 
-export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) {
+export function registerFollowups(ui, { ownerOf, trackHandled }) {
   const {
     h,
     t,
@@ -66,25 +67,46 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
     legacyHooks.render();
     legacyHooks.toast(message);
   }
+  function delegatedCall(p) {
+    const id = appointment(p)?.id;
+    const volunteer = id && state.taskAssignments[id]?.volunteer;
+    if (!volunteer) return false;
+    modal(
+      t('志愿者正在跟进', 'Assigned to a volunteer'),
+      `<div class="v-stack"><p>${h(volunteer.name)} · ${t('为避免重复联系，请由负责人先收回任务，再记录工作人员的通话。', 'To avoid duplicate calls, the owner must recall this task before staff log a call.')}</p>${ui.volunteerAction({ id, patientId: p.id, category: 'contact' })}</div>`,
+    );
+    return true;
+  }
+  const planLabel = (p) =>
+    planKind(p) === 'callback'
+      ? t('预约回拨', 'Scheduled callback')
+      : planKind(p) === 'retry'
+        ? t('内部重试', 'Internal retry')
+        : t('下次随访', 'Next follow-up');
   function scheduleBody(p) {
     if (!eligible(p)) return '';
     if (ui.waitingContact(p)) return ui.reviewSummary(p);
     const current = appointment(p);
     const owner = current && ownerOf(current.id);
-    const chosen = owner?.unresolved ? '' : owner?.ref || signedInStaff()?.ref;
+    const assigned = current && state.taskAssignments[current.id]?.staffRef;
+    const ownerText = assigned
+      ? owner.name || t('请联系管理员核对负责人', 'Check the owner with an admin')
+      : t('保存后由我负责', 'I will take this task on save') + ' · ' + signedInStaff()?.name;
     const kinds = [
       ['routine', '常规随访', 'Routine follow-up'],
-      ['callback', '预约回拨', 'Callback'],
+      ['callback', '已约好回拨', 'Agreed callback'],
+      ['retry', '内部重试', 'Internal retry'],
       ['records', '补资料随访', 'Missing records'],
     ];
-    return `${p.followUp ? `<p class="v-note">${t('原预约', 'Existing appointment')} · ${h(scheduledTime(current.at))} · ${t('保存后更新原计划', 'Saving will update this appointment')}</p>` : ''}
+    return `${p.followUp ? `<p class="v-note">${planLabel(p)} · ${h(scheduledTime(current.at))} · ${t('保存后更新原计划', 'Saving will update this appointment')}</p>` : ''}
       <div class="v-two">
         ${field(t('随访类型', 'Purpose'), `<select name="kind">${kinds.map(([key, cn, en]) => opt(key, t(cn, en), current?.kind)).join('')}</select>`)}
-        ${field(t('负责人', 'Owner'), `<select name="staffRef" required>${owner?.unresolved ? opt('', t('请选择负责人', 'Select an owner')) : ''}${memberOptions(chosen)}</select>`)}
+        <div class="v-stack"><strong>${t('负责人', 'Owner')}</strong><span>${h(ownerText)}</span></div>
       </div>
+      <small>${t('仅「已约好回拨」会显示在家属的预约中。未接通时请选择「内部重试」。', 'Only agreed callbacks appear in the family schedule. Choose internal retry after no answer.')}</small>
       ${timeFields(t('下次联系时间', 'Next contact'), validFuture(current?.at) ? current.at : '')}
       ${field(t('随访要点（选填）', 'Call agenda (optional)'), area('agenda', current?.note || '', '', 'maxlength="500"'))}
-      ${p.followUp ? btn('', t('取消这次预约', 'Cancel appointment'), action('cancel-slot', p.id), 'plain cancel-slot') : ''}`;
+      ${p.followUp ? btn('', t('取消这次计划', 'Cancel plan'), action('cancel-slot', p.id), 'plain cancel-slot') : ''}`;
   }
 
   handlers.schedule = (id = '') => {
@@ -125,15 +147,17 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
       el.form.elements.nextContact.required = !done;
       el.form.querySelector('.slot-fields label span').textContent = done
         ? t('下次随访时间（选填）', 'Next follow-up (optional)')
-        : t('下次联系时间（必填）', 'Next contact (required)');
+        : el.value === 'unreachable'
+          ? t('内部重试时间（家属不可见）', 'Internal retry (hidden from family)')
+          : el.value === 'retry'
+            ? t('约好回拨时间（家属可见）', 'Agreed callback (visible to family)')
+            : t('下次联系时间（必填）', 'Next contact (required)');
     }
   });
   forms.schedule = (form, v) => {
     const actor = signedInStaff(),
       p = patient(v('patient'));
-    const member = staffMembers().find((m) => m.ref === v('staffRef'));
-    if (!actor || !eligible(p) || ui.held(p) || !member || !validSlot(form, v('nextContact'), true))
-      return;
+    if (!actor || !eligible(p) || ui.held(p) || !validSlot(form, v('nextContact'), true)) return;
     const id = planCall(p, {
       at: v('nextContact'),
       kind: v('kind'),
@@ -141,7 +165,7 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
       operator: actor.name,
     });
     if (!id) return;
-    assignTask(state, { id, patientId: p.id }, member, actor);
+    if (!state.taskAssignments[id]?.staffRef) assignTask(state, { id, patientId: p.id }, actor, actor);
     finish(t('已安排随访 · ', 'Scheduled · ') + scheduledTime(v('nextContact')));
   };
   handlers['cancel-slot'] = (id) => {
@@ -153,7 +177,7 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
       !confirm(
         pending
           ? t(
-              '取消这次预约？原来未完成的随访会保留在待办中。',
+              '取消这次计划？原来未完成的随访会保留在待办中。',
               'Cancel the appointment? The outstanding call will stay open.',
             )
           : t(
@@ -164,7 +188,7 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
     )
       return;
     cancelPlan(p, actor.name);
-    finish(t('已取消预约', 'Appointment cancelled'));
+    finish(t('已取消计划', 'Plan cancelled'));
   };
 
   forms.staffFollow = (form, v) => {
@@ -176,7 +200,8 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
       !actor ||
       !eligible(p) ||
       ui.held(p) ||
-      !['contacted', 'unreachable', 'incomplete'].includes(result)
+      delegatedCall(p) ||
+      !['contacted', 'unreachable', 'incomplete', 'retry'].includes(result)
     )
       return;
     const done = result === 'contacted';
@@ -189,7 +214,9 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
       ? '已完成资料核对'
       : result === 'unreachable'
         ? '暂未联系到'
-        : '已联系，资料待补充';
+        : result === 'retry'
+          ? '已约好回拨'
+          : '已联系，资料待补充';
     const record = {
       date: workTime(),
       operator: actor.name,
@@ -221,10 +248,7 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
     const slot = appointment(p);
     const owner = slot && ownerOf(slot.id);
     const late = slot?.at && dueBucket(slot.at) === 'late';
-    const caption =
-      p.followUp?.kind === 'callback'
-        ? t('预约回拨', 'Scheduled callback')
-        : t('下次随访', 'Next follow-up');
+    const caption = planLabel(p);
     return `<section class="slot-overview">
       <div>${ui.icon('calendar', 22)}<div><strong>${caption} · ${slot?.at ? h(scheduledTime(slot.at)) : t('暂未安排', 'Not scheduled')}</strong>
        ${late ? tag(t('已逾期', 'Overdue'), 'warm') : ''}
@@ -233,5 +257,5 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
        ${btn('calendar', p.followUp ? t('修改计划', 'Edit plan') : t('安排随访', 'Schedule call'), action('schedule', p.id), 'soft')}
     </section>`;
   }
-  Object.assign(ui, { timeFields, scheduleSummary });
+  Object.assign(ui, { timeFields, scheduleSummary, planLabel, delegatedCall });
 }

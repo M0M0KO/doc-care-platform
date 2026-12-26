@@ -47,7 +47,8 @@ export function registerStats(ui) {
     ${ratio(t('随访覆盖率', 'Patients reached'), x.covered, x.eligible, x.coverage)}
     <article class="metric"><span>${t('求助平均办结用时', 'Mean resolution time')}</span><div><strong>${average}</strong><small>${x.timed} ${t('条可计时', 'timed')}</small></div></article></div>
     <p class="v-muted">${t('完成率按办结任务计算。覆盖率按联系过的患者去重，含档案中的既往随访。后续预约不计入已到期任务。', 'Completion counts closed tasks. Coverage counts distinct patients reached, including prior follow-up dates. Future appointments are excluded from due work.')}</p>
-    <div class="v-row">${tag(t('当前待办 ', 'Open now ') + x.open)}${tag(t('其中逾期 ', 'Overdue ') + x.overdue, 'warm')}${tag(t('待接手 ', 'Handover ') + x.handoffs)}${tag(t('期间通话 ', 'Calls ') + x.calls)}</div>
+    <div class="v-row">${tag(t('当前待办 ', 'Open now ') + x.open)}${tag(t('其中逾期 ', 'Overdue ') + x.overdue, 'warm')}${tag(t('待接手 ', 'Handover ') + x.handoffs)}${tag(t('期间通话 ', 'Calls ') + x.calls)}
+      ${x.overdue ? btn('time', t('查看逾期任务', 'View overdue tasks'), adminActor() ? action('team-filter', 'late') : action('work-overdue'), 'plain') : ''}</div>
     <h3>${t('团队工作量', 'Team workload')}</h3>
     <div class="coord-table"><table><thead><tr>${[
       ['成员', 'Member'],
@@ -63,7 +64,7 @@ export function registerStats(ui) {
     ${!x.workload.length ? `<p>${t('暂无工作记录', 'No activity')}</p>` : ''}
     ${more(
       t('这些数字怎么算？', 'How are these calculated?'),
-      `<p>${t('待办、逾期和交接显示当前数量。逾期按已有的随访或手表回拨时间判断，没有期限的不算逾期。日期筛选只限制办结、通话、接通和求助用时的统计。', 'Open, overdue and handovers are current. Only timed or dated calls can be overdue. Dates filter closures, call attempts, successful contacts and resolution times.')}</p>
+      `<p>${t('待办、逾期和交接显示当前数量。逾期包括已过时间的电话，以及等待回复、审核或接手超时的任务。同一任务只计一次。缺少具体提交时间的旧记录不计算等待时长。日期筛选只影响办结、通话、接通和求助用时。', 'Open, overdue and handovers are current. Overdue includes late calls and overdue replies, reviews or handovers. Each task counts once. Waits require submission timestamps. Dates filter closures, calls, successful contacts and resolution times.')}</p>
     <p>${t('完成率 = 期间办结数 ÷（期间办结数 + 当前已到期或未定时的待办）。随访完成率只看常规电话和回拨，不含手表核实和独立审核。', 'Completion = closures in range divided by those closures plus open tasks already due or undated. Follow-up excludes watch calls and separate review tasks.')}</p>
     <p>${t('覆盖率按期间内成功随访的不同患者数除以当前可随访人数。含档案上已有的随访日期。通话次数包含未接通，志愿者接通记录须审核通过才计入完成。', 'Coverage counts distinct patients reached in range, including dated historical follow-ups, over eligible patients. Calls include missed attempts. Volunteer calls need approval to count as completed.')}</p>
     <p>${t('受派电话指当前指定给志愿者的未完成电话，待办仍由工作人员负责。', 'Delegated calls are open calls assigned to a volunteer. The staff member retains ownership.')}</p>

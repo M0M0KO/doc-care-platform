@@ -94,6 +94,9 @@ function createScenarios({ t, patientExists, seedSeconds }) {
         status: '待处理',
         history: [],
         sampleQuestion: true,
+        ...(patientId === 'DOC-0004' && !CareCloud.active
+          ? { createdAt: workTime(Date.now() - 26 * 3600000) }
+          : {}),
       });
     }
     // Only new synthetic workspaces start with example assignments.

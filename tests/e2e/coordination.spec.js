@@ -291,8 +291,9 @@ test('手机管理菜单切回首页，管理偏好在工作人员和家属实�
   await expect(page.locator('.v-asks')).toHaveCount(0);
   await expect(page.locator('#v-chat')).toBeVisible();
 });
-test('未接通审核与回拨独立，工作人员审核后原预约和下次联系任务仍在', async ({ page }) => {
+test('未接通审核与内部重试独立，家属仍可申请回拨且不显示内部计划', async ({ page }) => {
   await login(page, 'volunteer');
+  await action(page, 'vol-claim', 'DOC-0001').click();
   await action(page, 'vol-note', 'DOC-0001').click();
   await page.locator('#vol-note .v-choice').nth(1).click();
   await control(page, 'vol-note', 'nextContact').fill('2026-12-29T10:00');
@@ -311,8 +312,49 @@ test('未接通审核与回拨独立，工作人员审核后原预约和下次�
   await action(page, 'filter', 'regular').click();
   await expect(page.locator('[data-task-id="' + callId + '"]')).toContainText('2026-12-29 10:00');
   await change(page, 'family');
-  await expect(page.locator('.family-callback')).toContainText('2026-12-29 10:00');
+  await expect(page.locator('.family-callback')).not.toContainText('2026-12-29 10:00');
+  await expect(page.locator('.family-callback [data-ui="help-topic"]')).toBeVisible();
   await expect(page.locator('#main')).not.toContainText('未接，周二再试');
+  await page.locator('.family-callback [data-ui="help-topic"]').click();
+  await control(page, 'v-help', 'preferred').fill('2026-12-30T10:00');
+  await control(page, 'v-help', 'details').fill('周三上午方便');
+  await submit(page, 'v-help');
+  await page.locator('.dialog-header button').first().click();
+  const pending = await demoState(page);
+  expect(pending.patients[0].followUp.kind).toBe('retry');
+  await change(page, 'staff');
+  await open(page, pending.serviceRequests.at(-1).id);
+  await reply(page, '周三已安排', 'confirmed');
+  const confirmed = (await demoState(page)).patients[0].followUp;
+  expect(confirmed).toMatchObject({ id: callId, at: '2026-12-30T10:00', kind: 'callback' });
+  await change(page, 'family');
+  await expect(page.locator('.family-callback')).toContainText('2026-12-30 10:00');
+});
+
+test('工作人员先收回志愿者任务才能记录，明确约好的回拨才会出现在家属预约中', async ({ page }) => {
+  await login(page, 'volunteer');
+  await action(page, 'vol-claim', 'DOC-0001').click();
+  await change(page, 'staff');
+  await navigate(page, 'work-calls');
+  const follow = action(page, 'follow', 'DOC-0001');
+  await follow.click();
+  await expect(page.locator('#followup-form')).toHaveCount(0);
+  await expect(page.locator('#dialog')).toContainText('志愿者正在跟进');
+  await action(page.locator('#dialog'), 'team-assign-vol', callId).click();
+  await control(page, 'assign-volunteer', 'volunteer').selectOption('');
+  await submit(page, 'assign-volunteer');
+  await follow.click();
+  await page.locator('#followup-form label:has([value="retry"])').click();
+  await control(page, 'followup-form', 'notes').fill('仅工作人员可见的通话说明');
+  await control(page, 'followup-form', 'nextContact').fill('2026-12-29T10:00');
+  await submit(page, 'followup-form');
+  await page.locator('#call-when').selectOption('callback');
+  await expect(follow).toBeVisible();
+  await page.locator('#call-when').selectOption('retry');
+  await expect(follow).toHaveCount(0);
+  await change(page, 'family');
+  await expect(page.locator('.family-callback')).toContainText('2026-12-29 10:00');
+  await expect(page.locator('#main')).not.toContainText('仅工作人员可见的通话说明');
 });
 
 test('两个隔离工作区通过模拟库交接志愿者随访和回复，账号及口令留在本地', async ({ page, browser }) => {

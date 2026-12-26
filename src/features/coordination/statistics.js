@@ -1,5 +1,6 @@
-import { dueBucket, eligible, taskTiming, timelineStamp, workTime } from '../staff/schedule.js';
+import { eligible, timelineStamp, workTime } from '../staff/schedule.js';
 import { awaitingReply, isClosed } from './requests.js';
+import { taskDeadline } from './overdue.js';
 
 const stampMs = (s) => Date.parse(s + '+08:00');
 const ratio = (yes, all) => (all ? Math.round((100 * yes) / all) : null);
@@ -31,8 +32,8 @@ export function metrics(data, tasks, period = 'all', now = workTime()) {
     handoffs = 0,
     outstandingCalls = 0;
   for (const row of tasks) {
-    const due = taskTiming(row, data)?.at;
-    const late = dueBucket(due, now) === 'late';
+    const { timing, overdue: late } = taskDeadline(row, data, now);
+    const due = timing?.at;
     const future = (due && due > now && due.length > 10) || due?.slice(0, 10) > day;
     if (late) overdue++;
     if (future) scheduled++;

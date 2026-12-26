@@ -53,6 +53,7 @@ test('审核通过前不完成随访，不能重复拨打或绕过审核安排�
   const data = make(),
     p = data.patients[0],
     r = record();
+  assert.equal(delegate(data, task, caller, actor, now), true);
   assert.equal(recordVolunteerCall(data, p, r, caller), true);
   assert.equal(recordVolunteerCall(data, p, { ...record(), callId: 'C2' }, caller), false);
   assert.equal(waitingContact(p), r);
@@ -80,6 +81,7 @@ test('未接通后立即保留回拨时间，独立审核不覆盖新约，也�
     p = d.patients[0],
     r = record('unreachable');
   assignTask(d, task, actor, actor, now);
+  assert.equal(delegate(d, task, caller, actor, now), true);
   assert.equal(recordVolunteerCall(d, p, r, caller), false);
   r.nextContact = '2026-12-26T17:00';
   assert.equal(recordVolunteerCall(d, p, r, caller), true);
@@ -110,7 +112,11 @@ test('提出、撤回、退回、接手和管理改派都有记录，旧的接�
   assert.equal(respond(data, task, colleague, 'accept'), true);
   assert.equal(owner().staffRef, colleague.ref);
   offer(data, task, actor, colleague, '休假');
-  assignTask(data, task, null, actor, now, { event: 'reassign', reason: '暂时退回' });
+  const change = { event: 'reassign', reason: '暂时退回' };
+  assert.equal(assignTask(data, task, null, actor, now, change), false);
+  assert.equal(assignTask(data, task, actor, colleague, now, { event: 'accept' }), false);
+  assert.equal(owner().handoff.toRef, actor.ref);
+  assert.equal(assignTask(data, task, null, { ref: 'admin', name: '管理' }, now, change), true);
   assert.equal(respond(data, task, actor, 'accept'), false);
   assert.deepEqual(
     owner()

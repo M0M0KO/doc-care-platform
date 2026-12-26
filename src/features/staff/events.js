@@ -27,6 +27,11 @@ export function patientEvents(data, patientId, ui) {
     move: t('调整随访计划', 'Follow-up rescheduled'),
     cancel: t('取消预约', 'Appointment cancelled'),
   };
+  const attempts = {
+    add: t('安排内部重试', 'Internal retry scheduled'),
+    move: t('调整内部重试', 'Internal retry rescheduled'),
+    cancel: t('取消内部重试', 'Internal retry cancelled'),
+  };
   const results = {
     contacted: t('随访已完成', 'Call completed'),
     incomplete: t('已联系，待补资料', 'Waiting for records'),
@@ -54,7 +59,7 @@ export function patientEvents(data, patientId, ui) {
       add(
         'calls',
         r.date,
-        plans[r.action] || t('随访计划', 'Follow-up plan'),
+        (r.kind === 'retry' ? attempts : plans)[r.action] || t('随访计划', 'Follow-up plan'),
         [before + scheduledTime(r.scheduledAt), r.operator],
         r.notes,
       );

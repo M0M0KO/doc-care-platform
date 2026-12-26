@@ -1,6 +1,7 @@
 import { currentRoute } from '../../core/navigation.js';
 import { demoWorkspace, state, persistState } from '../../data/store.js';
 import { CareCloud } from '../../services/demo-cloud.js';
+import { waitHours, waitRules } from '../coordination/overdue.js';
 
 const fields = [
   ['missingMinutes', '无读数提醒（分钟）', 'Missing readings (minutes)'],
@@ -21,6 +22,24 @@ export function registerSettings(ui) {
     <h2>${assistant ? t('家属端快捷提问', 'Family question shortcuts') : t('随访快捷时间', 'Quick callback time')}</h2>
     ${assistant ? field(t('在「问助手」展示常用问题', 'Show common questions in Ask the assistant'), `<select name="shortcuts">${ui.opt('yes', t('显示', 'Show'), state.preferences?.shortcuts === false ? '' : 'yes')}${ui.opt('no', t('隐藏', 'Hide'), state.preferences?.shortcuts === false ? 'no' : '')}</select>`) : field(t('明天回拨的默认时间（北京时间）', 'Default time for tomorrow (UTC+8)'), input('callback', ui.defaultCallback(), 'type="time" required'))}
     <p class="v-muted">${assistant ? t('仅影响当前工作区的快捷入口。家属仍可直接输入问题。', 'Only affects shortcuts here. Families can still enter questions.') : t('用于工作人员安排回拨时的快捷按钮，已有预约不变。设置保存在当前工作区。', 'Changes the local quick button for staff. Existing bookings stay the same.')}</p>
+    ${
+      assistant
+        ? ''
+        : `<h2>${t('团队超时提醒', 'Team reminders')}</h2>
+    <div class="wait-settings">${waitRules
+      .map(([key, cn, en]) =>
+        field(
+          t(cn + '（小时）', en + ' (hours)'),
+          input(
+            key + 'Hours',
+            waitHours(state, key),
+            'type="number" min="1" max="720" step="1" required',
+          ),
+        ),
+      )
+      .join('')}</div>
+    <p class="v-muted">${t('演示默认值为求助 24 小时、审核 24 小时、接手 2 小时。按北京时间连续计时，达到时限后在待办中提醒。设置仅保存在当前工作区，不会发送外部通知。', 'Demo defaults are 24 hours for replies and reviews, 2 hours for handovers. Time runs continuously in UTC+8. Settings are local and reminders appear only in the app.')}</p>`
+    }
     <div class="v-row">${submit('coord-settings', t('保存偏好', 'Save preference'), 'save')}<span role="status"></span></div>
   </form>`;
   forms.coordSettings = (form, val) => {
@@ -33,6 +52,15 @@ export function registerSettings(ui) {
           ? { shortcuts: val('shortcuts') === 'yes' }
           : null;
     if (!updates) return;
+    if (route === 'admin-settings') {
+      updates.waitHours = Object.fromEntries(
+        waitRules.map(([key]) => [key, Number(val(key + 'Hours'))]),
+      );
+      if (Object.values(updates.waitHours).some((n) => !Number.isInteger(n) || n < 1 || n > 720))
+        return error(
+          t('请将时限设置为 1 至 720 之间的整数。', 'Enter a whole number between 1 and 720 hours.'),
+        );
+    }
     state.preferences = { ...state.preferences, ...updates };
     let failed = false;
     persistState((message) => {

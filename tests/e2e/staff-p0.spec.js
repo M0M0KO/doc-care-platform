@@ -14,7 +14,7 @@ const logout = async (page) => {
   await expect(page.locator('#account-login')).toBeVisible();
 };
 const fixed = (page) => page.clock.setFixedTime(new Date('2026-12-26T02:00:00Z'));
-test('两名工作人员认领、转交和退回，同一患者的其他任务保持独立', async ({ page }) => {
+test('工作人员认领后交接给同事，管理员可退回待分配并保留交接记录', async ({ page }) => {
   await login(page, 'staff');
   await expect(page.locator('.team-member')).toHaveText('林晓');
   const scope = (value) => action(page, 'task-scope', value).click();
@@ -26,36 +26,80 @@ test('两名工作人员认领、转交和退回，同一患者的其他任务�
   await scope('mine');
   await expect(item).toContainText('林晓');
   await item.locator('[data-ui="task"]').click();
-  const owner = page.locator('#v-assign [name="staffRef"]');
-  await expect(owner.locator('option')).toHaveCount(3);
-  await owner.selectOption('team-zhou');
-  await action(page, 'assign').click();
-  await expect(item).toHaveCount(0);
-  await scope('team');
-  await page.locator('#v-task-search').fill('周岚');
-  await expect(item).toHaveCount(1);
-  const assigned = (await demoState(page)).taskAssignments;
-  expect(assigned[id].operator).toBe('周岚');
-  expect(assigned[id].history).toHaveLength(2);
-  expect(assigned['FOLLOW-DOC-0001'].operator).toBe('林晓');
+  await expect(page.locator('#v-assign')).toHaveCount(0);
+  await action(page.locator('#dialog'), 'team-transfer-one', id).click();
+  const form = page.locator('#team-transfer');
+  await expect(form.locator('option[value="pool"]')).toHaveCount(0);
+  await form.locator('[name="target"]').selectOption('team-zhou');
+  await form.locator('[name="reason"]').fill('午班接续随访');
+  await submit(page, 'team-transfer');
+  await expect(item).toContainText('林晓');
+  expect((await demoState(page)).taskAssignments[id]).toMatchObject({
+    staffRef: 'team-lin',
+    handoff: { toRef: 'team-zhou', reason: '午班接续随访' },
+  });
   await logout(page);
   await login(page, 'staff02');
   await page.reload();
   await expect(page.locator('.team-member')).toHaveText('周岚');
   await scope('mine');
-  await expect(item).toBeVisible();
-  await item.locator('[data-ui="task"]').click();
-  await owner.selectOption('');
-  await action(page, 'assign').click();
   await expect(item).toHaveCount(0);
+  await action(page, 'team-accept', id).click();
+  await expect(item).toBeVisible();
+  await scope('team');
+  await page.locator('#v-task-search').fill('周岚');
+  await expect(item).toHaveCount(1);
+  const assigned = (await demoState(page)).taskAssignments;
+  expect(assigned[id].operator).toBe('周岚');
+  expect(assigned[id].history).toHaveLength(3);
+  expect(assigned['FOLLOW-DOC-0001'].operator).toBe('林晓');
+  await logout(page);
+  await login(page, '900001');
+  await navigate(page, 'admin-team');
+  await page.locator('#admin-search [name="query"]').fill('DOC-0003');
+  await action(page, 'team-open', id).click();
+  await form.locator('[name="target"]').selectOption('pool');
+  await form.locator('[name="reason"]').fill('恢复待分配');
+  await submit(page, 'team-transfer');
+  await expect(page.locator(`[data-admin-task="${id}"]`)).toContainText('待分配');
+  const reassigned = (await demoState(page)).taskAssignments[id];
+  expect(reassigned.staffRef).toBe('');
+  expect(reassigned.history.slice(1).map((entry) => entry.event)).toEqual([
+    'offer',
+    'accept',
+    'reassign',
+  ]);
+  await logout(page);
+  await login(page, 'staff');
   await scope('unassigned');
   await expect(item).toHaveCount(1);
   await item.locator('[data-ui="task"]').click();
   await page.locator('#dialog [data-ui="timeline-open"]').click();
   await expect(page.locator('#dialog')).toBeHidden();
   await action(page, 'timeline-filter', 'team').click();
-  await expect(page.locator('[data-event="team"]')).toHaveCount(3);
+  await expect(page.locator('[data-event="team"]')).toHaveCount(4);
   await expect(page.locator('#timeline-events')).toContainText('林晓 → 周岚');
+  await expect(page.locator('#timeline-events')).toContainText('恢复待分配');
+});
+
+test('工作人员调整他人的随访计划时不能通过排期改派任务', async ({ page }) => {
+  await fixed(page);
+  await login(page, 'staff');
+  const id = 'FOLLOW-DOC-0002';
+  const before = (await demoState(page)).taskAssignments[id];
+  expect(before.staffRef).toBe('team-zhou');
+  await navigate(page, 'work-calls');
+  await action(page, 'schedule').click();
+  const form = page.locator('#schedule-form');
+  await form.locator('[name="patient"]').selectOption('DOC-0002');
+  await expect(form.locator('[name="staffRef"]')).toHaveCount(0);
+  await expect(form).toContainText('周岚');
+  await action(page, 'quick-slot', 'tomorrow').click();
+  await submit(page, 'schedule-form');
+  await expect(form).toBeHidden();
+  const state = await demoState(page);
+  expect(state.patients.find((p) => p.id === 'DOC-0002').followUp.at).toBe('2026-12-27T10:00');
+  expect(state.taskAssignments[id]).toEqual(before);
 });
 
 test('预约、改约、取消和跨天到期只作用于一条随访，不能保存过去的时间', async ({ page }) => {
@@ -132,6 +176,8 @@ test('本轮完成并新约下一轮，旧随访只存一次，回拨未完成�
   await action(page, 'quick-slot', 'tomorrow').click();
   await submit(page, 'followup-form');
   await page.locator('#call-when').selectOption('callback');
+  await expect(row(page, id)).toHaveCount(0);
+  await page.locator('#call-when').selectOption('retry');
   await expect(row(page, id)).toContainText('上次未接通');
   await call('contacted', '第二轮电话完成');
   await submit(page, 'followup-form');
@@ -220,11 +266,13 @@ test('手表回拨的时间单独保存，今日隐藏未来联系，时间轴�
   await expect(form).toBeVisible();
   await action(page, 'quick-slot', 'tomorrow').click();
   await submit(page, 'care-contact-form');
-  await expect(row(page, id)).toContainText('回拨 2026-12-27 10:00');
+  await expect(row(page, id)).toContainText('内部重试 2026-12-27 10:00');
   await navigate(page, 'work-today');
   await expect(row(page, id)).toHaveCount(0);
   await navigate(page, 'work-calls');
   await page.locator('#call-when').selectOption('callback');
+  await expect(row(page, id)).toHaveCount(0);
+  await page.locator('#call-when').selectOption('retry');
   await expect(row(page, id)).toHaveCount(1);
   await navigate(page, 'work-patients');
   await page.locator('#v-patient-search').fill('0012');
@@ -236,6 +284,7 @@ test('手表回拨的时间单独保存，今日隐藏未来联系，时间轴�
 test('志愿者只显示已分配的编号和本人通话，工作人员能接续约好的回拨', async ({ page }) => {
   await fixed(page);
   await login(page, 'volunteer');
+  await action(page, 'vol-claim', 'DOC-0001').click();
   await action(page, 'vol-note', 'DOC-0001').click();
   const form = page.locator('#vol-note');
   await form.locator('label:has([value="retry"])').click();
@@ -277,10 +326,12 @@ test('模拟两站共享一份随访计划和分工，未上传账号，旧版�
     } else await route.fulfill({ json: [{ revision, payload }] });
   });
   await page.evaluate((seed) => {
+    sessionStorage.setItem('care.issued.current', 'staff02');
     sessionStorage.setItem('care.cloud.auth', JSON.stringify({ token: 'fixture', revision: 1 }));
     sessionStorage.setItem('care.cloud.workspace', JSON.stringify(seed));
   }, seed);
   await page.reload();
+  await expect(page.locator('.team-member')).toHaveText('周岚');
   await action(page, 'task-scope', 'mine').click();
   await expect(row(page, id)).toHaveCount(0);
   await action(page, 'task-scope', 'unassigned').click();
@@ -288,7 +339,8 @@ test('模拟两站共享一份随访计划和分工，未上传账号，旧版�
   await row(page, id).locator('[data-ui="task"]').click();
   await page.locator('#dialog [data-ui="schedule"]').click();
   const form = page.locator('#schedule-form');
-  await form.locator('[name="staffRef"]').selectOption('team-zhou');
+  await expect(form.locator('[name="staffRef"]')).toHaveCount(0);
+  await expect(form).toContainText('保存后由我负责 · 周岚');
   await form.locator('[name="agenda"]').fill('已与家属确认');
   await action(page, 'quick-slot', 'tomorrow').click();
   await submit(page, 'schedule-form');
@@ -358,14 +410,15 @@ test('新增的工作人员可以接手任务，账号停用后任务回到待�
   await expect(page.locator('#dialog')).toContainText('账号已创建');
   const [id, code] = await page.locator('#dialog p b').allTextContents();
   await page.keyboard.press('Escape');
-  await logout(page);
-  await login(page, 'staff');
+  await navigate(page, 'admin-team');
+  await page.locator('#admin-search [name="query"]').fill('DOC-0003');
   const taskId = 'FOLLOW-DOC-0003';
   const item = row(page, taskId);
-  await item.locator('[data-ui="task"]').click();
-  await page.locator('#v-assign [name="staffRef"]').selectOption({ label: '交接测试员' });
-  await action(page, 'assign').click();
-  await expect(item).toContainText('交接测试员');
+  await action(page, 'team-open', taskId).click();
+  await page.locator('#team-transfer [name="target"]').selectOption({ label: '交接测试员' });
+  await page.locator('#team-transfer [name="reason"]').fill('由新同事接班');
+  await submit(page, 'team-transfer');
+  await expect(page.locator(`[data-admin-task="${taskId}"]`)).toContainText('交接测试员');
   const assignment = (await demoState(page)).taskAssignments[taskId];
   expect(assignment.staffRef).not.toBe(id);
   expect(assignment).not.toHaveProperty('code');
@@ -399,6 +452,7 @@ test('旧 HTTP 入口可以保存回拨并在刷新后找回通话记录', async
   await fixed(page);
   await login(page, 'volunteer', entry);
   expect(await page.evaluate(() => window.isSecureContext)).toBe(false);
+  await action(page, 'vol-claim', 'DOC-0002').click();
   await action(page, 'vol-note', 'DOC-0002').click();
   const form = page.locator('#vol-note');
   await form.locator('label:has([value="unreachable"])').click();

@@ -2,6 +2,8 @@ import { recordRef } from '../../core/records.js';
 import {
   eligible,
   applyCall,
+  appointment,
+  followId,
   workTime,
   dueBucket,
   timelineStamp,
@@ -10,6 +12,10 @@ import {
 } from '../staff/schedule.js';
 import {
   assignedCaller,
+  canClaimVolunteerCall,
+  claimVolunteerCall,
+  returnVolunteerCall,
+  volunteerReturn,
   volunteerRecord,
   waitingContact,
   recordVolunteerCall,
@@ -59,6 +65,7 @@ export function createCalls(ui) {
     if (callId) return calls(p).some((r) => r.callId === callId && r.review?.status === 'returned');
     return assignedCaller(state, p, identity());
   };
+  const canClaim = (p) => canClaimVolunteerCall(state, p, identity());
   const calls = (p) => p.records.filter((r) => volunteerRecord(r, identity())).reverse();
   const due = (p) => timelineStamp(p.followUp?.at || p.due);
   const callResults = [
@@ -86,6 +93,14 @@ export function createCalls(ui) {
       ui.focusMain();
     }
   };
+  const callAction = (name, id) =>
+    action(name, id) + ' data-call-action' + (CareCloud.callsReady ? '' : ' disabled');
+  window.addEventListener('care-cloud-calls', () => {
+    if (!identity()) return;
+    for (const button of document.querySelectorAll('[data-call-action]')) {
+      button.disabled = !CareCloud.callsReady;
+    }
+  });
   const resultLabel = (r) =>
     t(
       ...(
@@ -111,7 +126,7 @@ export function createCalls(ui) {
           : t('待审核', 'Awaiting review');
     return `<div class="vol-entry v-stack"><div class="v-between"><strong>${h(scheduledTime(r.date))} · ${resultLabel(r)}</strong>${review ? tag(reviewTag, review === 'approved' ? '' : 'warm') : ''}</div>
   ${r.notes ? `<p>${h(r.notes)}</p>` : ''}
-  ${r.nextContact ? `<p>${t('回拨时间', 'Call back at')} · ${h(scheduledTime(r.nextContact))}</p>` : ''}
+  ${r.nextContact ? `<p>${r.result === 'unreachable' ? t('内部重试', 'Internal retry') : t('约好回拨', 'Agreed callback')} · ${h(scheduledTime(r.nextContact))}</p>` : ''}
   ${question ? `<div class="v-row">${tag(t('转交进度', 'Referral') + ' · ' + transfer)}${h(r.question || '')}</div>` : ''}
   ${(r.review?.history || [])
     .filter((x) => x.status !== 'approved' && x.note)
@@ -120,34 +135,58 @@ export function createCalls(ui) {
         `<p>${x.status === 'returned' ? t('补充要求', 'Please clarify') : t('我的补充', 'My update')} · ${h(x.note)}</p>`,
     )
     .join('')}
-  ${returned && canCall(p.id, r.callId) ? `<div>${btn('edit', t('补充并重交', 'Add details'), action('vol-note', p.id) + ` data-call="${h(r.callId)}"`, 'soft')}</div>` : ''}</div>`;
+  ${returned && canCall(p.id, r.callId) ? `<div>${btn('edit', t('补充并重交', 'Add details'), callAction('vol-note', p.id) + ` data-call="${h(r.callId)}"`, 'soft')}</div>` : ''}</div>`;
   }
   function card(p) {
     const at = due(p),
       done = p.status === 'done',
       held = waitingContact(p),
-      mine = calls(p);
-    const when = dueBucket(at);
-    const other = !done && !canCall(p.id);
-    const status = other
-      ? t('由其他成员跟进', 'Handled by another team member')
-      : held
+      when = dueBucket(at),
+      who = identity(),
+      claim = canClaim(p),
+      mine = calls(p),
+      assigned = canCall(p.id),
+      active = assigned && !held;
+    const returned = volunteerReturn(state.taskAssignments[followId(p)])?.ref === who.ref;
+    const status = done
+      ? t('本轮随访已完成', 'Follow-up completed')
+      : held && volunteerRecord(held, who)
         ? t('等待审核', 'Under review')
-        : done
-          ? t('本轮随访已完成', 'Follow-up completed')
-          : when === 'late'
-            ? t('已逾期', 'Overdue')
-            : when === 'today'
-              ? t('今天', 'Today')
-              : when === 'later'
-                ? t('已预约', 'Scheduled')
-                : t('时间待定', 'Time not set');
-    const actions = !other && !held && !done;
+        : claim
+          ? t('待认领', 'Available to claim')
+          : !active
+            ? returned
+              ? t('已退回工作人员', 'Returned to staff')
+              : t('由其他成员跟进', 'Handled by another team member')
+            : when === 'late'
+              ? t('已逾期', 'Overdue')
+              : when === 'today'
+                ? t('今天', 'Today')
+                : when === 'later'
+                  ? t('已安排', 'Scheduled')
+                  : t('时间待定', 'Time not set');
+    const kind = appointment(p)?.kind;
+    const timing =
+      kind === 'retry'
+        ? t('内部重试（家属不可见）', 'Internal retry (staff and volunteer only)')
+        : kind === 'callback'
+          ? t('预约回拨（家属可见）', 'Agreed callback (visible to family)')
+          : t('计划随访', 'Follow-up');
     const records = mine.filter((r, i) => i === 0 || r.review?.status === 'returned');
+    const buttons = claim
+      ? btn('person', t('认领本轮', 'Claim this round'), callAction('vol-claim', p.id), 'solid')
+      : active
+        ? `<div class="v-row vol-round-actions">
+         ${btn('phone', t('模拟拨打', 'Simulate call'), callAction('vol-call', p.id), 'soft')}
+         ${btn('notes', t('记录随访', 'Log call'), callAction('vol-note', p.id), 'solid')}
+         ${btn('staff', t('转交工作人员', 'Refer to staff'), callAction('vol-transfer', p.id), 'plain')}
+         ${btn('', t('退回任务', 'Return task'), callAction('vol-return', p.id), 'plain')}
+       </div>`
+        : '';
     return `<article class="v-box v-stack vol-patient" data-vol-patient="${h(p.id)}">
-     <div class="v-between"><div class="v-stack"><div class="v-row"><h2>${h(p.id)}</h2>${tag(status, actions && when === 'late' ? 'warm' : '')}</div>
-     ${actions && at ? `<p>${p.followUp?.kind === 'callback' ? t('预约回拨', 'Call back') : t('计划随访', 'Follow-up')} · ${h(scheduledTime(at))} ${at.length > 10 ? t('（北京时间）', '(UTC+8)') : ''}</p>` : ''}</div>
-     ${actions ? `<div class="v-row">${btn('phone', t('模拟拨打', 'Simulate call'), action('vol-call', p.id), 'soft')}${btn('notes', t('记录随访', 'Log call'), action('vol-note', p.id), 'solid')}${btn('staff', t('转交工作人员', 'Refer to staff'), action('vol-transfer', p.id), 'plain')}</div>` : ''}</div>
+     <div class="v-between"><div class="v-stack"><div class="v-row"><h2>${h(p.id)}</h2>${tag(status, active && when === 'late' ? 'warm' : '')}</div>
+     ${active && at ? `<p>${timing} · ${h(scheduledTime(at))} ${at.length > 10 ? t('（北京时间）', '(UTC+8)') : ''}</p>` : ''}</div>
+     ${buttons}</div>
      ${records.map((r) => item(p, r)).join('')}</article>`;
   }
   function volunteerView() {
@@ -163,6 +202,7 @@ export function createCalls(ui) {
         calls(p).some((r) => r.review?.status === 'returned'),
     );
     const next = people.filter((p) => canCall(p.id) && !today.includes(p) && p.status !== 'done');
+    const availableRounds = people.filter((p) => canClaim(p) && !today.includes(p));
     const records = people
       .flatMap((p) => calls(p).map((r) => ({ p, r })))
       .sort((a, b) => timelineStamp(b.r.date).localeCompare(timelineStamp(a.r.date)));
@@ -183,11 +223,20 @@ export function createCalls(ui) {
             .join('') || nothing(t('还没有本人的随访记录。', 'No calls recorded yet.'))
         : section === 'people'
           ? people.map(card).join('')
-          : (today.map(card).join('') || nothing(t('今天没有待打的电话。', 'No calls due today.'))) +
+          : (today.map(card).join('') ||
+              (availableRounds.length
+                ? ''
+                : nothing(t('今天没有待打的电话。', 'No calls due today.')))) +
+            (availableRounds.length
+              ? `<h2>${t('可认领的随访', 'Available follow-ups')} · ${availableRounds.length}</h2>${availableRounds.map(card).join('')}`
+              : '') +
             (next.length
               ? `<h2>${t('后续预约', 'Upcoming calls')}</h2>${next.map(card).join('')}`
               : '') +
-            (records.length && !today.includes(records[0].p) && !next.includes(records[0].p)
+            (records.length &&
+            !today.includes(records[0].p) &&
+            !next.includes(records[0].p) &&
+            !availableRounds.includes(records[0].p)
               ? more(
                   t('最近的记录', 'Latest call'),
                   `<b>${h(records[0].p.id)}</b>${item(records[0].p, records[0].r)}`,
@@ -197,12 +246,50 @@ export function createCalls(ui) {
               : '');
     return `<section class="v-area v-stack vol-hub"><header class="v-intro">${pic('call')}<div><h1>${t('我的电话随访', 'My follow-up calls')}</h1><p>${h(who.name)} · ${t('仅显示分配给您的患者编号', 'Only your assigned patient IDs')}</p></div></header>
   <nav class="vol-nav" aria-label="${t('随访导航', 'Call navigation')}">${sections.map(([key, ic, cn, en]) => `<button ${action('vol-section', key)} aria-pressed="${key === section}">${icon(ic)}<span>${t(cn, en)}</span><b>${count[key]}</b></button>`).join('')}</nav>
-  ${people.length ? `<p class="v-note">${t('演示模式下不会拨出电话。仅记录虚构情况，报告和专业问题请转交工作人员。', 'No real calls. Use fictional notes and refer professional questions to staff.')}</p>${list}` : nothing(t('暂未分配患者，请等待管理人员安排。', 'No patients assigned yet.'))}</section>`;
+  ${people.length ? `<p class="v-note">${t('请先认领未分派的随访。无法完成时请退回任务，专业问题可转交工作人员。模拟拨打不会接通真实电话。', 'Claim an available round before calling. Return tasks you cannot complete and refer professional questions to staff. No real calls are placed.')}</p>${list}` : nothing(t('暂未分配患者，请等待管理人员安排。', 'No patients assigned yet.'))}</section>`;
   }
 
-  const available = (id) => canCall(id) && !waitingContact(patient(id)) && patient(id).status !== 'done';
-  handlers['vol-call'] = (id) => {
+  const available = (id) => canCall(id) && !waitingContact(patient(id)) && CareCloud.callsReady;
+  const syncHint = () =>
+    t(
+      '请先核对同步状态，读取最新分工后再继续。',
+      'Check sync status and load the latest assignments first.',
+    );
+  function finishRound(message) {
+    legacyHooks.save();
+    if (dialog.open) dialog.close();
+    legacyHooks.render();
+    legacyHooks.toast(CareCloud.active ? t('正在同步分工…', 'Saving assignment…') : message);
+  }
+  handlers['vol-claim'] = (id) => {
+    if (!CareCloud.callsReady || !claimVolunteerCall(state, patient(id), identity())) return;
+    finishRound(t('已认领本轮随访', 'Round claimed'));
+  };
+  handlers['vol-return'] = (id) => {
     if (!available(id)) return;
+    modal(
+      t('退回任务', 'Return task') + ' · ' + id,
+      `<form class="v-stack" id="vol-return" data-ui-form="volReturn" data-id="${h(id)}" data-round="${h(followId(patient(id)))}">
+        <p>${t('退回后由工作人员接手，保留原计划。您不能自行重新认领本轮。', 'Staff will take over. The schedule is kept and you cannot reclaim this round.')}</p>
+        ${field(t('退回原因（工作人员可见）', 'Reason for staff'), area('reason', '', '', 'required maxlength="500"'))}
+      </form>`,
+      'vol-return',
+      t('确认退回', 'Confirm return'),
+    );
+  };
+  forms.volReturn = (form, val) => {
+    const { id, round } = form.dataset;
+    if (form.id !== 'vol-return' || !available(id) || followId(patient(id)) !== round)
+      return error(syncHint());
+    if (!returnVolunteerCall(state, patient(id), identity(), val('reason'))) {
+      return error(t('请填写退回原因。', 'Enter a reason.'), form.elements.reason);
+    }
+    finishRound(t('已退回工作人员', 'Returned to staff'));
+  };
+  handlers['vol-call'] = async (id) => {
+    if (!available(id)) return;
+    if (CareCloud.active && !(await CareCloud.verifyCall())) return legacyHooks.toast(syncHint());
+    if (!available(id) || dialog.open) return;
     modal(
       id,
       `<div class="v-stack">${pic('call')}<h2>${t('模拟电话随访', 'Practice call')}</h2>
@@ -210,11 +297,11 @@ export function createCalls(ui) {
     <p>${t('仅模拟通话，未拨出电话。', 'No actual call is placed.')}</p></div>`,
       '',
       '',
-      btn('notes', t('记录随访', 'Log call'), action('vol-note', id), 'solid'),
+      btn('notes', t('记录随访', 'Log call'), callAction('vol-note', id), 'solid'),
     );
   };
   function note(id, callId = '', transfer = false) {
-    if (!canCall(id, callId)) return;
+    if (!CareCloud.callsReady || !canCall(id, callId)) return;
     const r =
       callId && calls(patient(id)).find((x) => x.callId === callId && x.review?.status === 'returned');
     if (callId ? !r : !available(id)) return;
@@ -224,11 +311,11 @@ export function createCalls(ui) {
     <h2>${t('通话结果', 'Call result')}</h2>
     <div class="v-choices v-four">${callResults.map(([key, art, cn, en]) => choice('result', key, art, t(cn, en), key === 'transfer' && transfer ? 'checked required' : 'required')).join('')}</div>
     ${field(t('随访记录（供工作人员审核）', 'Call notes for staff review'), area('notes', '', '', 'maxlength="2000"'))}
-    <div id="vol-slot" hidden>${field(t('回拨时间（北京时间）', 'Call back at (UTC+8)'), input('nextContact', '', `type="datetime-local" disabled min="${workTime(Date.now() + 60000)}"`))}</div>
+    <div id="vol-slot" hidden>${field('<span id="vol-time-label"></span>', input('nextContact', '', `type="datetime-local" disabled min="${workTime(Date.now() + 60000)}"`))}</div>
     <div id="vol-referral" ${transfer ? '' : 'hidden'}>${field(t('家属的问题（家属可见）', 'Question visible to the family'), area('question', '', '', transfer ? 'required maxlength="1000"' : 'disabled maxlength="1000"'))}</div>`;
     modal(
       t('记录随访', 'Log call') + ' · ' + id,
-      `<form id="vol-note" data-ui-form="volNote" data-id="${h(id)}" data-call="${h(callId)}" class="v-stack">${question}</form>`,
+      `<form id="vol-note" data-ui-form="volNote" data-id="${h(id)}" data-call="${h(callId)}" data-round="${h(followId(patient(id)))}" class="v-stack">${question}</form>`,
       'vol-note',
       r ? t('重新提交', 'Resubmit') : t('提交记录', 'Submit call'),
     );
@@ -238,6 +325,10 @@ export function createCalls(ui) {
   document.addEventListener('change', (e) => {
     if (!e.target.matches('#vol-note [name="result"]')) return;
     const f = e.target.form;
+    f.querySelector('#vol-time-label').textContent =
+      e.target.value === 'unreachable'
+        ? t('内部重试时间（北京时间，家属不可见）', 'Internal retry (UTC+8, hidden from family)')
+        : t('约好回拨时间（北京时间，家属可见）', 'Agreed callback (UTC+8, visible to family)');
     for (const [field, id, active] of [
       ['nextContact', 'vol-slot', ['unreachable', 'retry'].includes(e.target.value)],
       ['question', 'vol-referral', e.target.value === 'transfer'],
@@ -250,6 +341,8 @@ export function createCalls(ui) {
   forms.volNote = (form, val) => {
     const { id, call: callId } = form.dataset;
     if (form.id !== 'vol-note' || !canCall(id, callId)) return;
+    if (!CareCloud.callsReady || (!callId && form.dataset.round !== followId(patient(id))))
+      return error(syncHint());
     const p = patient(id),
       who = identity();
     if (callId) {
@@ -265,7 +358,7 @@ export function createCalls(ui) {
         nextContact = result === 'contacted' ? '' : val('nextContact');
       if (result !== 'contacted' && !validFuture(nextContact))
         return error(
-          t('请填写未来的回拨时间。', 'Choose a future callback time.'),
+          t('请填写未来的联系时间。', 'Choose a future contact time.'),
           form.elements.nextContact,
         );
       const question = refer ? val('question').slice(0, 1000) : '';

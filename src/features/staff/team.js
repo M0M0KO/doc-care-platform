@@ -6,22 +6,8 @@ import { staffTasks } from '../../legacy/staff.js';
 import { assignTask, taskOwner, scopeTasks } from './ownership.js';
 
 export function createTeam(ui, view) {
-  const { h, t, handlers, forms, action, btn, tag, field, opt, staffMembers, signedInStaff } = ui;
+  const { h, t, handlers, action, btn, tag, staffMembers, signedInStaff } = ui;
   const ownerOf = (id, members = staffMembers()) => taskOwner(state.taskAssignments, id, members);
-
-  function memberOptions(chosen, members = staffMembers()) {
-    const current = signedInStaff();
-    return members
-      .map((m) => {
-        const disambiguate = members.filter((other) => other.name === m.name).length > 1;
-        const label =
-          m.name +
-          (disambiguate ? ' · ' + m.ref.slice(-6) : '') +
-          (current?.ref === m.ref ? t('（我）', ' (me)') : '');
-        return opt(m.ref, label, chosen);
-      })
-      .join('');
-  }
 
   function team(rows, route, upcoming = []) {
     const current = signedInStaff();
@@ -68,34 +54,32 @@ export function createTeam(ui, view) {
   }
 
   function assignmentPanel(task) {
-    const owner = ownerOf(task.id);
-    if (!signedInStaff()) return ownerTag(task.id);
-    const placeholder = owner.unresolved
-      ? `<option value="keep" selected disabled>${h(owner.name)} · ${t('请确认负责人', 'Confirm owner')}</option>`
-      : '';
-    return `<form id="v-assign" data-ui-form="assign" data-id="${h(task.id)}" class="assignment-panel v-stack">
-        ${field(t('任务负责人', 'Task owner'), `<select name="staffRef">${placeholder}${opt('', t('暂不分配', 'Unassigned'), owner.unresolved ? 'keep' : owner.ref)}${memberOptions(owner.ref)}</select>`)}
-        <div class="v-row">${!owner.ref ? btn('person', t('我来处理', 'Claim task'), action('claim', task.id), 'soft') : ''}
-        ${btn('save', t('保存分配', 'Save assignment'), action('assign'), 'soft')}</div>
-        <span id="v-assigned" role="status"></span>
-      </form>`;
+    const actor = signedInStaff();
+    const saved = state.taskAssignments[task.id];
+    const claimable = actor && !saved?.staffRef && !saved?.handoff;
+    const hint = saved?.handoff
+      ? t('对方接手前，仍由原负责人负责。', 'The current owner remains responsible until acceptance.')
+      : t(
+          '更换负责人需由原负责人发起交接，或由管理员改派。',
+          'To change owners, the owner can offer a handover or an admin can reassign.',
+        );
+    return `<div class="assignment-panel v-stack"><div class="v-row">${ownerTag(task.id)}
+      ${claimable ? btn('person', t('我来处理', 'Claim task'), action('claim', task.id), 'soft') : ''}</div>
+      ${!claimable && actor ? `<small>${hint}</small>` : ''}</div>`;
   }
-  function save(id, ref, claim = false) {
+  handlers.claim = (id) => {
     const actor = signedInStaff();
     const task = staffTasks().find((row) => row.id === id);
-    const member = staffMembers().find((m) => m.ref === ref);
-    if (!actor || !task || (ref && !member) || (claim && ownerOf(id).ref)) return;
-    if (!assignTask(state, task, member, actor)) {
-      legacyHooks.toast(t('负责人未变', 'Assignment unchanged'));
+    if (!actor || !task) return;
+    if (!assignTask(state, task, actor, actor)) {
+      legacyHooks.toast(t('请核对当前负责人。', 'Check the current owner.'));
       return;
     }
     legacyHooks.save();
     if (dialog.open) dialog.close();
     legacyHooks.render();
-    legacyHooks.toast(
-      member ? t('已分配给 ', 'Assigned to ') + member.name : t('已移回待分配', 'Task unassigned'),
-    );
-  }
+    legacyHooks.toast(t('已领取任务', 'Task claimed'));
+  };
   handlers['task-scope'] = (scope) => {
     if (!signedInStaff() || !['mine', 'team', 'unassigned'].includes(scope)) return;
     Object.assign(view(currentRoute()), { scope, page: 1, filter: 'all', query: '', when: 'all' });
@@ -112,14 +96,5 @@ export function createTeam(ui, view) {
     });
     ui.show('work-calls');
   };
-  handlers.claim = (id) => {
-    const me = signedInStaff();
-    if (me) save(id, me.ref, true);
-  };
-  handlers.assign = () => document.getElementById('v-assign')?.requestSubmit();
-  forms.assign = (f, v) => {
-    if (f.id !== 'v-assign' || f.elements.staffRef.value === 'keep') return;
-    save(f.dataset.id, v('staffRef'));
-  };
-  return { team, ownerTag, assignmentPanel, ownerOf, memberOptions };
+  return { team, ownerTag, assignmentPanel, ownerOf };
 }

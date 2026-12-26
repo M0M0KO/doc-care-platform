@@ -35,12 +35,34 @@ export const followId = (p) => p.followUp?.id || p.followTaskId || 'FOLLOW-' + p
 export const eligible = (p) =>
   p && p.vitalStatus !== 'deceased-verified' && p.vitalStatus !== 'death-reported';
 
+// v53 wrote the same kind for missed calls and agreed callbacks. Only the
+// matching, automatically logged missed attempt changes the meaning of an old slot.
+export function planKind(p) {
+  const plan = p.followUp;
+  if (plan?.kind !== 'callback' || plan.familyConfirmed) return plan?.kind || 'routine';
+  const records = p.records || [];
+  const i = records.findLastIndex((r) => r.type === 'appointment' && r.taskId === plan.id);
+  const attempt = records[i - 1];
+  return attempt?.result === 'unreachable' &&
+    attempt.taskId === plan.id &&
+    attempt.date === records[i].date &&
+    attempt.nextContact === plan.at &&
+    records[i].scheduledAt === plan.at
+    ? 'retry'
+    : 'callback';
+}
+
+export function familyAppointment(p) {
+  const current = appointment(p);
+  return current?.kind === 'callback' ? current : null;
+}
+
 export function appointment(p) {
   if (!eligible(p) || p.status === 'done') return null;
   return {
     id: followId(p),
     at: timelineStamp(p.followUp?.at || p.due),
-    kind: p.followUp?.kind || 'routine',
+    kind: planKind(p),
     note: p.followUp?.note || '',
   };
 }
@@ -63,7 +85,7 @@ export function taskTiming(task, data) {
   }
   const alert = data.careAlerts.find((a) => a.id === task.id);
   if (alert?.status === 'retry')
-    return { id: task.id, kind: 'callback', at: timelineStamp(alert.nextContact) };
+    return { id: task.id, kind: 'retry', at: timelineStamp(alert.nextContact) };
   return null;
 }
 
@@ -77,10 +99,11 @@ function logPlan(p, action, prior, owner, now) {
     scheduledAt: plan.at,
     previousAt: prior,
     operator: owner,
-    kind: plan.kind,
+    kind: planKind(p),
     notes: plan.note,
     text:
-      (action === 'cancel' ? '取消预约' : action === 'move' ? '调整预约' : '安排随访') +
+      (action === 'cancel' ? '取消' : action === 'move' ? '调整' : '安排') +
+      (planKind(p) === 'retry' ? '内部重试' : planKind(p) === 'callback' ? '预约回拨' : '随访') +
       ' · ' +
       scheduledTime(plan.at) +
       (plan.note ? ' · ' + plan.note : ''),
@@ -96,13 +119,20 @@ export function planCall(p, { at, kind = 'routine', note = '', operator, now = w
       (r) => r.result === 'contacted' && ['pending', 'returned'].includes(r.review?.status),
     ) ||
     !validFuture(at, now) ||
-    !['routine', 'callback', 'records'].includes(kind)
+    !['routine', 'callback', 'retry', 'records'].includes(kind)
   )
     return null;
   const prior = p.followUp;
   const original = prior?.original || { status: p.status, due: p.due };
   const id = p.status === 'done' ? 'FOLLOW-' + p.id + '-' + recordRef() : followId(p);
-  p.followUp = { id, at, kind, note, original };
+  p.followUp = {
+    id,
+    at,
+    kind,
+    note,
+    original,
+    ...(kind === 'callback' ? { familyConfirmed: true } : {}),
+  };
   p.due = at.slice(0, 10);
   p.status = 'pending';
   logPlan(p, prior ? 'move' : 'add', prior?.at || '', operator, now);
@@ -141,7 +171,14 @@ export function applyCall(p, record) {
     if (p.followUp) p.followUp.original = { status: 'pending', due: p.due };
   }
   if (record.nextContact) {
-    const kind = done ? 'routine' : record.result === 'incomplete' ? 'records' : 'callback';
+    // In persisted call results "retry" means the family agreed to a callback.
+    const kind = done
+      ? 'routine'
+      : record.result === 'incomplete'
+        ? 'records'
+        : record.result === 'retry'
+          ? 'callback'
+          : 'retry';
     return planCall(p, {
       at: record.nextContact,
       kind,

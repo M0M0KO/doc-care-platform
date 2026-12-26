@@ -2,7 +2,8 @@ import { state } from '../../data/store.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { currentRoute } from '../../core/navigation.js';
 import { staffTasks } from '../../legacy/staff.js';
-import { dueBucket, taskTiming, scheduledTime, workTime, followStatus } from '../staff/schedule.js';
+import { scheduledTime, workTime, followStatus } from '../staff/schedule.js';
+import { taskDeadline, waitLines, isLateFilter, matchesLate, lateFilters } from './overdue.js';
 import { taskOwner } from '../staff/ownership.js';
 import { taskName } from './dispatch.js';
 import { awaitingReply } from './requests.js';
@@ -68,7 +69,7 @@ export function registerManagement(ui) {
       case 'none':
         return !taskOwner(state.taskAssignments, row.id, staffMembers()).ref;
       case 'late':
-        return dueBucket(taskTiming(row, state)?.at) === 'late';
+        return taskDeadline(row, state).overdue;
       case 'handover':
         return (
           !!a?.handoff ||
@@ -93,8 +94,9 @@ export function registerManagement(ui) {
      <div class="coord-metrics">${filters.map(([k, cn, en]) => `<button class="metric metric-${k}" ${action('team-filter', k)}><span>${t(cn, en)}</span><strong>${rows.filter((r) => taskMatches(r, k)).length}</strong>${ui.icon('arrow', 18)}</button>`).join('')}</div></section>`;
   };
   handlers['team-filter'] = (key) => {
-    if (!adminActor() || !choices.some((x) => x[0] === key)) return;
-    team = { ...blank(), filter: key };
+    if (!adminActor() || (!isLateFilter(key) && !choices.some((x) => x[0] === key))) return;
+    const narrow = currentRoute() === 'admin-team' && isLateFilter(team.filter) && isLateFilter(key);
+    team = { ...(narrow ? team : blank()), filter: key, page: 1 };
     ui.show('admin-team');
   };
   handlers['team-profile'] = (ref) => {
@@ -138,12 +140,12 @@ export function registerManagement(ui) {
     });
   }
   function taskRows() {
-    const rows = staffTasks(),
-      q = team.query.trim().toLowerCase();
-    const filtered = rows.filter((r) => {
+    const q = team.query.trim().toLowerCase(),
+      now = workTime();
+    const rows = staffTasks().filter((r) => {
       const a = state.taskAssignments[r.id];
       return (
-        taskMatches(r, team.filter) &&
+        (isLateFilter(team.filter) || taskMatches(r, team.filter)) &&
         (!team.member ||
           a?.staffRef === team.member ||
           a?.volunteer?.ref === team.member ||
@@ -153,15 +155,24 @@ export function registerManagement(ui) {
           [taskName(r, ui), a?.operator, a?.volunteer?.name].join(' ').toLowerCase().includes(q))
       );
     });
-    return paged(filtered, (row) => {
-      const a = state.taskAssignments[row.id],
-        o = taskOwner(state.taskAssignments, row.id, staffMembers());
-      const when = taskTiming(row, state)?.at;
-      return `<article class="v-between v-line" data-admin-task="${h(row.id)}"><div class="v-stack"><div class="v-row"><strong>${h(patientOption(row.patientId))}</strong>${tag(taskName(row, ui), 'quiet')}${taskMatches(row, 'late') ? tag(t('已逾期', 'Late'), 'warm') : ''}</div>
+    const clocks = new Map(rows.map((r) => [r.id, taskDeadline(r, state, now)]));
+    const filtered = isLateFilter(team.filter)
+      ? rows.filter((r) => matchesLate(clocks.get(r.id), team.filter))
+      : rows;
+    return (
+      lateFilters(ui, 'team-filter', team.filter, [...clocks.values()]) +
+      paged(filtered, (row) => {
+        const a = state.taskAssignments[row.id],
+          o = taskOwner(state.taskAssignments, row.id, staffMembers());
+        const clock = clocks.get(row.id),
+          when = clock.timing?.at;
+        return `<article class="v-between v-line" data-admin-task="${h(row.id)}"><div class="v-stack"><div class="v-row"><strong>${h(patientOption(row.patientId))}</strong>${tag(taskName(row, ui), 'quiet')}${clock.late.has('call') ? tag(t('电话逾期', 'Call overdue'), 'warm') : ''}</div>
+       ${waitLines(clock, t)}
        <p>${h([o.ref ? o.name : o.unresolved ? o.name + t(' · 待确认', ' · Check owner') : t('待分配', 'Unassigned'), scheduledTime(when), a?.volunteer && t('志愿者 ', 'Volunteer ') + a.volunteer.name].filter(Boolean).join(' · '))}</p>
        ${a?.handoff ? `<p>${t('待接手', 'Handover to')} · ${h(a.handoff.to)} · ${h(a.handoff.reason)}</p>` : ''}</div>
        <div class="v-row">${ui.volunteerAction(row)}${btn('staff', o.ref ? t('改派', 'Reassign') : t('分配', 'Assign'), action('team-open', row.id), 'soft')}</div></article>`;
-    });
+      })
+    );
   }
   const refresh = () => {
     const dest = document.getElementById('admin-results');

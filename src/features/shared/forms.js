@@ -37,25 +37,27 @@ function registerForms(ui) {
       `<select name="setting">${options(settings, settings.includes(p.setting) ? p.setting : settings.at(-1))}</select>`,
     );
   const statusCheck = (text) => hint(t(text, 'Record the outcome after the call.'));
+  legacyHooks.showFollowup = (id) => handlers.follow(id);
   handlers.follow = (id) => {
     const p = state.patients.find((p) => p.id === id);
-    if (!staff() || !eligible(p) || ui.held(p)) return;
+    if (!staff() || !eligible(p) || ui.held(p) || ui.delegatedCall(p)) return;
     modal(
       `${staff() ? ui.patientOption(id) : id} · ${t('电话随访', 'Follow-up')}`,
       `<form id="followup-form" data-ui-form="staffFollow" data-id="${h(id)}" class="v-stack">
-      ${p.followUp ? `<p class="v-note">${t('本次预约', 'Appointment')} · ${h(scheduledTime(p.followUp.at))} ${h(p.followUp.note || '')}</p>` : ''}
+      ${p.followUp ? `<p class="v-note">${ui.planLabel(p)} · ${h(scheduledTime(p.followUp.at))} ${h(p.followUp.note || '')}</p>` : ''}
       <h2>${t('电话结果如何？', 'What happened on the call?')}</h2>
-      <div class="v-choices">${[
+      <div class="v-choices v-four">${[
         ['contacted', 'ok', '已核对', 'Checked'],
         ['incomplete', 'folder', '待补资料', 'Need records'],
         ['unreachable', 'phone', '未接通', 'No answer'],
+        ['retry', 'calendar', '已约好回拨', 'Agreed callback'],
       ]
         .map(([value, art, cn, en]) => choice('contact', value, art, t(cn, en), 'required'))
         .join('')}</div>
       ${setting(p)}${note('通话记录', 'Call notes')}
       ${ui.timeFields(t('下次联系时间', 'Next contact'), '', false)}
       ${field(t('下次随访要点（选填）', 'Next call agenda (optional)'), input('nextNote', '', 'maxlength="500"'))}
-      ${hint(t('未接通或待补资料时，请安排下次联系时间。已核对后可另约下一次随访。', 'Set a time for unanswered calls or missing records. After a completed call, you can schedule a new one.'))}
+      ${hint(t('未接通后安排的重试仅供团队查看。只有与家属约好时间，才选「已约好回拨」。', 'Retries after no answer are internal. Select an agreed callback only after confirming a time with the family.'))}
       </form>`,
       'followup-form',
       t('保存结果', 'Save call'),

@@ -1,0 +1,30 @@
+.v-mode .wait-clock {
+  color: #436962;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.93rem;
+  overflow-wrap: anywhere;
+}
+.v-mode .wait-clock.late,
+.v-mode .v-btn.wait-button {
+  background: #fff5e5;
+  color: #8a4308;
+  border-color: #e4c89c;
+  font-weight: 650;
+}
+.v-mode .wait-clock.late {
+  width: fit-content;
+  padding: 5px 10px;
+  border-radius: 10px;
+}
+.v-mode .wait-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 14px;
+}
+.v-mode .wait-settings label {
+  min-width: 0;
+}
+.v-mode .wait-filters .v-btn {
+  min-height: 42px;
+  padding: 8px 12px;
+}

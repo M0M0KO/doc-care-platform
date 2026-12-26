@@ -20,23 +20,27 @@ export function assignment(data, task) {
     history: [],
   });
 }
+export function mayDispatchCall(a, actor) {
+  // Volunteer profiles carry patient access in "assigned", never staff authority.
+  return !!(
+    actor?.ref &&
+    !actor.assigned &&
+    (!a?.staffRef || a.staffRef === actor.ref || actor.ref === 'admin')
+  );
+}
 export function delegate(data, task, member, actor, at = workTime()) {
   const patient = data.patients.find((p) => p.id === task.patientId);
   if (
-    !actor ||
+    !mayDispatchCall(data.taskAssignments[task.id], actor) ||
     !eligible(patient) ||
     task.id !== followId(patient) ||
     patient.status === 'done' ||
     waitingContact(patient)
   )
     return false;
-  if (
-    member &&
-    (!member.assigned.includes(task.patientId) || patient.volunteerScope?.[member.ref] === false)
-  )
-    return false;
+  if (member && !authorised(patient, member)) return false;
   const a = assignment(data, task);
-  if (member ? a.volunteer?.ref === member.ref : a.staffOnly) return false;
+  if (member ? a.volunteer?.ref === member.ref : a.staffOnly && !volunteerReturn(a)) return false;
   workLog(a, 'delegate', actor, at, { from: a.volunteer?.name || '', to: member?.name || '' });
   if (member) {
     delete a.staffOnly;
@@ -70,9 +74,9 @@ export function respond(data, task, actor, decision, reason = '', at = workTime(
   if (!offer || !actor || !['accept', 'decline', 'withdraw'].includes(decision)) return false;
   if (decision === 'withdraw' ? actor.ref !== a.staffRef : actor.ref !== offer.toRef) return false;
   if (decision === 'decline' && !reason) return false;
-  delete a.handoff;
   if (decision === 'accept')
     return assignTask(data, task, actor, actor, at, { event: 'accept', reason: offer.reason });
+  delete a.handoff;
   workLog(a, decision, actor, at, { from: offer.from, to: offer.to, reason });
   return true;
 }
@@ -96,16 +100,51 @@ export function volunteerTasks(data) {
   return rows;
 }
 
+function authorised(p, who) {
+  return !!(
+    eligible(p) &&
+    who?.ref &&
+    who.assigned?.includes(p.id) &&
+    p.volunteerScope?.[who.ref] !== false
+  );
+}
+
+// Patient access allows claiming an open round, never logging a call without the claim.
 export function assignedCaller(data, p, who) {
-  if (
-    !eligible(p) ||
-    !who?.ref ||
-    !who.assigned?.includes(p.id) ||
-    p.volunteerScope?.[who.ref] === false
-  )
-    return false;
+  if (!authorised(p, who) || p.status === 'done') return false;
   const a = data.taskAssignments[followId(p)];
-  return !a?.staffOnly && (!a?.volunteer || a.volunteer.ref === who.ref);
+  return !a?.staffOnly && a?.volunteer?.ref === who.ref;
+}
+
+export function canClaimVolunteerCall(data, p, who) {
+  if (!authorised(p, who) || p.status === 'done' || waitingContact(p)) return false;
+  const a = data.taskAssignments[followId(p)];
+  return !a?.staffOnly && !a?.volunteer;
+}
+
+export function claimVolunteerCall(data, p, who, at = workTime()) {
+  if (!canClaimVolunteerCall(data, p, who)) return false;
+  const a = assignment(data, { id: followId(p), patientId: p.id });
+  a.volunteer = { ref: who.ref, name: who.name };
+  workLog(a, 'volunteerClaim', who, at, { to: who.name });
+  return true;
+}
+
+// A staff handover must not lose an unresolved return or reopen volunteer claiming.
+export function volunteerReturn(a) {
+  if (!a?.staffOnly) return null;
+  const last = a.history?.findLast((r) => r.event === 'volunteerReturn' || r.event === 'delegate');
+  return last?.event === 'volunteerReturn' ? last : null;
+}
+
+export function returnVolunteerCall(data, p, who, reason, at = workTime()) {
+  const note = typeof reason === 'string' ? reason.trim() : '';
+  if (!assignedCaller(data, p, who) || waitingContact(p) || !note || note.length > 500) return false;
+  const a = data.taskAssignments[followId(p)];
+  workLog(a, 'volunteerReturn', who, at, { from: who.name, reason: note, ref: who.ref });
+  delete a.volunteer;
+  a.staffOnly = true;
+  return true;
 }
 
 // A reached call stays open until signed off. A missed call reserves the next slot immediately.

@@ -163,6 +163,7 @@ for (const width of [1440, 390]) {
             if (route === 'volunteer-calls') {
               await both((page) => page.locator('[data-ui="vol-section"][data-val="people"]').click());
               await compare('分配给我的患者');
+              await both((page) => page.locator('[data-ui="vol-claim"]').first().click());
               await both((page) => page.locator('[data-ui="vol-transfer"]').first().click());
               await compare('转交工作人员');
               await both((page) => page.keyboard.press('Escape'));

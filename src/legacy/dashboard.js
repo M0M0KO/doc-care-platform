@@ -377,16 +377,6 @@ function newPatient() {
   );
 }
 
-function showFollowup(id) {
-  const patient = state.patients.find((item) => item.id === id);
-  if (!patient) return;
-  legacyHooks.openDialog(
-    `记录随访 · ${escapeHtml(id)}`,
-    `<form id="followup-form" data-id="${escapeHtml(id)}"><div class="form-grid"><label class="form-field">联系情况<select name="contact"><option value="contacted">已联系并完成资料核对</option><option value="unreachable">暂未联系到</option><option value="incomplete">已联系，资料待补充</option></select></label><label class="form-field">当前照护场景<select name="setting"><option ${patient.setting === '居家照护' ? 'selected' : ''}>居家照护</option><option ${patient.setting === '机构照护' ? 'selected' : ''}>机构照护</option></select></label><label class="form-field full">随访记录<textarea name="notes" required maxlength="1000" placeholder="记录本次核对内容与待补资料"></textarea></label></div><p class="subtle-note">只有“已联系并完成资料核对”会计入已完成，其他情况保留为待处理。</p></form>`,
-    '<button class="button" data-action="close-dialog">取消</button><button class="button primary" form="followup-form" type="submit">保存记录</button>',
-  );
-}
-
 function showDevice(id) {
   const device = state.devices.find((item) => item.id === id);
   if (!device) return;
@@ -508,7 +498,7 @@ document.addEventListener('click', (event) => {
       legacyHooks.showPatient(id);
       break;
     case 'followup':
-      showFollowup(id);
+      legacyHooks.showFollowup(id);
       break;
     case 'family':
       legacyHooks.familyPreview();
@@ -598,25 +588,6 @@ document.addEventListener('submit', (event) => {
     dialog.close();
     legacyHooks.render();
     legacyHooks.toast(`已登记 ${id}`);
-    return;
-  }
-  if (form.id === 'followup-form' && !form.dataset.uiForm) {
-    const patient = state.patients.find((item) => item.id === form.dataset.id);
-    const contact = String(data.get('contact'));
-    patient.setting = String(data.get('setting'));
-    patient.records.push({
-      date: BASE_DATE,
-      result: contact,
-      text: `${contact === 'contacted' ? '已完成资料核对' : contact === 'unreachable' ? '暂未联系到' : '已联系，资料待补充'}。${String(data.get('notes')).trim()}`,
-    });
-    if (contact === 'contacted') {
-      patient.status = 'done';
-      patient.lastFollowup = BASE_DATE;
-    } else if (patient.status === 'done') patient.status = 'pending';
-    legacyHooks.save();
-    dialog.close();
-    legacyHooks.render();
-    legacyHooks.toast('随访记录已保存');
     return;
   }
   if (form.id === 'bind-device-form') {

@@ -1,10 +1,12 @@
 import { state, persistState } from '../../data/store.js';
 import { staffTasks } from '../../legacy/staff.js';
 import { dialog } from '../../core/dom.js';
+import { CareCloud } from '../../services/demo-cloud.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { assignTask, taskOwner } from '../staff/ownership.js';
 import { workTime, followId, scheduledTime, taskTiming } from '../staff/schedule.js';
-import { delegate, offer, respond, workLog } from './work.js';
+import { delegate, mayDispatchCall, offer, respond, volunteerReturn, workLog } from './work.js';
+import { waitLines, taskDeadline } from './overdue.js';
 import { requestTitle } from './requests.js';
 
 export function taskName(task, ui) {
@@ -156,7 +158,7 @@ export function registerDispatch(ui) {
       .map((r) => {
         const o = assignment(r.id).handoff,
           receive = o.toRef === user.ref;
-        return `<div class="v-between v-line"><div><strong>${h(taskLabel(r))}</strong><p>${h(o.from)} → ${h(o.to)} · ${h(scheduledTime(o.at))}</p><p>${h(o.reason)}</p></div>
+        return `<div class="v-between v-line"><div><strong>${h(taskLabel(r))}</strong><p>${h(o.from)} → ${h(o.to)} · ${h(scheduledTime(o.at))}</p><p>${h(o.reason)}</p>${waitLines(taskDeadline(r, state), t)}</div>
        <div class="v-row">${receive ? btn('check', t('确认接手', 'Accept'), action('team-accept', r.id), 'solid') + btn('', t('退回', 'Decline'), action('team-decline', r.id)) : btn('', t('撤回交接', 'Withdraw'), action('team-withdraw', r.id))}</div></div>`;
       })
       .join('')}</section>`;
@@ -186,12 +188,25 @@ export function registerDispatch(ui) {
   forms.decline = (f, val) => decide(f.dataset.id, 'decline', val('reason').slice(0, 500));
 
   const isCall = (r) => r?.id.startsWith('FOLLOW-') && r.category === 'contact';
+  function canDelegate(row) {
+    return isCall(row) && mayDispatchCall(assignment(row.id), actor());
+  }
+  function returnNote(a) {
+    const r = volunteerReturn(a);
+    return r
+      ? `<div class="v-note vol-return-note"><b>${t('志愿者退回原因', 'Reason for return')} · ${h(r.by)} · ${h(scheduledTime(r.at))}</b><p>${h(r.reason)}</p></div>`
+      : '';
+  }
   function volunteerAction(row) {
-    if (!actor() || !isCall(row)) return '';
-    const assigned = assignment(row.id)?.volunteer;
+    if (!canDelegate(row)) return '';
+    const a = assignment(row.id);
     return btn(
       'person',
-      assigned ? t('更改志愿者', 'Edit volunteer') : t('分配志愿者', 'Assign volunteer'),
+      a?.volunteer
+        ? t('更改或收回', 'Reassign or take back')
+        : volunteerReturn(a)
+          ? t('处理退回', 'Review return')
+          : t('分配志愿者', 'Assign volunteer'),
       action('team-assign-vol', row.id),
       'soft',
     );
@@ -199,13 +214,32 @@ export function registerDispatch(ui) {
   handlers['team-assign-vol'] = (id) => {
     const row = getTask(id),
       user = actor();
-    if (!user || !isCall(row)) return;
+    if (!canDelegate(row)) return;
     const ordered = volunteers().filter((x) => x.assigned.includes(row.patientId));
-    const current = assignment(id)?.volunteer;
+    const a = assignment(id),
+      current = a?.volunteer;
+    const selected = current?.ref || (a?.staffOnly ? '' : 'choose');
+    const staffLabel = current
+      ? t('收回任务，由工作人员随访', 'Take back for staff follow-up')
+      : t('由工作人员随访', 'Staff call');
+    const taking = !a?.staffRef && user.ref !== 'admin';
+    const options = [
+      selected === 'choose'
+        ? `<option disabled selected value="choose">${t('请选择本轮执行人', 'Choose a caller')}</option>`
+        : '',
+      opt('', staffLabel, selected),
+      ...ordered.map((m) =>
+        opt(
+          m.ref,
+          m.name + (ordered.filter((x) => x.name === m.name).length > 1 ? ' · ' + m.ref.slice(-6) : ''),
+          selected,
+        ),
+      ),
+    ].join('');
     const scope = ordered.length
       ? t(
-          '志愿者仅查看获授权患者的编号、随访时间及本人记录。工作人员仍负责审核。',
-          'Only authorised volunteers can call. Staff retain responsibility for review.',
+          '获得患者授权的志愿者可以认领空缺任务。每轮仅限一人执行，工作人员负责审核。',
+          'Authorised volunteers may claim open calls. Only one caller per round. Staff review the results.',
         )
       : t(
           '没有获授权的志愿者。请管理员先到「账号管理 → 分配患者」授权。',
@@ -213,10 +247,12 @@ export function registerDispatch(ui) {
         );
     modal(
       t('分配志愿者', 'Assign volunteer'),
-      `<form class="v-stack" id="assign-volunteer" data-ui-form="delegate" data-id="${h(id)}"><b>${h(taskLabel(row))}</b>
-   ${field(t('本轮电话执行人', 'Caller for this round'), `<select name="volunteer">${opt('', t('由工作人员随访', 'Staff call'))}${ordered.map((m) => opt(m.ref, m.name + (ordered.filter((x) => x.name === m.name).length > 1 ? ' · ' + m.ref.slice(-6) : ''), current?.ref)).join('')}</select>`)}
+      `<form class="v-stack" id="assign-volunteer" data-ui-form="delegate" data-id="${h(id)}" data-previous="${h(selected)}"><b>${h(taskLabel(row))}</b>
+   ${returnNote(a)}
+   ${field(t('本轮电话执行人', 'Caller for this round'), `<select name="volunteer">${options}</select>`)}
+   ${taking ? `<p>${t('保存后由您负责跟进本轮随访。', 'Saving also makes you responsible for this round.')}</p>` : ''}
    <p class="v-note">${scope}</p></form>`,
-      ordered.length || current ? 'assign-volunteer' : '',
+      ordered.length || current || !a?.staffOnly || volunteerReturn(a) ? 'assign-volunteer' : '',
       t('保存分配', 'Save assignment'),
     );
   };
@@ -225,7 +261,19 @@ export function registerDispatch(ui) {
       row = getTask(form.dataset.id),
       ref = val('volunteer'),
       v = volunteers().find((m) => m.ref === ref);
-    if (!user || !isCall(row) || (ref && !v)) return;
+    if (form.id !== 'assign-volunteer' || !canDelegate(row)) return;
+    if (!CareCloud.callsReady)
+      return error(
+        t(
+          '请先核对同步状态，读取最新分工后再继续。',
+          'Check sync status and load the latest assignments first.',
+        ),
+      );
+    const a = assignment(row.id);
+    if (form.dataset.previous !== (a?.volunteer?.ref || (a?.staffOnly ? '' : 'choose')))
+      return error(t('分工已更新，请重新打开任务。', 'Assignment changed. Reopen this task.'));
+    if (form.elements.volunteer?.value !== ref || (ref && !v))
+      return error(t('请选择本轮执行人。', 'Choose a caller for this round.'));
     if (!delegate(state, row, v, user))
       return error(t('执行人未变或未获得授权。', 'Caller unchanged or not authorised.'));
     if (!taskOwner(state.taskAssignments, row.id, staffMembers()).ref && signedInStaff())
@@ -327,6 +375,11 @@ export function registerDispatch(ui) {
     const a = assignment(task.id);
     return [
       a?.handoff ? tag(t('待接手 · ', 'Handover · ') + a.handoff.to, 'warm') : '',
+      isCall(task) && a?.staffOnly
+        ? volunteerReturn(a)
+          ? tag(t('志愿者已退回', 'Returned by volunteer'), 'warm')
+          : tag(t('工作人员随访', 'Staff call'), 'quiet')
+        : '',
       a?.volunteer && !task.callId
         ? tag(t('志愿者 · ', 'Volunteer · ') + a.volunteer.name, 'quiet')
         : '',
@@ -337,12 +390,12 @@ export function registerDispatch(ui) {
       a = assignment(row.id);
     if (!me) return '';
     const last = a?.history?.at(-1);
-    const reason = a?.handoff?.reason || last?.reason;
+    const reason = a?.handoff?.reason || (last?.event !== 'volunteerReturn' && last?.reason);
     const hand =
       a?.staffRef === me.ref && !a.handoff
         ? btn('staff', t('交接给同事', 'Hand over'), action('team-transfer-one', row.id), 'soft')
         : '';
-    return `<div class="v-row">${hand}${volunteerAction(row)}</div>${reason ? `<p class="v-note">${t('交接说明', 'Handover note')} · ${h(reason)}</p>` : ''}`;
+    return `<div class="v-row">${hand}${volunteerAction(row)}</div>${isCall(row) ? returnNote(a) : ''}${reason ? `<p class="v-note">${t('交接说明', 'Handover note')} · ${h(reason)}</p>` : ''}`;
   };
   Object.assign(ui, { commitWork: commit, volunteerAction });
 }

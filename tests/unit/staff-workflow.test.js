@@ -8,6 +8,7 @@ import {
   quickTime,
   dueBucket,
   appointment,
+  familyAppointment,
   planCall,
   cancelPlan,
   applyCall,
@@ -57,8 +58,16 @@ test('同名人员按独立标识筛选，旧负责人、停用或未知账号�
   assert.deepEqual(scopeTasks(tasks, 'unassigned', first, owners), [tasks[1]]);
   assert.ok(owners.get('old').unresolved);
   assert.ok(taskOwner(data.taskAssignments, 'other', [first]).unresolved);
-  assignTask(data, tasks[0], second, first, now);
-  assignTask(data, tasks[0], null, second, now);
+  const admin = { ref: 'admin', name: '管理' };
+  const change = { event: 'reassign', reason: '接替晚班' };
+  assert.equal(assignTask(data, tasks[0], second, first, now), false);
+  assert.equal(assignTask(data, tasks[0], null, second, now), false);
+  assert.equal(
+    assignTask(data, tasks[0], second, admin, now, { event: 'reassign', reason: ' ' }),
+    false,
+  );
+  assert.equal(assignTask(data, tasks[0], second, admin, now, change), true);
+  assert.equal(assignTask(data, tasks[0], null, admin, now, change), true);
   assert.equal(data.taskAssignments.new.history.length, 3);
   assert.deepEqual(taskOwner(data.taskAssignments, 'new', members), {
     ref: '',
@@ -92,11 +101,35 @@ test('预约、改期和取消保留原待办，暂停随访的患者不能新�
   assert.equal(p.records.length, 3);
 });
 
+test('只显示约定回拨，兼容旧版自动生成的重试，不改变旧数据或隐藏后来确认的预约', () => {
+  const p = fresh();
+  for (const kind of ['routine', 'retry', 'records']) {
+    planCall(p, { ...draft, kind });
+    assert.equal(familyAppointment(p), null);
+  }
+  applyCall(p, { result: 'unreachable', date: now, nextContact: tomorrow });
+  p.followUp.kind = 'callback';
+  p.records.at(-1).kind = 'callback';
+  const original = structuredClone(p);
+  assert.equal(appointment(p).kind, 'retry');
+  assert.equal(familyAppointment(p), null);
+  assert.deepEqual(p, original);
+  planCall(p, { ...draft, kind: 'callback' });
+  assert.equal(familyAppointment(p).at, tomorrow);
+  delete p.followUp.familyConfirmed;
+  assert.equal(familyAppointment(p).at, tomorrow);
+  applyCall(p, { result: 'retry', date: now, nextContact: tomorrow });
+  assert.equal(familyAppointment(p).at, tomorrow);
+  cancelPlan(p, '工作人员', now);
+  assert.equal(familyAppointment(p), null);
+});
+
 test('未接通沿用原任务，完成并再约产生新任务，下一轮取消回拨不会恢复旧任务', () => {
   const p = fresh();
   const original = planCall(p, draft);
   assert.equal(applyCall(p, { result: 'unreachable', date: now, nextContact: tomorrow }), original);
-  assert.equal(appointment(p).kind, 'callback');
+  assert.equal(appointment(p).kind, 'retry');
+  assert.equal(familyAppointment(p), null);
   const result = { result: 'contacted', date: now, nextContact: tomorrow, nextNote: '新一轮' };
   const next = applyCall(p, result);
   assert.equal(result.taskId, original);
