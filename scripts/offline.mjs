@@ -42,7 +42,7 @@ async function bundle(page) {
   const script = scripts[0].code.replace(/<\/script/gi, '<\\/script');
   const style = String(styles[0].source).replace(/<\/style/gi, '<\\/style');
   const pageHtml = String(html.source)
-    .replace(/<script [^>]*src="[^"]+\.js"[^>]*><\/script>/, '')
+    .replace(/[ \t]*<script [^>]*src="[^"]+\.js"[^>]*><\/script>/, '')
     .replace(/<link [^>]*href="[^"]+\.css"[^>]*>/, () => '<style>' + style + '</style>')
     .replace('</body>', () => '<script type="module">' + script + '</script></body>');
   if (

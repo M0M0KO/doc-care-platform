@@ -2,7 +2,7 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-第 49 版 · 中文 / English
+第 50 版 · 中文 / English
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
@@ -50,7 +50,7 @@ npm run dev
 | `npm run preview` | 预览最近一次网站构建。 |
 | `npm run build:offline` | 生成 `offline/index.html` 和 `offline/try.html`。脚本、样式和插图已内嵌，可双击打开。两个文件放在同一目录，试用页就能跳到主站。 |
 
-[docs/](docs/) 保留当前 GitHub Pages 的发布快照。构建和测试只生成本地文件，不覆盖快照，也不会更新两个线上站点。日常开发修改源码，发布时再从同一份源码生成两站所需的产物。浏览器记录按站点和会话保存，本地预览不会自动读取线上站点的数据。
+[docs/](docs/) 保留当前 GitHub Pages 的发布快照。构建和测试只生成本地文件，不覆盖快照，也不会更新两个线上站点。日常开发修改源码。第 50 版起，双站发布使用同一次 `npm run build:offline` 生成的两份 HTML。GitHub Pages 使用 `docs/`，保留 `.nojekyll`。GPT 演示站在根目录和 `/doc-care-platform/` 下各提供同一对页面。浏览器记录按站点和会话保存，本地预览不会自动读取线上站点的数据。
 
 ## 验证
 
