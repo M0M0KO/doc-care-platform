@@ -15,6 +15,7 @@ import { CareCloud } from '../../services/demo-cloud.js';
 import { icon, logo } from '../../ui/illustrations.js';
 
 function createAccess(ui) {
+  const openTrialSettings = import.meta.env.CARE_LOCAL_TRIAL && currentRoute() === 'admin-settings';
   const {
     t,
     h,
@@ -590,7 +591,10 @@ function createAccess(ui) {
       else sessionStorage.removeItem(activeKey);
       f.reset();
       sessionStorage.setItem(sessionKey, 'demo-' + demo.role);
-      sessionStorage.setItem('care.openAdmin', '1');
+      sessionStorage.setItem(
+        openTrialSettings && demo.role === 'admin' ? 'care.openSettings' : 'care.openAdmin',
+        '1',
+      );
       history.replaceState(null, '', '#' + start());
       location.reload();
       return;

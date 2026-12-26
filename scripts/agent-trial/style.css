@@ -1,0 +1,276 @@
+@import '../../src/styles/markdown.css';
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f5f9f7;
+  color: #163c3c;
+  font:
+    16px/1.65 'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+}
+.wrap {
+  width: min(1100px, 92%);
+  margin: auto;
+}
+header {
+  padding: 15px 0;
+  background: white;
+  border-bottom: 1px solid #dce8e4;
+}
+header strong,
+.actions,
+.row,
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.manage {
+  color: #116859;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+#budget:not(:empty) {
+  color: #116859;
+  font-weight: 600;
+  margin-top: 12px;
+}
+header strong {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.row {
+  justify-content: space-between;
+}
+.chip {
+  display: inline-block;
+  color: #146756;
+  background: #e3f4ec;
+  border-radius: 28px;
+  padding: 3px 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+h1 {
+  margin: 26px 0 0;
+  font-size: clamp(26px, 4vw, 32px);
+}
+h2,
+h3,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: 20px;
+}
+h3 {
+  font-size: 18px;
+}
+p,
+footer,
+#metrics {
+  color: #4b6561;
+  overflow-wrap: anywhere;
+}
+section {
+  background: white;
+  border: 1px solid #d4e6df;
+  border-radius: 20px;
+  padding: 22px 24px;
+  min-width: 0;
+}
+.config,
+.columns {
+  margin-top: 18px;
+}
+.config p {
+  margin-top: 6px;
+}
+#target {
+  font-size: 16px;
+}
+.config .notice:not(:empty) {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #eff7f3;
+  margin-top: 16px;
+}
+button {
+  padding: 10px 17px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #a5c9bd;
+  border-radius: 12px;
+  background: white;
+  color: #106859;
+}
+button:disabled {
+  opacity: 0.57;
+  cursor: default;
+}
+button:enabled:hover {
+  background: #edf8f4;
+  border-color: #07614f;
+}
+#run,
+#ping {
+  background: #126b5c;
+  border-color: #126b5c;
+  color: white;
+}
+#run:enabled:hover,
+#ping:enabled:hover {
+  background: #055346;
+}
+:focus-visible {
+  outline: 3px solid #b07405;
+  outline-offset: 3px;
+}
+details {
+  margin-top: 12px;
+}
+summary {
+  color: #126b5c;
+  font-weight: 600;
+  cursor: pointer;
+}
+.settings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.settings div {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f4f8f7;
+  font-size: 14px;
+}
+code {
+  font:
+    600 14px/1.7 Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+  color: #106756;
+}
+.settings code {
+  display: block;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.switch {
+  display: flex;
+  margin: 15px 0;
+  background: #eef5f2;
+  padding: 4px;
+  border-radius: 14px;
+}
+.switch button {
+  flex: 1;
+  border-color: transparent;
+  background: transparent;
+  padding: 7px 4px;
+  color: #486561;
+}
+.switch [aria-pressed='true'] {
+  background: white;
+  border-color: #c5dfd6;
+  color: #0c6858;
+  box-shadow: 0 2px 4px #123a3010;
+}
+.note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.9;
+}
+#prompt {
+  margin-top: 8px;
+  font-size: 15px;
+}
+.response {
+  display: flex;
+  flex-direction: column;
+}
+.output {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin-top: 16px;
+}
+#empty:not([hidden]) {
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  gap: 8px;
+  border-radius: 14px;
+  padding: 22px;
+  background: #f6faf8;
+  min-height: 225px;
+}
+#empty svg {
+  color: #146c5e;
+  margin-bottom: 6px;
+}
+.rates,
+#metrics,
+#empty p,
+#result > p,
+footer {
+  font-size: 14px;
+}
+#draft {
+  margin: 18px 0;
+}
+#result > p {
+  padding-top: 12px;
+  border-top: 1px solid #d5e4df;
+}
+footer {
+  margin: 16px 0 28px;
+}
+@media (max-width: 820px) {
+  .columns,
+  .settings {
+    grid-template-columns: 1fr;
+  }
+  section {
+    padding: 16px;
+  }
+  .settings {
+    gap: 6px;
+  }
+  .actions {
+    width: 100%;
+    gap: 8px;
+  }
+  .actions button {
+    flex: 1;
+    padding: 8px 4px;
+  }
+  header strong {
+    font-size: 16px;
+    gap: 8px;
+  }
+  header svg {
+    width: 34px;
+    height: 34px;
+  }
+  .chip {
+    font-size: 13px;
+    padding: 3px 8px;
+  }
+  .switch button {
+    font-size: 14px;
+  }
+}

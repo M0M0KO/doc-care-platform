@@ -89,7 +89,7 @@ Each round has one volunteer caller. Volunteers can return a task with a reason.
 
 ## 本地开发
 
-主站和看图试用页共用一个 Vite 项目。界面采用原生 JavaScript 模块、HTML 和 CSS，无前端运行时依赖。使用 Node.js 20.19+（20.x）或 22.12+ 和 npm，在仓库根目录运行以下命令。
+主站和看图试用页共用一个 Vite 项目。界面采用原生 JavaScript 模块、HTML 和 CSS，助手回复通过 Marked 和 DOMPurify 排版。使用 Node.js 20.19+（20.x）或 22.12+ 和 npm，在仓库根目录运行以下命令。
 
 ```sh
 npm ci
@@ -97,6 +97,38 @@ npm run dev
 ```
 
 打开终端显示的本地地址，主站入口为 `/`，看图试用入口为 `/try.html`。修改 `src/` 后浏览器会刷新。直接双击离线文件的方式见下文。
+
+### 本机测试照护智能体
+
+安装依赖后运行 `npm run agent:test`，打开 [本机系统设置](http://127.0.0.1:5186/platform/#admin-settings)，用演示管理员登录。也可先在 [交班测试](http://127.0.0.1:5186/) 预览两组虚构输入。两页同属本机测试服务，静态站点和离线文件不提供密钥输入框。
+
+1. 在「智能体模型与临时授权」选择 OpenAI、DeepSeek 或其他兼容接口。核对地址、模型名称后输入测试密钥。已有本机配置可选择「沿用本机配置」，不用再输入密钥，也无法把它转发到另一个地址。
+2. 设置调用上限和失效时间（本机时间，最长 30 天）。「更多生成设置」可指定思考强度和输出上限。点击「生成临时授权」不会调用模型。新授权替换当前授权。试连、交班草稿和家属 AI 问答共用次数，每次调用都计次，失败也计次。刷新管理页可查看余量，也可手动停用。
+3. 选择「体验家属助手」会切换到默认模拟家属。勾选「用 AI 解读记录」，展开查看资料摘要，再输入问题或点快捷问题。也可以点「试问三类记录有哪些变化」填入示例问题后再发送。只有一次额度时可直接提问，跳过试连。
+4. 选择「打开交班测试」可单独试写两组预设的交班草稿。交班测试与家属助手都支持 Markdown。
+
+家属 AI 只对本机演示工作区的前九个样例家属开放，需在同一浏览器生成临时授权。管理员只读预览、云端工作区和公网版均不提供模型问答。每次只发送本次问题与回答语言、当前访视的报告目录和通过核对的评估与示例检查要点、手环状态与当日模拟趋势、照护清单和近期观察摘要。仅提取选项、测量值和与预设案例原文完全一致的观察或检查摘要。自填长文本、原始文件、内部备注及聊天历史不随问题发送。请勿在问题中填写真实姓名、联系方式、病历或密钥。
+
+紧急情况和用药等关键词命中本地提示时不调用模型。演示问答无法承担分诊或临床判断。回答和当时的资料摘要留在本机演示会话中，不写入报告。离开页面后迟到的答复不会保存，已发出的请求仍可能计费。
+
+页面输入的密钥只保留在本机服务进程内存中。授权仅供当前浏览器使用，不能更改供应商端的密钥、账单或配额。平台账号是演示身份，仅适合本人在可信电脑上测试。服务重启后临时授权和停用状态都会失效，服务会重新读取原有本机文件或环境变量。需要每次启动都重新授权时，请勿保留文件或环境变量中的密钥。
+
+**可选的文件配置**。在仓库根目录创建已被 Git 忽略的 `.env.agent.local`，填写以下三项。
+
+```dotenv
+DOC_CARE_API_BASE=
+DOC_CARE_MODEL=
+DOC_CARE_API_KEY=
+```
+
+- 使用可信服务商提供的 HTTPS 接口前缀（含版本路径）或完整的 `/chat/completions` 地址。仅填写域名时默认添加 `/v1/chat/completions`。只有本机回环地址允许 HTTP。选择支持 `system`、`user` 消息和非流式文本回复的模型。
+- 默认通过 `max_completion_tokens` 请求限制输出，连接测试为 64，交班草稿为 768。若服务商仅支持旧参数，可在同一配置文件里增加 `DOC_CARE_TOKEN_FIELD=max_tokens`。实际支持情况及费用以服务商为准。
+- 保存后点「重新读取配置」，核对服务商与模型，再点「测试连接」。选择「量表变化」或「检查与手环缺测」，点「生成草稿」。两种调用各发一条请求，可能计费，失败不重试。测试结束后清空密钥，终端按 Ctrl+C 停止。
+- 测试脚本只监听本机，使用独立虚构输入和平台的照护摘要规则。不会读取在线档案、上传影像或写回报告。密钥保存在本机明文文件中，文件不存在时从同名环境变量读取。测试服务不打包进网站或离线版。
+
+Run `npm run agent:test` and open `/platform/#admin-settings` as the demo administrator. Choose a provider, model, request count and expiry. Create a temporary grant and select **Try family AI**. Enable **Ask AI about these records** and review the summary before asking a question. This feature is limited to nine synthetic family profiles in the local demo. It sends the question and a selected summary of the current visit, wristband and care records. It omits chat history, original files and free-text notes. Use fictional questions only. Answers stay in the demo session and do not update reports.
+
+Connection tests, the two handover scenarios at `/` and family AI questions share the grant. Failed calls count too. New keys stay in local server memory. A restart restores the original file or environment settings. Local limits do not change provider billing or key validity.
 
 ## 修改入口
 

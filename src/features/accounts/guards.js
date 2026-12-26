@@ -160,6 +160,10 @@ export function installAccessGuards({
             block();
           return;
         }
+        if (el.closest('#agent-settings')) {
+          if (!admin() || reviewing() || currentRoute() !== 'admin-settings') block();
+          return;
+        }
         if (el.closest('#admin-rules,#cloud-settings,#cloud-off')) {
           if (!admin() || currentRoute() !== 'admin-settings') block();
           return;

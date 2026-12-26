@@ -3,6 +3,7 @@ import { quickTime, workTime, planCall } from '../features/staff/schedule.js';
 import { newCareId, companionNow } from '../core/records.js';
 import { demoWorkspace, state } from '../data/store.js';
 import { examples } from './patients.js';
+import { familySamples } from './family-records.js';
 import { CRS_R_FIELDS } from '../features/assessments/scoring.js';
 import { updatePatientInformationReport } from '../legacy/professional.js';
 import { storeInformationDraft } from '../legacy/reports.js';
@@ -145,10 +146,7 @@ function createScenarios({ t, patientExists, seedSeconds }) {
         if (!visit) return;
         const visitId = visit.id,
           date = visit.date;
-        const detail = t(
-          '上午呼唤时睁眼两次，下午换衣时右手动了一下。',
-          'Eyes opened twice when called in the morning. The right hand moved during a change of clothes in the afternoon.',
-        );
+        const detail = t(...familySamples.observation);
         state.dailyCareRecords.push({
           id: newCareId('DAILY', state.dailyCareRecords),
           patientId,
@@ -167,36 +165,10 @@ function createScenarios({ t, patientExists, seedSeconds }) {
             visitId,
             source: t('院内书面报告', 'Hospital reports'),
             focus: '',
-            clinical: t(
-              '脑外伤后第六周，正在住院康复。白天有自发睁眼，持续时间不一。',
-              'Week six of inpatient rehabilitation after brain injury. Spontaneous eye opening varies in duration during the day.',
-            ),
-            pet:
-              i < 1
-                ? t(
-                    'FDG-PET 报告记录双侧额顶叶葡萄糖代谢减低，右侧较明显。',
-                    'The FDG-PET report describes reduced glucose metabolism in both frontoparietal regions, more marked on the right.',
-                  )
-                : '',
-            mri:
-              i < 2
-                ? t(
-                    '结构 MRI 可见双侧额叶损伤后改变。静息态 fMRI 显示前后脑区信号同步性降低，部分片段受头动影响。任务态 fMRI 在听故事时记录到双侧听觉区信号变化。',
-                    'Structural MRI shows post-injury changes in both frontal lobes. Resting-state fMRI shows reduced synchrony between anterior and posterior regions, with motion in some segments. Task fMRI shows bilateral auditory region signal changes during a spoken story.',
-                  )
-                : i === 2
-                  ? t(
-                      '结构 MRI 可见双侧额叶损伤后改变。',
-                      'Structural MRI shows post-injury changes in both frontal lobes.',
-                    )
-                  : '',
-            eeg:
-              i < 4
-                ? t(
-                    '脑电图以慢波为主。声音刺激后，部分时段可见短暂的背景节律变化。',
-                    'EEG shows predominantly slow activity. Brief changes in background rhythm follow sound stimulation in some trials.',
-                  )
-                : '',
+            clinical: t(...familySamples.clinical),
+            pet: i < 1 ? t(...familySamples.pet) : '',
+            mri: i < 2 ? t(...familySamples.mriFull) : i === 2 ? t(...familySamples.mri) : '',
+            eeg: i < 4 ? t(...familySamples.eeg) : '',
           });
         const add = (type, date, fields) =>
           state.assessments.push({

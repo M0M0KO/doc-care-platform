@@ -1,0 +1,295 @@
+import { demoWorkspace } from '../../data/store.js';
+import { CareCloud } from '../../services/demo-cloud.js';
+import { currentRoute } from '../../core/navigation.js';
+
+const endpoints = {
+  openai: 'https://api.openai.com/v1',
+  deepseek: 'https://api.deepseek.com',
+  compatible: '',
+  file: '',
+};
+const maxLifetime = 30 * 24 * 60 * 60 * 1000;
+function validEndpoint(value) {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  if (url.username || url.password || url.search || url.hash) return false;
+  return (
+    url.protocol === 'https:' ||
+    (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+  );
+}
+function localMinute(ms) {
+  return new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+export function registerAgentSettings(ui) {
+  const { t, h, field, input, opt, btn, icon, forms } = ui;
+  const authorized = () => currentRoute() === 'admin-settings' && !!ui.adminActor();
+  const providers = () => ({
+    openai: 'OpenAI',
+    deepseek: 'DeepSeek',
+    compatible: t('其他兼容接口', 'Other compatible API'),
+    file: t('沿用本机配置', 'Use local configuration'),
+  });
+  const submits = new WeakMap();
+  forms.agentSettings = (form, value) => submits.get(form)?.(value);
+
+  function mount() {
+    const form = document.getElementById('agent-settings');
+    if (!form || !authorized() || submits.has(form)) return;
+    const active = () =>
+      authorized() && form.isConnected && form === document.getElementById('agent-settings');
+    const find = (id) => form.querySelector('#agent-' + id);
+    const { provider, baseURL, model, apiKey } = form.elements;
+    const status = find('status');
+    let state;
+    let busy = false;
+    let endTimer;
+
+    function changeProvider() {
+      if (!active()) return;
+      apiKey.value = '';
+      const file = provider.value === 'file';
+      baseURL.readOnly = provider.value !== 'compatible';
+      baseURL.value = endpoints[provider.value] || '';
+      model.value = provider.value === 'openai' ? 'gpt-6-luna' : '';
+      for (const el of [baseURL, model, apiKey]) {
+        el.disabled = file;
+        el.closest('label').hidden = file;
+      }
+      find('file-note').hidden = !file;
+      status.textContent = '';
+    }
+    provider.addEventListener('change', changeProvider);
+
+    function renderCurrent() {
+      const grant = state?.grant;
+      const paused = state?.source === 'paused';
+      const name = paused
+        ? t('已停用', 'Paused')
+        : grant
+          ? t('临时授权', 'Temporary access')
+          : state?.ready
+            ? t('本机配置', 'Local configuration')
+            : t('未配置', 'Not configured');
+      const target = [providers()[grant?.provider], state?.host, state?.model]
+        .filter(Boolean)
+        .join(' · ');
+      const remaining = grant ? Math.max(0, grant.limit - grant.used) : 0;
+      const expires = grant && new Date(grant.expiresAt);
+      clearTimeout(endTimer);
+      if (expires && state.ready && expires > Date.now()) {
+        endTimer = setTimeout(
+          () => {
+            if (active()) renderCurrent();
+          },
+          Math.min(expires.getTime() - Date.now(), 2_147_000_000),
+        );
+      }
+      const usable =
+        state?.ready && !paused && (!grant || (remaining && expires.getTime() > Date.now()));
+      const details = grant
+        ? [
+            t('剩余 ', 'Remaining ') + remaining + ' / ' + grant.limit + t(' 次', ' requests'),
+            t('失效时间 ', 'Expires ') +
+              expires.toLocaleString(t('zh-CN', 'en-GB'), { dateStyle: 'short', timeStyle: 'short' }),
+            t('思考强度 ', 'Effort ') + grant.effort,
+            t('输出上限 ', 'Output cap ') + grant.maxTokens + ' tokens',
+          ].join(' · ')
+        : state?.ready
+          ? t(
+              '当前配置未限次。选择「沿用本机配置」可设置次数和失效时间。',
+              'No local limits yet. Use local configuration to set a limit and expiry.',
+            )
+          : '';
+      find('current').innerHTML =
+        `<div class="v-row">${ui.tag(name, usable ? '' : 'warm')}<strong>${h(target)}</strong></div>
+        ${details ? `<p>${h(details)}</p>` : ''}
+        ${state && !usable && !paused ? `<p>${h(t(state.issue || '请重新生成授权。', 'Check your local settings or create a new grant.'))}</p>` : ''}`;
+      find('refresh').disabled = busy;
+      find('configure').disabled = busy || !state?.manageTicket;
+      find('revoke').disabled = busy || paused || !state?.manageTicket || (!grant && !state?.ready);
+      find('ping').disabled = busy || !usable || !state?.ticket;
+      find('family').disabled = busy || !usable || !grant;
+      find('fields').disabled = busy;
+    }
+
+    async function request(operation, body) {
+      if (!active()) throw new Error();
+      const options = { cache: 'no-store', redirect: 'error' };
+      if (operation) {
+        options.method = 'POST';
+        options.headers = { 'X-Care-Trial': operation === 'ping' ? state.ticket : state.manageTicket };
+        if (body) {
+          options.headers['Content-Type'] = 'application/json';
+          options.body = JSON.stringify(body);
+        }
+      }
+      const res = await fetch('/api/trial' + (operation ? '/' + operation : ''), options);
+      if (!res.ok) throw new Error();
+      return res.json();
+    }
+    async function run(operation = '', body) {
+      if (!active() || busy || (operation && find(operation).disabled)) return;
+      busy = true;
+      status.classList.remove('v-error');
+      status.textContent =
+        operation === 'ping' ? t('正在测试连接…', 'Testing connection…') : t('正在更新…', 'Updating…');
+      renderCurrent();
+      try {
+        if (operation === 'ping') {
+          let ping;
+          try {
+            ping = await request('ping');
+          } finally {
+            state = await request('');
+          }
+          if (active()) status.textContent = t('已连通', 'Connected') + ' · ' + ping.elapsed + ' ms';
+        } else {
+          const initial = !state;
+          state = await request(operation, body);
+          if (active() && initial && state.source === 'file' && state.ready) {
+            provider.value = 'file';
+            changeProvider();
+          }
+          if (active())
+            status.textContent =
+              operation === 'configure'
+                ? t('已生成临时授权。', 'Temporary access enabled.')
+                : operation === 'revoke'
+                  ? t('已停用，当前服务不再调用模型。', 'Model access paused.')
+                  : '';
+        }
+      } catch {
+        if (!active()) return;
+        if (!operation) state = null;
+        status.classList.add('v-error');
+        status.textContent =
+          operation === 'ping'
+            ? t(
+                '测试失败，请核对当前接口、模型和授权。',
+                'Test failed. Check the current endpoint, model and access.',
+              )
+            : t(
+                '操作失败，请检查本机服务与配置，刷新后再试。',
+                'Check the local service and configuration, then refresh.',
+              );
+      } finally {
+        busy = false;
+        if (active()) renderCurrent();
+      }
+    }
+    submits.set(form, (value) => {
+      if (!active() || busy || find('configure').disabled || !form.reportValidity()) return;
+      const source = value('provider');
+      const file = source === 'file';
+      const expires = new Date(value('expiresAt'));
+      const now = Date.now();
+      if (source === 'compatible' && !validEndpoint(value('baseURL'))) {
+        status.classList.add('v-error');
+        status.textContent = t(
+          '请输入 HTTPS 或本机地址，勿在地址中包含密钥、参数或锚点。',
+          'Use HTTPS or a loopback URL without credentials, parameters or fragments.',
+        );
+        baseURL.focus();
+        return;
+      }
+      if (!(expires.getTime() > now && expires.getTime() <= now + maxLifetime)) {
+        status.classList.add('v-error');
+        status.textContent = t(
+          '请选择未来 30 天内的失效时间。',
+          'Choose a time within the next 30 days.',
+        );
+        form.elements.expiresAt.focus();
+        return;
+      }
+      const body = {
+        provider: source,
+        baseURL: source === 'compatible' ? value('baseURL') : endpoints[source],
+        model: file ? '' : value('model'),
+        apiKey: file ? '' : value('apiKey'),
+        limit: Number(value('limit')),
+        expiresAt: expires.toISOString(),
+        effort: value('effort'),
+        maxTokens: Number(value('maxTokens')),
+      };
+      apiKey.value = '';
+      run('configure', body);
+    });
+    find('ping').onclick = () => run('ping');
+    find('family').onclick = () => {
+      if (!active() || !demoWorkspace || CareCloud.active || !state?.grant || find('family').disabled)
+        return;
+      ui.handlers['try-role']('family');
+      if (ui.role() === 'family') ui.show('care-assistant');
+      else status.textContent = t('请先启用默认家属账号。', 'Enable the default family account first.');
+    };
+    find('refresh').onclick = () => run();
+    find('revoke').onclick = () => {
+      if (active()) {
+        apiKey.value = '';
+        run('revoke');
+      }
+    };
+    find('trial-link').onclick = (event) => {
+      if (!active()) event.preventDefault();
+    };
+    changeProvider();
+    run();
+  }
+
+  return () => {
+    if (!authorized()) return '';
+    queueMicrotask(mount);
+    const now = Date.now();
+    const options = (map) =>
+      Object.entries(map)
+        .map(([value, label]) => opt(value, label))
+        .join('');
+    const effort = {
+      auto: t('模型默认', 'Model default'),
+      none: t('关闭', 'None'),
+      low: t('低', 'Low'),
+      medium: t('中', 'Medium'),
+      high: t('高', 'High'),
+    };
+    return `<form id="agent-settings" class="v-box v-stack" data-ui-form="agentSettings" method="post" autocomplete="off">
+      <div class="v-between"><h2>${t('智能体模型与临时授权', 'Model and temporary access')}</h2>
+        <a id="agent-trial-link" class="v-btn soft" href="/" target="_blank" rel="noopener noreferrer">${t('打开交班测试', 'Open handover test')}${icon('arrow')}</a>
+      </div>
+      <div class="agent-target">
+        <div id="agent-current" aria-live="polite"></div>
+        <div class="v-row">
+          ${btn('check', t('测试连接', 'Test connection'), 'id="agent-ping" disabled')}
+          ${btn('chat', t('体验家属助手', 'Try family AI'), 'id="agent-family" disabled' + (!demoWorkspace || CareCloud.active ? ' hidden' : ''), 'soft')}
+          ${btn('', t('刷新状态', 'Refresh'), 'id="agent-refresh" disabled')}
+          ${btn('', t('停用', 'Pause'), 'id="agent-revoke" disabled', 'plain')}
+        </div>
+        <p class="v-muted">${t('试连、交班草稿与家属 AI 问答共用次数，每次调用扣 1 次，失败也计次，服务商可能计费。生成授权后可切到默认模拟家属体验。', 'Tests, drafts and family AI share a quota. Each request counts once, even on failure. Fees may apply. Create access to try the sample family account.')}</p>
+      </div>
+      <fieldset id="agent-fields" class="v-stack" disabled>
+        <legend>${t('生成临时授权', 'Create temporary access')}</legend>
+        <div class="agent-grid">
+          ${field(t('服务商', 'Provider'), `<select name="provider">${options(providers())}</select>`)}
+          ${field(t('接口地址', 'API base URL'), input('baseURL', endpoints.openai, 'type="url" required readonly maxlength="512" autocomplete="off"'))}
+          ${field(t('模型名称', 'Model ID'), input('model', 'gpt-6-luna', 'required maxlength="180" autocomplete="off"'))}
+          ${field(t('API 密钥', 'API key'), input('apiKey', '', 'type="password" autocomplete="new-password" required spellcheck="false"'))}
+          <p class="v-muted" id="agent-file-note" hidden>${t('使用本机文件中的接口、模型和密钥。', 'Use the endpoint, model and key from local configuration.')}</p>
+          ${field(t('调用上限（次）', 'Request limit'), input('limit', 10, 'type="number" min="1" max="1000" required'))}
+          ${field(t('失效时间（本机时间）', 'Expires at (local time)'), input('expiresAt', localMinute(now + 3600000), `type="datetime-local" min="${localMinute(now + 60000)}" max="${localMinute(now + maxLifetime)}" required`))}
+        </div>
+        ${ui.more(
+          t('更多生成设置', 'Generation options'),
+          `<div class="agent-grid">
+          ${field(t('思考强度', 'Reasoning effort'), `<select name="effort">${options(effort)}</select>`)}
+          ${field(t('输出上限（tokens）', 'Maximum output tokens'), input('maxTokens', 768, 'type="number" min="128" max="4096" required'))}
+        </div>`,
+          false,
+          'settings',
+        )}
+      </fieldset>
+      <p class="v-muted">${t('新填的密钥仅留在本机服务进程内存中，重启后恢复原本机配置。次数和时限只约束本次平台授权，不会创建或更改服务商密钥。', 'New keys stay in local server memory. A restart restores your local configuration. Limits apply only to this platform grant. Provider keys are never created or changed here.')}</p>
+      <div class="v-row"><button id="agent-configure" class="v-btn solid" type="submit" disabled>${icon('save')}${t('生成临时授权', 'Create grant')}</button><span id="agent-status" role="status"></span></div>
+    </form>`;
+  };
+}

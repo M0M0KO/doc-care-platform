@@ -1,0 +1,75 @@
+.assistant-md {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.assistant-md :is(p, h3, h4, h5, h6, ul, ol, blockquote, pre, table, hr) {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+.assistant-md :is(h3, h4, h5, h6) {
+  display: block;
+  font-weight: 700;
+  font-size: 1.06em;
+}
+.assistant-md :is(h3, h4, strong) {
+  color: #10594f;
+}
+.assistant-md > :not(:first-child),
+.assistant-md blockquote > :not(:first-child) {
+  margin-top: 0.72em;
+}
+.assistant-md :is(ul, ol) {
+  padding-inline-start: 1.5em;
+}
+.assistant-md li + li {
+  margin-top: 0.25em;
+}
+.assistant-md blockquote {
+  padding-inline-start: 0.8em;
+  border-inline-start: 3px solid #87bcaf;
+  color: #48655e;
+}
+.assistant-md hr {
+  border: none;
+  border-top: 1px solid #c5dcd5;
+}
+.assistant-md code {
+  padding: 0.09em 0.3em;
+  border-radius: 5px;
+  background: #163c3910;
+  color: inherit;
+  font:
+    0.93em/1.6 Consolas,
+    monospace;
+}
+.assistant-md :is(pre, table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.assistant-md pre {
+  padding: 0.72em;
+  background: #163c3910;
+  border-radius: 10px;
+  white-space: pre;
+}
+.assistant-md pre code {
+  padding: 0;
+  background: none;
+}
+.assistant-md table {
+  border-collapse: collapse;
+}
+.assistant-md :is(th, td) {
+  min-width: 5em;
+  padding: 0.4em 0.65em;
+  border: 1px solid #c5dcd5;
+  text-align: start;
+  vertical-align: top;
+}
+.assistant-md th {
+  background: #e3f3ec;
+}

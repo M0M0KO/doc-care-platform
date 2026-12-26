@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>照护智能体测试 · 意识障碍照护平台</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script src="./app.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap row">
+        <strong
+          ><svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46">
+            <rect width="46" height="46" rx="15" fill="#116b5c" />
+            <path
+              d="M31 14a12 12 0 1 0 0 18"
+              fill="none"
+              stroke="white"
+              stroke-width="4.7"
+              stroke-linecap="round"
+            />
+            <path fill="#ffdc85" d="M30 28c-1-1-6-4-6-7 0-4 4-5 6-2 2-3 6-2 6 2 0 3-5 6-6 7" /></svg
+          >意识障碍照护平台</strong
+        >
+        <a class="manage" href="/platform/#admin-settings" target="_blank" rel="noopener"
+          >管理员系统设置 ↗</a
+        >
+      </div>
+    </header>
+    <main class="wrap">
+      <h1>照护智能体测试</h1>
+      <p>用固定的虚构记录试写交班草稿。不会读取患者档案，也不会把草稿发给家属。</p>
+      <section class="config">
+        <div class="row">
+          <div>
+            <h2>模型连接 <span class="chip" id="badge">读取中</span></h2>
+            <p id="target" role="status">正在读取本机配置…</p>
+          </div>
+          <div class="actions">
+            <button type="button" id="refresh">重新读取配置</button>
+            <button type="button" id="ping" disabled>测试连接</button>
+          </div>
+        </div>
+        <p id="budget" role="status"></p>
+        <p class="rates" id="rates"></p>
+        <details id="setup">
+          <summary>如何配置接口</summary>
+          <p>
+            在右上角打开管理员系统设置，登录后选择「系统设置」，填写供应商和模型配置，生成限次授权。回到这里点「重新读取配置」。也可在启动前用本机文件
+            <code>.env.agent.local</code> 配置以下三项。
+          </p>
+          <div class="settings">
+            <div><code>DOC_CARE_API_BASE</code>服务商给出的接口前缀，含版本路径</div>
+            <div><code>DOC_CARE_MODEL</code>支持 Chat Completions 的模型 ID</div>
+            <div><code>DOC_CARE_API_KEY</code>该服务商的测试密钥</div>
+          </div>
+        </details>
+        <p class="notice" id="pingStatus" role="status"></p>
+      </section>
+      <div class="columns">
+        <section>
+          <h2>交班记录 <span class="chip">虚构样例</span></h2>
+          <div class="switch" role="group" aria-label="选择测试样例">
+            <button id="handoff" aria-pressed="true">量表变化</button>
+            <button id="gaps" aria-pressed="false">检查与手环缺测</button>
+          </div>
+          <div class="note" id="sample"></div>
+          <details>
+            <summary>查看发给模型的整理要求</summary>
+            <p id="prompt"></p>
+          </details>
+        </section>
+        <section class="response">
+          <div class="row">
+            <h2>交班草稿</h2>
+            <button id="run" disabled>生成草稿</button>
+          </div>
+          <div class="output" aria-live="polite">
+            <div id="empty">
+              <svg
+                width="64"
+                height="64"
+                viewBox="0 0 64 64"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="10" y="9" width="37" height="46" rx="6" fill="#e4f4ee" />
+                <rect x="20" y="5" width="17" height="9" rx="3" fill="#fff" />
+                <path d="M19 24h19m-19 8h12m-12 8h7" />
+                <path d="M33 45l17-17 6 6-17 17-8 2z" fill="#ffdd8c" />
+                <path d="M47 31l6 6" />
+              </svg>
+              <h3 id="emptyTitle">等待配置模型</h3>
+              <p id="tip">配置好后，选择左侧样例并生成草稿。</p>
+            </div>
+            <div id="result" hidden>
+              <div class="row"><span class="chip" id="resultType"></span><span id="metrics"></span></div>
+              <div id="draft" class="assistant-md"></div>
+              <p>请逐项核对时间、分数和缺失项。草稿仅供测试，未写入档案。</p>
+            </div>
+          </div>
+        </section>
+      </div>
+      <footer>
+        测试连接只要求模型回复
+        OK。生成草稿时仅发送所选虚构记录和整理要求。实际用量和计费以服务商记录为准。
+      </footer>
+    </main>
+  </body>
+</html>

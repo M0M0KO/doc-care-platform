@@ -3,6 +3,9 @@ import { currentRoute } from '../../core/navigation.js';
 import { state } from '../../data/store.js';
 import { familyMessages, askCareQuestion } from '../../legacy/companion.js';
 import { familyContext } from '../../legacy/portal.js';
+import { renderMarkdown } from '../../ui/markdown.js';
+import { createFamilyModel } from './family-model.js';
+import { localCareIntent } from './care-boundary.js';
 
 function registerAssistant(ui) {
   const {
@@ -25,22 +28,13 @@ function registerAssistant(ui) {
   } = ui;
   // Classify common English prompts before using the same report and answer cache.
   const originalRoute = legacyHooks.routeCareQuestion;
+  const model = import.meta.env.CARE_LOCAL_TRIAL ? createFamilyModel(ui) : null;
   legacyHooks.routeCareQuestion = (q) => {
-    if (/呼吸困难|不能呼吸|突然.*叫不醒|大量出血|窒息|紧急|急救/.test(q)) return 'urgent';
+    const local = localCareIntent(q);
+    if (local) return local;
     if (
-      /emergency|urgent|choking|can(?:not|'t|’t| not) breathe|not breathing|unresponsive suddenly|severe bleeding|急症|突然没反应|没有呼吸/i.test(
-        q,
-      )
+      /watch|charg|device|wear|sensor|bluetooth|missing (reading|data)|skin temp|手表|腕表|手环/i.test(q)
     )
-      return 'urgent';
-    if (originalRoute(q) === 'professional') return 'professional';
-    if (
-      /medicin|medicat|drug|dose|diagnos|prognos|wake up|feed|tube|fever|infection|seizure|pneumonia|spasm|treatment|pain|treat |surgery/i.test(
-        q,
-      )
-    )
-      return 'professional';
-    if (/watch|charg|device|wear|sensor|bluetooth|missing (reading|data)|skin temp|手表|腕表/i.test(q))
       return 'device';
     if (/report|result|summar|test record|检查单|资料齐/i.test(q)) return 'report';
     if (/record|observation|note|care|plan|assess|hygiene|rehab|temperature|today/i.test(q))
@@ -80,6 +74,12 @@ function registerAssistant(ui) {
     ['calendar', '今天的照护计划是什么？', 'What is the care plan today?'],
   ];
   function chatText(message, c) {
+    if (message.intent === 'family-model')
+      return (
+        t('AI 整理 · 请对照原始记录核实', 'AI summary · Check the original records') +
+        '\n\n' +
+        message.text
+      );
     if (message.role === 'user') {
       const fixed = questions.find((q) => q[1] === message.text || q[2] === message.text);
       return fixed ? t(fixed[1], fixed[2]) : message.text;
@@ -175,7 +175,15 @@ function registerAssistant(ui) {
             : m.intent === 'professional' || m.intent === 'question'
               ? ['handoff']
               : (m.actions || []).slice(0, 2);
-    return `<article class="v-bubble ${sender ? 'v-user' : ''}">${sender ? '' : pic('assistant')}<div><p>${h(chatText(m, c))}</p>
+    const ai = !sender && m.intent === 'family-model';
+    const text = ai ? m.text : chatText(m, c);
+    const body =
+      m.role === 'assistant'
+        ? `<div class="assistant-md">${renderMarkdown(text)}</div>`
+        : `<p>${h(text)}</p>`;
+    return `<article class="v-bubble ${sender ? 'v-user' : ''}">${sender ? '' : pic('assistant')}<div>
+      ${ai ? `<p class="v-muted">${t('AI 整理 · 请对照原始记录核实', 'AI summary · Check the original records')} · ${h(m.model)}</p>` : ''}
+      ${body}${ai && m.modelContext && model ? model.sources(m) : ''}
       ${
         actions.length
           ? `<div class="v-row">${actions
@@ -292,6 +300,7 @@ function registerAssistant(ui) {
       messages = familyMessages(c.patient.id).filter((m) => !m.visitId || m.visitId === c.visit.id);
     if (guide?.id === c.patient.id) return intro('care-assistant', 'assistant') + recordGuide();
     return `${intro('care-assistant', 'assistant')}${ui.careCoach(c)}${ui.careShelf()}
+      ${model?.panel(c) || ''}
       ${state.preferences?.shortcuts === false ? '' : `<div class="v-asks">${questions.map(([art, cn, en], i) => `<button type="button" ${action('ask', i)}>${pic(art)}<strong>${t(cn, en)}</strong></button>`).join('')}</div>`}
       <section class="v-box v-stack">
         ${
@@ -309,7 +318,9 @@ function registerAssistant(ui) {
   function ask(question) {
     if (ui.staff() || !question) return;
     const c = familyContext();
-    draft.delete(c.patient.id);
+    const clearDraft = () => draft.delete(c.patient.id);
+    if (!guide && !localCareIntent(question) && model?.ask(question, clearDraft)) return;
+    clearDraft();
     if (guide?.id === c.patient.id) {
       const intent = legacyHooks.routeCareQuestion(question);
       if (!['urgent', 'professional'].includes(intent)) {

@@ -10,6 +10,7 @@
 @import './staff.css';
 @import './reports.css';
 @import './accounts.css';
+@import './agent-settings.css';
 @import './family.css';
 @import './navigation.css';
 @import './workspace.css';
@@ -32,3 +33,4 @@
 @import './care62.css';
 @import './quality67.css';
 @import './insights.css';
+@import './markdown.css';
