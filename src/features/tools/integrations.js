@@ -1,4 +1,4 @@
-import { imagingKinds, imagingAgents } from '../../config/imaging.js';
+import { imagingKinds } from '../../config/imaging.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { state, selection } from '../../data/store.js';
 import { taskLabel } from '../../legacy/imaging.js';
@@ -16,7 +16,6 @@ function registerTools(ui) {
     t,
     staff,
     ctx,
-    tile,
     action,
     go,
     btn,
@@ -42,43 +41,13 @@ function registerTools(ui) {
     forms,
     nameOf,
   } = ui;
-  register(
-    'work-settings',
-    () => `${intro('work-settings', 'menu')}
-    <div class="v-tiles">
-      ${tile('watch', '佩戴提醒', 'Reminders', action('rules'), 'aqua')}
-      ${tile('calendar', '佩戴记录', 'Wear log', action('simulate'), 'butter')}
-      ${tile('database', '导入资料', 'Import records', go('work-database'), 'sky')}
-      ${tile('assistant', '智能体', 'Assistants', go('work-agent-structure'), 'lilac')}
-      ${tile('folder', '分析工具', 'Analysis tools', go('work-integrations'), 'mint')}
-
-    </div>
-    `,
-  );
-  handlers.rules = () => {
-    if (!staff()) return;
-    const fields = [
-      ['missingMinutes', '皮温缺测', 'No skin reading'],
-      ['removedMinutes', '手表摘下', 'Watch removed'],
-      ['callMinutes', '未回复，转电话随访', 'Call if no reply'],
-      ['careIntervalMinutes', '照护提示间隔', 'Care reminder'],
-    ];
-    modal(
-      t('提醒时间（分钟）', 'Delays in minutes'),
-      `<form class="v-stack" id="care-rules-form">
-      ${hint(t('连续佩戴不代表有人全天值守。', 'Continuous wear does not mean 24-hour staffing.'))}
-      <div class="v-two">${fields.map(([key, cn, en]) => field(t(cn, en), input(key, state.careRules[key], 'type="number" min="1" max="10080" step="1" required'))).join('')}</div></form>`,
-      'care-rules-form',
-      t('保存规则', 'Save rules'),
-    );
-  };
   handlers.simulate = (id) => {
     if (!staff()) return;
-    const current = id || state.devices.find((d) => d.patientId === state.portal.patientId)?.id;
+    const current = state.devices.some((device) => device.id === id) ? id : '';
     modal(
       t('记录手表读数', 'Record watch readings'),
       `<form id="simulate-wear-form" class="v-stack">
-      ${field(t('手表和患者', 'Watch and patient'), `<select name="device" required>${state.devices.map((d) => opt(d.id, `${d.id} · ${d.patientId}`, current)).join('')}</select>`)}
+      ${field(t('手表和患者', 'Watch and patient'), `<select name="device" required>${opt('', t('请选择手表和患者', 'Select a watch and patient'), current)}${state.devices.map((d) => opt(d.id, `${d.id} · ${ui.patientOption(d.patientId)}`, current)).join('')}</select>`)}
       <div class="v-choices">${[
         ['missing', 'thermo', '缺读数', 'Missing data'],
         ['removed', 'watch', '手表摘下', 'Taken off'],
@@ -199,7 +168,7 @@ function registerTools(ui) {
     const conflict = b?.records.some((r) =>
       ['mapping-conflict', 'stale', 'version-conflict'].includes(r.status),
     );
-    return `${intro('work-database', 'database', btn('file', t('回报告', 'Reports'), go('work-reports')))}${visits(c, true)}
+    return `${intro('work-database', 'database', btn('folder', t('返回资料管理', 'Back to records'), go('work-records')))}${visits(c, true)}
       ${hint(t('请先去除个人身份信息。不要填写账号密码。', 'Remove personal identifiers and passwords before importing.'))}
       <div class="v-box v-stack"><div class="v-between"><h2>${t('先预览，再核对', 'Preview and check')}</h2>${btn('folder', t('载入模板', 'Load template'), action('db-example'), 'soft')}</div>
         ${more(
@@ -289,9 +258,6 @@ function registerTools(ui) {
     'mri-other': 'Other MRI',
     fusion: 'Summary',
   };
-  function agentName(a) {
-    return t(a.name, agentNames[a.id] || a.id);
-  }
   register('work-integrations', () => {
     const c = staffContext();
     const job = state.imaging.jobs.findLast(
@@ -302,7 +268,7 @@ function registerTools(ui) {
       'metadata-blocked': 'Check details and permission',
       'runtime-pending': 'Waiting for analysis service',
     };
-    return `${intro('work-integrations', 'menu', btn('notes', t('检查准备情况', 'Check inputs'), action('plan-inputs'), 'solid'))}${visits(c, true)}
+    return `${intro('work-integrations', 'chart', btn('file', t('返回综合报告', 'Back to reports'), go('work-reports')) + btn('notes', t('检查准备情况', 'Check inputs'), action('plan-inputs'), 'solid'))}${visits(c, true)}
       ${hint(t('只核对登记项，不运行脑电或影像分析。', 'Checks recorded inputs only. No EEG or imaging analysis runs.'))}
       ${job ? more(t(`上次核对 · ${job.id}`, `Last check · ${job.id}`), job.tasks.map((task) => `<div class="v-between v-line"><b>${h(t(task.name, agentNames[task.agentId]))}</b>${tag(t(taskLabel(task.status), statuses[task.status]))}</div>`).join(''), true, 'notes') : ''}
       `;
@@ -317,20 +283,6 @@ function registerTools(ui) {
     legacyHooks.render();
     legacyHooks.toast(
       job.reused ? t('已复用上次核对', 'Reused previous check') : t('已核对输入', 'Inputs checked'),
-    );
-  };
-  handlers.agent = (id) => {
-    const a = imagingAgents.find((a) => a.id === id),
-      c = state.imaging.connectors.find((v) => v.agentId === id);
-    if (!staff() || !a || !c) return;
-    modal(
-      agentName(a),
-      `<form class="v-stack" id="agent-connector-form" data-agent="${h(id)}">${hint(t('请填写服务地址，不要输入密码或密钥。', 'Enter the service address. Never enter passwords or keys.'))}
-      ${field(t('地址', 'Endpoint'), input('endpoint', c.endpoint, 'maxlength="180" type="url"'))}
-      ${field(t('模型或流程', 'Model or process'), input('model', c.model, 'maxlength="150"'))}
-      ${field(t('版本', 'Version'), input('version', c.version, 'maxlength="120"'))}</form>`,
-      'agent-connector-form',
-      t('保存草稿', 'Save draft'),
     );
   };
 }

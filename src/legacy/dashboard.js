@@ -604,6 +604,7 @@ document.addEventListener('submit', (event) => {
     patient.setting = String(data.get('setting'));
     patient.records.push({
       date: BASE_DATE,
+      result: contact,
       text: `${contact === 'contacted' ? '已完成资料核对' : contact === 'unreachable' ? '暂未联系到' : '已联系，资料待补充'}。${String(data.get('notes')).trim()}`,
     });
     if (contact === 'contacted') {

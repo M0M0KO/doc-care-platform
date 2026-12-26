@@ -155,7 +155,7 @@ function registerForms(ui) {
       ${r.history?.length ? more(t('已办记录', 'Earlier replies'), r.history.map((item) => `<p>${h(item.date)} · ${h(item.operator)} · ${h(item.notes)}</p>`).join(''), false, 'time') : ''}
       ${field(t('办理进度', 'Status'), `<select name="status">${options(statuses, r.status)}</select>`)}
       ${person('处理人', 'Handled by')}${note('给家属的回复', 'Note for the family')}
-      ${hint(t('家属可在「联系工作人员」查看回复。选择「已完成」后，这条求助会移入「已处理」。', 'Families can read replies under Contact staff. Choose Completed to move this request to Handled.'))}</form>`,
+      ${hint(t('家属可在「联系工作人员」查看回复。选择「已完成」后，这条求助会移入「已处理记录」。', 'Families can read replies under Contact staff. Choose Completed to move this request to Work history.'))}</form>`,
       'service-request-form',
       t('保存回复', 'Save reply'),
     );

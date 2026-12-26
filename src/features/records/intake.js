@@ -1,5 +1,6 @@
 import { imagingKinds } from '../../config/imaging.js';
 import { dialog } from '../../core/dom.js';
+import { currentRoute } from '../../core/navigation.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { state } from '../../data/store.js';
 import { addCompanionMessage } from '../../legacy/companion.js';
@@ -490,8 +491,13 @@ function registerRecords(ui) {
     }
     if (!s && state.visualFamilyDrafts) delete state.visualFamilyDrafts[f.dataset.key];
     drafts.delete(f.dataset.key);
-    if (s) ui.viewSavedReport();
     legacyHooks.save();
+    if (s && currentRoute() === 'work-records') {
+      dialog.close();
+      legacyHooks.render();
+      legacyHooks.toast(t('资料已保存，综合报告已更新', 'Records saved and report updated'));
+      return;
+    }
     show(s ? 'work-reports' : 'my-info');
     if (!s) openBrief(kind);
     legacyHooks.toast(

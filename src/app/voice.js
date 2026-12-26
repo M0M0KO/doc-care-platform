@@ -36,9 +36,29 @@ function createVoice({ t, h, modal, hint, btn, go, home }) {
       '点你想了解的图片。可以查看照护计划，或请工作人员解答。',
       'Choose a topic to see the care plan or ask staff.',
     ],
-    'work-settings': [
-      '点手表设置提醒，点日历记录佩戴情况。点文件夹查看分析工具。',
-      'Choose the watch for reminders, or the calendar for a wear log.',
+    'work-calls': [
+      '选择要随访的患者，记录通话结果。未接通的任务会继续保留。',
+      'Choose a patient and record the call result. Unanswered calls stay open.',
+    ],
+    'work-requests': [
+      '打开家属的问题，填写处理进度和给家属的回复。完成后可在已处理记录里查看。',
+      'Open a request to update its status and reply to the family. Completed requests appear in work history.',
+    ],
+    'work-watch': [
+      '先处理待核实的手表提醒。选择已关联的手表，可以记录佩戴情况。',
+      'Check open alerts first. Select a watch to record wear and readings.',
+    ],
+    'work-records': [
+      '选择患者和资料日期，补充检查资料、录入量表或导入已有资料。',
+      'Choose a patient and date, then add test results, enter scores or import records.',
+    ],
+    'work-history': [
+      '这里汇总已处理的随访、资料核对和家属求助。可以搜索患者姓名或编号。',
+      'Search completed calls, reviews and family requests by name or patient ID.',
+    ],
+    'work-integrations': [
+      '先核对患者和资料日期，再检查已登记的资料是否齐全。',
+      'Choose a patient and visit, then check the recorded inputs.',
     ],
     'work-database': [
       '先选患者和日期，再核对要导入的资料。',
@@ -57,8 +77,8 @@ function createVoice({ t, h, modal, hint, btn, go, home }) {
       'Check the patient ID. Then choose follow-up, handover, records or report.',
     ],
     'work-reports': [
-      '核对患者和日期。选择检查，填入已有资料后保存。',
-      'Check the patient and date. Choose a test and save the existing findings.',
+      '选择患者和资料日期，查看综合报告。需要补充资料时，打开资料管理。',
+      'Choose a patient and visit to view the report. Open Records to add information.',
     ],
   };
   let reading = null;

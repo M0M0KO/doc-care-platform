@@ -50,7 +50,7 @@ function persistState(onError) {
   const { imagingVisitId } = selection;
   if (
     state.portal.mode === 'staff' &&
-    ['work-patient', 'work-reports', 'work-database'].includes(currentRoute()) &&
+    ['work-patient', 'work-records', 'work-reports', 'work-database', 'work-integrations'].includes(currentRoute()) &&
     state.imaging.visits.some(
       (v) => v.id === imagingVisitId && v.patientId === state.staffWorkspace.patientId,
     )

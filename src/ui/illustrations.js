@@ -38,6 +38,8 @@ const paths = {
   person: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0',
   question: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.15',
   bell: 'M5 10a7 7 0 1 1 14 0v4l2 3H3l2-3ZM9 20q3 4 6 0',
+  down: 'M5 9l7 7 7-7',
+  settings: 'M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11M8 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0m5 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0m-7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
   chart: 'M3 4v16h18M8 15v-4m5 4V5m5 10V8',
 };
 const icon = (name, size = 22) =>

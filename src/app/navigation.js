@@ -1,4 +1,4 @@
-import { titles } from '../config/routes.js';
+import { adminSections, staffSections, staffSection, titles } from '../config/routes.js';
 import { currentRoute } from '../core/navigation.js';
 import { icon, pic, logo } from '../ui/illustrations.js';
 
@@ -15,44 +15,32 @@ function createNavigation({ t, h, staff, home, action, btn, go }, { reviewing, a
     return `<button type="button" class="rail-toggle" ${action('rail-toggle')} aria-controls="family-menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span></span></button><aside id="family-menu" class="family-rail">${menu}</aside>`;
   }
   function managementMenu() {
-    const route = currentRoute(),
-      active =
-        route === 'account-settings'
-          ? 'manage'
-          : route === 'work-reports'
-            ? 'reports'
-            : route === 'work-patients' || route === 'work-patient'
-              ? 'patients'
-              : 'staff';
-    const links = [
-      ['home', 'home', '管理首页', 'Home', ''],
-      ['manage', 'family', '账号管理', 'Accounts', 'lilac'],
-      ['patients', 'folder', '全部患者', 'All patients', 'mint'],
-      ['staff', 'assistant', '工作台', 'Workspace', 'sky'],
-      ['reports', 'report', '全部报告', 'Reports', 'butter'],
-    ];
+    const active =
+      {
+        'account-settings': 'manage',
+        'work-reports': 'reports',
+        'work-integrations': 'reports',
+        'work-patients': 'patients',
+        'work-patient': 'patients',
+        'admin-assistants': 'assistants',
+        'admin-settings': 'settings',
+      }[currentRoute()] || 'staff';
+    const links = [['home', '管理首页', 'Home', 'home', ''], ...adminSections];
     return railFrame(
-      `<nav class="v-navigation family-nav management-nav" aria-label="${t('管理功能', 'Administration')}">${links.map(([id, art, cn, en, tone]) => `<button type="button" class="bg-${tone}" ${action('admin-view', id)} ${active === id ? 'aria-current="page"' : ''}>${id === 'home' ? icon('home') : pic(art)}<span>${t(cn, en)}</span></button>`).join('')}</nav>`,
+      `<nav class="v-navigation family-nav management-nav" aria-label="${t('管理功能', 'Administration')}">${links.map(([id, cn, en, art, tone]) => `<button type="button" class="bg-${tone}" ${action('admin-view', id)} ${active === id ? 'aria-current="page"' : ''}>${['home', 'staff', 'settings'].includes(art) ? icon(art) : pic(art)}<span>${t(cn, en)}</span></button>`).join('')}</nav>`,
     );
   }
-  function staffNav(selected) {
-    const items = [
-      ['work-today', 'notes', '待办', 'To do', 'butter'],
-      ['work-patients', 'folder', '找患者', 'Patients', 'mint', 'folder'],
-      ['work-reports', 'file', '报告', 'Reports', 'sky', 'report'],
-      ['work-settings', 'menu', '更多', 'Tools', 'lilac'],
-    ];
-    const active = items.some(([route]) => route === selected) ? selected : 'work-settings';
-    const preview = reviewing();
-    const buttons = items
-      .map(([route, symbol, cn, en, tone, art]) =>
-        preview
-          ? link(route, symbol, cn, en, route === active)
-          : `<button type="button" class="bg-${tone}" ${go(route)} ${route === active ? 'aria-current="page"' : ''}>${art ? pic(art) : icon(symbol)}<span>${t(cn, en)}</span></button>`,
+  function staffNav(route) {
+    if (reviewing()) return '';
+    const selected = staffSection(route);
+    const buttons = staffSections
+      .map(
+        ([key, cn, en, art, tone]) =>
+          `<button type="button" class="bg-${tone}" ${go(key)} ${key === selected ? 'aria-current="page"' : ''}>${art === 'notes' ? icon(art) : pic(art)}<span>${t(cn, en)}</span></button>`,
       )
       .join('');
-    const nav = `<nav class="v-width v-navigation${preview ? '' : ' family-nav staff-nav'}" aria-label="${t('主要功能', 'Main menu')}">${buttons}</nav>`;
-    return preview ? nav : railFrame(nav);
+    const menu = `<nav class="v-width v-navigation family-nav staff-nav" aria-label="${t('工作导航', 'Staff navigation')}">${buttons}</nav>`;
+    return `<button type="button" class="staff-menu-toggle v-width" ${action('staff-menu')} aria-expanded="false" aria-controls="family-menu">${icon('menu')}${t('工作菜单', 'Work menu')}<span>${h(t(...titles[selected]))}</span>${icon('down', 18)}</button>${railFrame(menu)}`;
   }
   function familyNav(selected) {
     return `<div class="v-width v-navigation family-nav" role="navigation" aria-label="${t('主要功能', 'Main menu')}">
@@ -67,10 +55,7 @@ function createNavigation({ t, h, staff, home, action, btn, go }, { reviewing, a
     const isStaff = staff(),
       current = currentRoute(),
       isHome = home() === current;
-    const selected =
-      { 'work-patient': 'work-patients', 'care-learning': 'care-assistant', 'work-database': 'work-reports' }[
-        current
-      ] || current;
+    const selected = current === 'care-learning' ? 'care-assistant' : current;
 
     return `<div class="v-topbar family-top"><div class="v-width v-head">
       <button type="button" class="v-brand" ${go(home())} aria-label="${t('意识障碍照护平台首页', 'Disorders of Consciousness Care Platform home')}">${logo}<span>${t('意识障碍照护平台', 'Disorders of Consciousness Care Platform')}</span></button>

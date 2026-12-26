@@ -9,7 +9,7 @@ import { CareCloud } from '../services/demo-cloud.js';
 import { icon } from '../ui/illustrations.js';
 
 function mountShell(ui, access, navigation, seedRecords) {
-  const { t, h, btn, go, hint, focusMain, handlers, forms, staff, home, stopVoice, routes } = ui;
+  const { t, h, focusMain, handlers, forms, staff, home, stopVoice } = ui;
   const {
     admin,
     roleName,
@@ -56,6 +56,9 @@ function mountShell(ui, access, navigation, seedRecords) {
     collapsed = !collapsed;
     arrangeRail();
   };
+  handlers['staff-menu'] = (_, button) => {
+    button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+  };
   function placeAccount() {
     const account = head.querySelector('.account-bar'),
       right = head.querySelector('.v-right');
@@ -91,7 +94,7 @@ function mountShell(ui, access, navigation, seedRecords) {
   if (demoWorkspace) {
     if (admin() && sessionStorage.getItem('care.openSettings')) {
       sessionStorage.removeItem('care.openSettings');
-      history.replaceState(null, '', '#account-settings');
+      history.replaceState(null, '', '#admin-settings');
     } else if (sessionStorage.getItem('care.openAdmin')) {
       sessionStorage.removeItem('care.openAdmin');
       history.replaceState(null, '', '#' + start());
@@ -115,6 +118,10 @@ function mountShell(ui, access, navigation, seedRecords) {
     if (!reviewing()) return;
     for (const record of records) lockView(record.target);
   }).observe(document.body, { childList: true, subtree: true });
+  const oldAdminPages = new Map([
+    ['work-agent-structure', 'admin-assistants'],
+    ['work-settings', 'admin-settings'],
+  ]);
   let lastRoute = '';
   legacyHooks.render = function () {
     stopVoice();
@@ -122,7 +129,10 @@ function mountShell(ui, access, navigation, seedRecords) {
     document.querySelector('.ux-skip').textContent = t('跳到主要内容', 'Skip to content');
     access.checkSession();
     const role = getRole();
-    if (!allowed(currentRoute())) history.replaceState(null, '', '#' + start());
+    if (!allowed(currentRoute())) {
+      const oldPage = admin() && oldAdminPages.get(currentRoute());
+      history.replaceState(null, '', '#' + (oldPage || start()));
+    }
     if (role === 'volunteer') {
       endReview();
       if (dialog.open) dialog.close();
@@ -136,13 +146,13 @@ function mountShell(ui, access, navigation, seedRecords) {
     if (!role || (admin() && !reviewing())) {
       endReview();
       if (dialog.open) dialog.close();
-      head.innerHTML = plainHead() + (role && currentRoute() === 'account-settings' ? managementMenu() : '');
+      head.innerHTML = plainHead() + (role && currentRoute() !== 'accounts' ? managementMenu() : '');
       placeAccount();
       main.innerHTML = role ? adminView() : login();
       document.title = role
         ? currentRoute() === 'accounts'
           ? t('管理首页', 'Administration')
-          : t('账号管理', 'Account management')
+          : t(...(titles[currentRoute()] || ['账号管理', 'Account management']))
         : t('意识障碍照护平台', 'Disorders of Consciousness Care Platform');
       lastRoute = start();
       return;
@@ -157,17 +167,11 @@ function mountShell(ui, access, navigation, seedRecords) {
     head.innerHTML =
       top() + (reviewing() && staff() ? managementMenu() : '') + (reviewing() ? reviewBar() : '');
     placeAccount();
-    if (route === 'work-today' && staff()) ui.updateTasks?.();
 
     const thread = document.querySelector('.v-thread');
     if (thread) thread.scrollTop = thread.scrollHeight;
     document.title = `${t(...(titles[route] || titles[home()]))} · ${t('意识障碍照护平台', 'Disorders of Consciousness Care Platform')}`;
     document.querySelector('.ux-skip').textContent = t('跳到主要内容', 'Skip to content');
-    if (!routes[route] && staff())
-      main.insertAdjacentHTML(
-        'afterbegin',
-        `<div class="v-area v-row v-legacy">${btn('menu', t('回到工具', 'Back to tools'), go('work-settings'))}${hint(t('内部技术资料 · 中文原稿', 'Technical reference · Chinese original'))}</div>`,
-      );
     if (lastRoute && lastRoute !== route) {
       if (dialog.open) dialog.close();
       focusMain();

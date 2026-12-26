@@ -3,9 +3,9 @@ import { state } from '../../data/store.js';
 import { money, budgetSummary } from '../../legacy/dashboard.js';
 
 function registerProject(ui) {
-  const { h, t, register, btn, go, intro, pic, tag, hint, field, input } = ui;
+  const { h, t, register, btn, intro, pic, tag, hint, field, input } = ui;
   const project = {
-    'work-agent-structure': [
+    'admin-assistants': [
       [
         'assistant',
         '照护助手',
@@ -99,9 +99,9 @@ function registerProject(ui) {
   for (const [route, rows] of Object.entries(project))
     register(
       route,
-      () => `${intro(route, rows[0][0], btn('menu', t('更多工具', 'Tools'), go('work-settings')))}
+      () => `${intro(route, rows[0][0], ui.reviewButton('home', '', '管理首页', 'Admin home', 'home'))}
     <div class="v-two">${rows.map(([art, cn, en, zhBody, enBody]) => `<article class="v-box v-task-lead">${pic(art)}<div><h2>${t(cn, en)}</h2><p>${t(zhBody, enBody)}</p></div></article>`).join('')}</div>
-    ${route === 'work-agent-structure' ? `<div class="v-row">${btn('notes', t('查看分析准备情况', 'Check inputs'), go('work-integrations'))}${btn('file', t('打开综合报告', 'View reports'), go('work-reports'))}</div>` : ''}
+    ${route === 'admin-assistants' ? `<div class="v-row">${btn('notes', t('查看分析准备情况', 'Check inputs'), ui.action('admin-view', 'analysis'))}${btn('file', t('打开综合报告', 'View reports'), ui.action('admin-view', 'reports'))}</div>` : ''}
     `,
     );
   const costs = {

@@ -1,6 +1,6 @@
 import { legacyHooks } from '../../core/hooks.js';
 import { currentRoute } from '../../core/navigation.js';
-import { demoWorkspace, state } from '../../data/store.js';
+import { state } from '../../data/store.js';
 import { CareCloud } from '../../services/demo-cloud.js';
 
 // 捕获阶段先检查当前账号与只读范围，避免旧表单监听器在预览中执行写入。
@@ -27,7 +27,6 @@ export function installAccessGuards({
     'logout',
     'go',
     'filter',
-    'task-list',
     'clear-tasks',
     'tasks-page',
     'task',
@@ -35,7 +34,6 @@ export function installAccessGuards({
     'patients-page',
     'all-patients',
     'case-tab',
-    'report-tab',
     'report-pick',
     'old-report',
     'brief',
@@ -45,7 +43,6 @@ export function installAccessGuards({
     'service',
     'advanced-asset',
     'journey',
-    'rules',
     'contact',
     'follow',
     'plan',
@@ -60,7 +57,7 @@ export function installAccessGuards({
     'help-topic',
   ]);
   const browseFields =
-    '.patient-filters select,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit';
+    '.patient-filters select,#review-section,#task-size,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit';
   function lockView(root) {
     if (!reviewing()) return;
     root.querySelectorAll('input,textarea,select,button').forEach((el) => {
@@ -91,6 +88,15 @@ export function installAccessGuards({
           legacyHooks.render();
           return;
         }
+        // 旧版的提醒设置表单和技术配置操作不再是工作人员的操作入口。
+        if (
+          el.closest('#care-rules-form, [data-care-action="care-rules"]') ||
+          ['rules', 'agent'].includes(op) ||
+          el.id === 'agent-connector-form'
+        ) {
+          block();
+          return;
+        }
         if (event === 'click' && el.id === 'cloud-read' && CareCloud.active) return;
         if (role === 'volunteer') {
           if (event === 'submit') {
@@ -104,6 +110,10 @@ export function installAccessGuards({
             )
           )
             block();
+          return;
+        }
+        if (el.closest('#admin-rules,#cloud-settings,#cloud-off')) {
+          if (!admin() || currentRoute() !== 'admin-settings') block();
           return;
         }
         if (event === 'submit') {
@@ -148,13 +158,6 @@ export function installAccessGuards({
           return;
         }
         if (!role || role === 'admin') {
-          if (
-            admin() &&
-            demoWorkspace &&
-            currentRoute() === 'account-settings' &&
-            el.closest('#cloud-settings,#cloud-off')
-          )
-            return;
           if (el.closest('.family-profile summary') && admin()) return;
           if (
             !el.closest('#account-login') &&

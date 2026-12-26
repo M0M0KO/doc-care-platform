@@ -1,6 +1,7 @@
 import { installAccessGuards } from './guards.js';
 import { createReview } from './review.js';
-import { startRoute, canAccessRoute, isFamilyRoute } from './routes.js';
+import { startRoute, canAccessRoute, isFamilyRoute, isManagementRoute } from './routes.js';
+import { adminSections } from '../../config/routes.js';
 import { dialog, main } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { currentRoute } from '../../core/navigation.js';
@@ -94,7 +95,7 @@ function createAccess(ui) {
   };
   const start = () => startRoute(role);
   const admin = () => role === 'admin';
-  const reviewing = () => admin() && !['accounts', 'account-settings'].includes(currentRoute());
+  const reviewing = () => admin() && !isManagementRoute(currentRoute());
   function patientLabel(id) {
     if (role === 'volunteer') return id;
     if (demoWorkspace && demoNames.has(id)) return t(...demoNames.get(id));
@@ -111,12 +112,9 @@ function createAccess(ui) {
   const displayName = () => patientLabel(currentId());
   const patientExists = (id) => state.patients.some((p) => p.id === id);
   function adminLinks() {
-    return `<div class="v-tiles admin-links">
-      ${tile('family', '账号管理', 'Account management', action('admin-view', 'manage'), 'lilac')}
-      ${tile('folder', '全部患者', 'All patients', action('admin-view', 'patients'), 'mint', tag(String(state.patients.length)))}
-      ${tile('assistant', '工作台', 'Staff workspace', action('admin-view', 'staff'), 'sky')}
-      ${tile('report', '全部报告', 'Reports', action('admin-view', 'reports'), 'butter')}
-    </div>`;
+    return `<div class="v-tiles admin-links">${adminSections.map(([id, cn, en, art, tone]) =>
+      tile(art, cn, en, action('admin-view', id), tone, id === 'patients' ? tag(String(state.patients.length)) : ''),
+    ).join('')}</div>`;
   }
   const allowed = (route) => canAccessRoute(role, route, routes);
   function enter(id, issuedId = '') {
@@ -398,6 +396,8 @@ function createAccess(ui) {
     const p = policy();
     if (currentRoute() === 'accounts')
       return `<section class="v-area v-stack"><h1>${t('管理首页', 'Administration')}</h1>${adminLinks()}</section>`;
+    if (['admin-settings', 'admin-assistants'].includes(currentRoute()))
+      return `<section class="v-area v-stack v-${currentRoute()}">${routes[currentRoute()]()}</section>`;
     return `<section class="v-area v-stack"><div class="v-between account-title"><h1>${t('账号管理', 'Account management')}</h1><div class="v-row">${reviewButton('home', '', '管理首页', 'Admin home', 'home')}${btn('plus', t('新增账号', 'New account'), action('add-account'), 'solid')}</div></div>
       ${demoWorkspace ? accountFilters() : ''}
       ${myAccounts()
@@ -419,7 +419,7 @@ function createAccess(ui) {
         )
         .join(
           '',
-        )}${demoWorkspace ? CareCloud.settings(t) : ''}<section class="v-box v-stack"><h2>${t('权限变更记录', 'Access history')}</h2>${
+        )}${demoWorkspace ? `<div class="v-row">${reviewButton('settings', '', '模拟库同步设置', 'Demo sync settings', 'settings')}</div>` : ''}<section class="v-box v-stack"><h2>${t('权限变更记录', 'Access history')}</h2>${
         [
           ...JSON.parse(sessionStorage.getItem(issuedKey + '.log.' + demoWorkspace) || '[]'),
           ...(p.log || []),

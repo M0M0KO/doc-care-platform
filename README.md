@@ -2,15 +2,25 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-第 50 版 · 中文 / English
+第 51 版 · 中文 / English
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
-仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可在两个站点登录演示管理员后，进入「账号管理」的「模拟库同步设置」连接同一模拟库，保存后在另一站点击「读取云端版本」。平台不会拨打电话、发送真实通知或提供临床诊断。
+仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可在两个站点登录演示管理员后，进入「系统设置」的「模拟库同步设置」连接同一模拟库，保存后在另一站点击「读取云端版本」。平台不会拨打电话、发送真实通知或提供临床诊断。
 
 This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Authorized testers can connect both sites to the same synthetic workspace and load updates.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+## 工作人员和管理员
+
+工作人员在桌面左侧或手机「工作菜单」打开以下八项功能。
+
+- 在「今日待办」查看优先事项，在「患者管理」按姓名或编号打开档案。
+- 在「电话随访」记录通话结果，在「家属求助」回复和办结请求，在「手表监测」核实提醒或查看佩戴记录。相同的手表提醒共用一条任务，完成后到「已处理记录」查看。
+- 在「资料管理」补充或导入资料，切到「综合报告」查看同一患者、同一日期的报告，按需进入「分析工具」核对资料准备情况。
+
+管理员在「智能体」查看各助手的职责，在「系统设置」调整本地提醒时间或连接模拟库。提醒时间适用于当前工作区，不在两站间同步。管理员预览工作台时只读。志愿者仍只能为已分配的患者记录电话随访。
 
 ## 本地开发
 
@@ -56,7 +66,7 @@ npm run dev
 
 首次运行浏览器测试时，若本机没有 Google Chrome 或 Playwright Chromium，可先执行 `npx playwright install chromium`。
 
-- `npm run check` 依次执行静态检查、单元测试、两种构建和浏览器功能测试。测试覆盖四种身份、账号分配、旧记录读写、量表图表、筛选、模拟同步和离线打开。
+- `npm run check` 依次执行静态检查、单元测试、两种构建和浏览器功能测试。测试覆盖四种身份、账号分配、待办与归档、家属回复、手表核实、资料与报告切换、旧记录读写、量表图表、筛选、模拟同步和离线打开。
 - `npm run test:visual` 重新构建后，在 1440px 和 390px 下对照 `docs/` 与新构建的文字、布局和截图。适用于要求界面保持一致的重构。截图不同时在 `test-results/` 中保留对照附件。
 - 单独排查可运行 `npm run lint`、`npm test`，或在两种构建完成后运行 `npm run test:e2e`。
 

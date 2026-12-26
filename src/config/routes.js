@@ -1,3 +1,33 @@
+// 顺序同时决定桌面侧栏和窄屏菜单。页面标题与导航共用一组文案。
+export const staffSections = [
+  ['work-today', '今日待办', 'Today', 'notes', 'butter'],
+  ['work-patients', '患者管理', 'Patients', 'folder', 'mint'],
+  ['work-calls', '电话随访', 'Follow-up calls', 'call', 'butter'],
+  ['work-requests', '家属求助', 'Family requests', 'family', 'peach'],
+  ['work-watch', '手表监测', 'Watch monitoring', 'watch', 'aqua'],
+  ['work-records', '资料管理', 'Records', 'camera', 'mint'],
+  ['work-reports', '综合报告', 'Reports', 'report', 'sky'],
+  ['work-history', '已处理记录', 'Work history', 'calendar', 'lilac'],
+];
+
+export const adminSections = [
+  ['manage', '账号管理', 'Account management', 'family', 'lilac'],
+  ['patients', '全部患者', 'All patients', 'folder', 'mint'],
+  ['staff', '工作台', 'Staff workspace', 'staff', 'sky'],
+  ['reports', '全部报告', 'Reports', 'report', 'butter'],
+  ['assistants', '智能体', 'Assistants', 'assistant', 'aqua'],
+  ['settings', '系统设置', 'System settings', 'settings', 'peach'],
+];
+
+export function staffSection(route) {
+  const parent = {
+    'work-patient': 'work-patients',
+    'work-database': 'work-records',
+    'work-integrations': 'work-reports',
+  };
+  return Object.hasOwn(parent, route) ? parent[route] : route;
+}
+
 const titles = {
   'care-home': ['照护首页', 'Home'],
   'my-info': ['传资料', 'Add records'],
@@ -7,14 +37,12 @@ const titles = {
   'care-help': ['联系工作人员', 'Contact staff'],
   'care-assistant': ['问助手', 'Ask assistant'],
   'care-learning': ['照护知识', 'Care topics'],
-  'work-today': ['今日待办', 'Today'],
-  'work-patients': ['找患者', 'Patients'],
+  ...Object.fromEntries(staffSections.map(([route, cn, en]) => [route, [cn, en]])),
   'work-patient': ['患者档案', 'Patient file'],
-  'work-reports': ['综合报告', 'Reports'],
-  'work-settings': ['更多工具', 'More tools'],
   'work-database': ['导入资料', 'Import records'],
   'work-integrations': ['分析工具', 'Analysis tools'],
-  'work-agent-structure': ['智能体分工', 'Assistant roles'],
+  'admin-assistants': ['智能体', 'Assistants'],
+  'admin-settings': ['系统设置', 'System settings'],
   budget: ['经费估算', 'Budget'],
   architecture: ['平台结构', 'Platform design'],
   scope: ['项目说明', 'Project notes'],

@@ -31,9 +31,6 @@ function registerReports(ui) {
     intro,
     visits,
     label,
-    examCards,
-    assessments,
-    registry,
   } = ui;
   const version = (r) => t(`第 ${r.version} 版`, `Version ${r.version}`);
   function success(title, content, r) {
@@ -432,47 +429,23 @@ function registerReports(ui) {
     const c = familyContext();
     return `${intro('my-report', 'report')}${visits(c)}${reportPanel(c)}`;
   });
-  let addingFor = '';
-  handlers['report-tab'] = (tab) => {
-    const c = ctx();
-    addingFor = tab === 'add' ? c.visit.id : '';
-    legacyHooks.render();
-  };
-  ui.viewSavedReport = () => {
-    addingFor = '';
-  };
   register('work-reports', () => {
     const c = staffContext();
     const latest = new Map();
     for (const r of state.informationReports) latest.set(`${r.patientId}:${r.visitId}`, r);
     const library = `      ${latest.size ? more(t('报告列表', 'Report library'), (demoWorkspace ? [...latest.values()].sort((a, b) => a.patientId.localeCompare(b.patientId)) : Array.from(latest.values()).reverse()).map((r) => `<div class="v-line v-between"><span>${h(staff() ? ui.patientOption(r.patientId) : ui.displayName())} · ${h(r.referenceDate)} · ${version(r)}${overview(r, true)}</span>${btn('file', t('打开', 'Open'), action('report-pick', r.id))}</div>`).join(''), ui.admin(), 'folder') : ''}`;
-    const ready = available(c),
-      adding = addingFor === c.visit.id || (!c.report && !ready);
-    return `${intro('work-reports', 'report', btn('database', t('导入资料', 'Import'), go('work-database')))}
+    return `${intro('work-reports', 'report',
+      btn('chart', t('分析工具', 'Analysis tools'), go('work-integrations')) +
+      btn('camera', t('补充资料', 'Add records'), go('work-records'), 'soft'))}
       ${ui.admin() ? library : ''}
       ${visits(c, true)}
-      ${
-        c.report || ready
-          ? `<div class="v-tabs v-report-tabs" role="group" aria-label="${t('报告操作', 'Report actions')}">
-        ${btn('file', t('看报告', 'View report'), action('report-tab', 'view') + ` aria-pressed="${!adding}"`, adding ? '' : 'solid')}
-        ${btn('plus', t('补资料', 'Add records'), action('report-tab', 'add') + ` aria-pressed="${adding}"`, adding ? 'solid' : '')}</div>`
-          : ''
-      }
-      ${
-        adding
-          ? `<div class="v-between"><h2>${t('补充资料', 'Add records')}</h2></div>
-        ${examCards(c)}
-        ${hint(t('保存文字后自动整理。照片和文件只登记信息。', 'Saving text updates the report. Files are listed only.'))}
-        ${registry(c)}${assessments(c)}`
-          : `<section class="v-stack" id="v-report-result">${reportPanel(c)}</section>`
-      }
+      <section class="v-stack" id="v-report-result">${reportPanel(c)}</section>
       ${ui.admin() ? '' : library}`;
   });
   handlers['report-pick'] = (id) => {
     if (!staff()) return;
     const r = state.informationReports.find((r) => r.id === id);
     if (!r) return;
-    addingFor = '';
     openProfessionalWorkspace(r.patientId, r.visitId);
     requestAnimationFrame(() => document.querySelector('#v-report-result')?.scrollIntoView());
   };

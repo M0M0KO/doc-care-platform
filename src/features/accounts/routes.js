@@ -1,3 +1,16 @@
+import { staffSections } from '../../config/routes.js';
+
+const staffRoutes = new Set([
+  ...staffSections.map(([route]) => route),
+  'work-patient',
+  'work-database',
+  'work-integrations',
+]);
+
+export function isManagementRoute(route) {
+  return ['accounts', 'account-settings', 'admin-assistants', 'admin-settings'].includes(route);
+}
+
 const startRoutes = {
   volunteer: 'volunteer-calls',
   admin: 'accounts',
@@ -16,8 +29,8 @@ export function isFamilyRoute(route) {
 // 路由注册与角色范围分开判断，避免新增页面自动向所有角色开放。
 export function canAccessRoute(role, route, routes) {
   if (!role || role === 'volunteer') return route === startRoute(role);
-  if (role === 'admin' && ['accounts', 'account-settings'].includes(route)) return true;
+  if (isManagementRoute(route)) return role === 'admin';
   if (!Object.hasOwn(routes, route)) return false;
   if (isFamilyRoute(route)) return role === 'family' || role === 'admin';
-  return route.startsWith('work-') && (role === 'staff' || role === 'admin');
+  return staffRoutes.has(route) && (role === 'staff' || role === 'admin');
 }

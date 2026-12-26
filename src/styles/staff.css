@@ -257,3 +257,97 @@
   place-items: center;
   font-weight: 700;
 }
+
+.wear-duration {
+  display: inline-block;
+}
+.v-area .task-actions {
+  gap: 4px;
+}
+@media (max-width: 900px) {
+  .v-area .task-actions {
+    flex-direction: column;
+    gap: 0;
+  }
+  .v-mode .v-area .task-actions .v-btn {
+    padding-inline: 10px;
+    font-size: 0.94rem;
+  }
+  .v-mode .v-area .task-actions .v-icon {
+    display: none;
+  }
+}
+/* Shared controls for the four task lists and watch log. */
+.v-area .queue-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.v-area .queue-size select {
+  width: auto;
+  min-height: 44px;
+}
+.v-mode .v-area .queue-tabs .v-btn {
+  padding-inline: 15px;
+}
+.v-area .watch-actions {
+  justify-content: flex-end;
+}
+.v-mode #main .v-work-records .v-exam {
+  display: grid;
+  grid-template-rows: 1fr auto auto auto;
+  min-width: 0;
+}
+@media (min-width: 1100px) and (max-width: 1260px) {
+  .v-mode #main :is(.v-work-records, .v-work-patient) .v-exams {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .v-mode .v-area .queue-tabs {
+    gap: 6px;
+  }
+  .v-mode .v-area .queue-tabs .v-btn {
+    flex: 1;
+    padding-inline: 5px;
+    font-size: 0.9rem;
+  }
+  .v-area .watch-actions {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .v-mode .v-area .watch-actions .v-btn {
+    padding-inline: 8px;
+  }
+  .v-mode .v-area .watch-actions .v-icon {
+    display: none;
+  }
+  .v-area .v-tools {
+    gap: 8px;
+  }
+  .v-tools .queue-size {
+    margin-left: auto;
+  }
+  .v-mode #main :is(.v-work-records, .v-work-reports, .v-work-integrations, .v-work-database) .v-intro {
+    flex-wrap: wrap;
+  }
+  .v-mode #main :is(.v-work-records, .v-work-reports, .v-work-integrations) .v-intro .v-row {
+    flex: 1 0 100%;
+  }
+  .v-mode #main :is(.v-work-records, .v-work-reports, .v-work-integrations) .v-intro .v-btn {
+    flex: 1;
+    padding-inline: 8px;
+  }
+  .v-mode #main .v-visit:has(#professional-patient) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v-mode #main .v-visit:has(#professional-patient) .v-btn {
+    grid-area: 3/1;
+    margin: 0;
+  }
+  .v-mode #main .v-visit:has(#professional-patient) select {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

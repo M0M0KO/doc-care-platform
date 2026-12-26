@@ -1,5 +1,6 @@
 import { initializeWorkspace } from './legacy/index.js';
 import { createUI } from './app/context.js';
+import { registerSettings } from './features/accounts/settings.js';
 import { registerCharts } from './features/assessments/charts.js';
 import { registerAssessments } from './features/assessments/forms.js';
 import { registerAssistant } from './features/assistant/chat.js';
@@ -15,6 +16,7 @@ import { registerProject } from './features/tools/project.js';
 initializeWorkspace();
 const ui = createUI();
 registerShared(ui);
+registerSettings(ui);
 registerFamily(ui);
 registerCharts(ui);
 registerRecords(ui);

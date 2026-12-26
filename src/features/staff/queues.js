@@ -1,0 +1,465 @@
+import { currentRoute } from '../../core/navigation.js';
+import { dialog } from '../../core/dom.js';
+import { legacyHooks } from '../../core/hooks.js';
+import { companionNow } from '../../core/records.js';
+import { state } from '../../data/store.js';
+import { staffTasks } from '../../legacy/staff.js';
+import { listTools } from './lists.js';
+import { watchRows } from './watches.js';
+
+export function registerQueues(ui) {
+  const {
+    h,
+    t,
+    staff,
+    handlers,
+    forms,
+    icon,
+    pic,
+    tile,
+    action,
+    btn,
+    tag,
+    field,
+    input,
+    intro,
+    empty,
+    more,
+    register,
+    label,
+    opt,
+  } = ui;
+  const { pageBar, search } = listTools(ui);
+  const groups = {
+    contact: ['打电话', 'Calls', 'call', 'butter'],
+    review: ['核对资料', 'Review', 'folder', 'mint'],
+    service: ['家属求助', 'Requests', 'family', 'peach'],
+  };
+  function taskModel(task) {
+    const p = state.patients.find((p) => p.id === task.patientId);
+    const alert = state.careAlerts.find((a) => a.id === task.id);
+    const scale = state.assessments.find((a) => a.id === task.id);
+    const request = state.serviceRequests.find((a) => a.id === task.id);
+    if (scale)
+      return {
+        title: t(`核对 ${scale.type}`, `Check ${scale.type}`),
+        why: [scale.date, ui.checkPrompt(scale) || label(scale.source)].join(' · '),
+        art: 'notes',
+        do: 'scale-detail',
+        id: scale.id,
+      };
+    if (request)
+      return {
+        title: label(request.quickTopic || request.type),
+        why: [label(request.status), request.quickTopic ? ui.requestDetails(request) : request.notes]
+          .filter(Boolean)
+          .join(' · '),
+        art: 'family',
+        do: 'service',
+        id: request.id,
+      };
+    if (task.category === 'review')
+      return {
+        title: t('核实家属报告', 'Verify family report'),
+        why: t('核对来源和事件日期', 'Check the source and event date'),
+        art: 'folder',
+        do: 'outcome',
+        id: p.id,
+      };
+    if (alert) {
+      const signal = alert.flags.includes('持续停戴')
+        ? t('手表已摘下', 'Watch removed')
+        : t('温度无读数', 'Missing temperature');
+      return {
+        title: alert.recovered
+          ? t('读数已恢复，核对中断原因', 'Readings back · Check reason')
+          : t('核实手表情况', 'Check watch use'),
+        why: `${signal} · ${alert.elapsed} min${alert.status === 'retry' ? ` · ${t('请回拨', 'Call back')} ${alert.nextContact || ''}` : ''}${alert.familyResponse ? ` · ${t('家属已反馈', 'Family replied')}` : ''}`,
+        art: 'watch',
+        do: 'contact',
+        id: task.id,
+      };
+    }
+    const result = p.records?.findLast((entry) => entry.result)?.result;
+    const lastCall = {
+      unreachable: t('上次未接通', 'No answer last time'),
+      incomplete: t('待补资料', 'Waiting for records'),
+      retry: t('约好回拨', 'Call back arranged'),
+    };
+    const due = p.status === 'overdue' ? t('已逾期', 'Overdue') : t('计划日期', 'Due');
+    return {
+      title: t('电话随访', 'Follow-up call'),
+      why: [Object.hasOwn(lastCall, result) && lastCall[result], due, p.due, label(p.setting)]
+        .filter(Boolean)
+        .join(' · '),
+      art: 'call',
+      do: 'follow',
+      id: p.id,
+    };
+  }
+  function taskActions(task, model) {
+    const primary = task.priority === 0 ? 'solid' : 'soft';
+    const symbol = task.category === 'contact' ? 'phone' : task.category === 'review' ? 'notes' : 'chat';
+    const quick = {
+      follow: ['记录随访', 'Log call'],
+      service: ['回复家属', 'Reply'],
+      contact: ['核实提醒', 'Check alert'],
+      outcome: ['核实结局', 'Verify outcome'],
+    };
+    if (['work-calls', 'work-requests', 'work-watch'].includes(currentRoute()) && quick[model.do])
+      return `<div class="v-row task-actions">
+        ${btn(symbol, t(...quick[model.do]), action(model.do, model.id), primary)}
+        ${btn('', t('查看详情', 'Details'), action('task', task.id), 'plain')}
+      </div>`;
+    return btn(symbol, t('去处理', 'Open'), action('task', task.id), primary);
+  }
+  function taskRows(tasks) {
+    return tasks
+      .map((task) => {
+        const m = taskModel(task),
+          assignment = state.taskAssignments[task.id];
+        return `<article class="v-task v-line">${pic(m.art)}
+        <div class="v-task-main"><div class="v-row"><strong>${h(ui.patientOption(task.patientId))}</strong>${task.priority === 0 ? tag(t('优先', 'Priority'), 'warm') : ''}
+          ${assignment ? tag(`${t('负责', 'Assigned')} · ${assignment.operator}`, 'quiet') : ''}</div>
+          <h3>${h(m.title)}</h3><p class="v-muted">${h(m.why)}</p></div>
+        ${taskActions(task, m)}</article>`;
+      })
+      .join('');
+  }
+  const historyRows = () => state.handledTasks || [];
+  // Snapshot the result only when the corresponding task actually leaves the queue.
+  function trackHandled(previous, next) {
+    const live = new Set(next.map((task) => task.id));
+    for (const task of previous) {
+      if (live.has(task.id)) continue;
+      const { id, patientId, category } = task;
+      const request = state.serviceRequests.find((r) => r.id === id && r.status === '已完成');
+      const scale = state.assessments.find((a) => a.id === id && a.reviewed);
+      const alert = state.careAlerts.find((a) => a.id === id && a.status === 'closed');
+      const patient = state.patients.find((p) => p.id === patientId);
+      const call =
+        id === 'FOLLOW-' + patientId && patient?.status === 'done' ? patient.records.at(-1) : null;
+      const outcome =
+        id === 'OUTCOME-' + patientId &&
+        state.outcomeRecords.findLast((o) => o.patientId === patientId && o.verified);
+      if (!request && !scale && !alert && !call && !outcome) continue;
+      const last = request?.history?.at(-1) || alert?.contactRecords?.at(-1) || outcome;
+      const entry = {
+        id,
+        patientId,
+        category,
+        at: companionNow(),
+        operator: scale?.reviewer || last?.operator || call?.volunteerId || '',
+        owner: state.taskAssignments[id]?.operator || '',
+        type: scale?.type || '',
+        scaleDate: scale?.date || '',
+        topic: request?.quickTopic || request?.type || '',
+        question: request?.details || request?.notes || '',
+        replies: request?.history?.map(({ date, status, notes }) => ({ date, status, notes })),
+        note: call?.text || last?.notes || '',
+        reason: last?.reason || '',
+        watch: !!alert,
+      };
+      (state.handledTasks ??= []).unshift(entry);
+    }
+  }
+  function doneModel(r) {
+    const title = r.topic
+      ? label(r.topic)
+      : r.type
+        ? t('已核对 ', 'Reviewed ') + r.type
+        : r.watch
+          ? t('手表情况已核实', 'Watch checked')
+          : r.category === 'review'
+            ? t('结局已核实', 'Outcome verified')
+            : t('电话随访已完成', 'Follow-up completed');
+    const detail = [
+      r.scaleDate ? t('评估日期 ', 'Assessment date ') + r.scaleDate : '',
+      r.question,
+      r.reason && label(r.reason),
+      r.note,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return { title, detail };
+  }
+  function doneRows(rows) {
+    return rows
+      .map((r) => {
+        const { title, detail } = doneModel(r);
+        const name = r.operator || r.owner;
+        const meta = [
+          r.at,
+          name ? (r.operator ? t('处理人 ', 'Handled by ') : t('负责人 ', 'Assigned to ')) + name : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const replies = r.replies?.length
+          ? more(
+              t('查看问题和回复', 'Question and replies'),
+              `<p>${h(r.question)}</p>` +
+                r.replies
+                  .map((x) => `<p>${h(x.date)} · ${h(label(x.status))}</p><p>${h(x.notes)}</p>`)
+                  .join(''),
+              false,
+              'chat',
+            )
+          : '';
+        return `<article class="v-task v-line">${pic(groups[r.category][2])}<div class="v-task-main v-stack">
+        <div class="v-row"><strong>${h(ui.patientOption(r.patientId))}</strong>${tag(t('已处理', 'Handled'))}</div>
+        <h3>${h(title)}</h3><p class="v-muted">${h(meta)}</p><p>${h(replies ? r.note : detail)}</p>${replies}</div>
+        ${btn('folder', t('看档案', 'Open file'), action('patient', r.patientId), 'soft')}</article>`;
+      })
+      .join('');
+  }
+  const pages = {
+    'work-today': ['notes', '当前没有待办', 'No open tasks'],
+    'work-calls': ['call', '当前没有待随访的电话', 'No follow-up calls due'],
+    'work-requests': ['family', '当前没有待处理的家属求助', 'No open family requests'],
+    'work-watch': ['watch', '当前没有待核实的手表提醒', 'No open watch alerts'],
+    'work-history': ['calendar', '还没有已处理记录', 'No completed tasks yet'],
+  };
+  const views = new Map();
+  function view(route) {
+    if (!views.has(route)) views.set(route, { filter: 'all', query: '', page: 1, size: 10 });
+    return views.get(route);
+  }
+
+  // 同一条手表电话任务可以从待办、电话随访或手表监测处理，始终使用原任务 ID。
+  function queue(route) {
+    if (route === 'work-history') return historyRows();
+    const tasks = staffTasks();
+    if (route === 'work-calls') return tasks.filter((task) => task.category === 'contact');
+    if (route === 'work-requests') return tasks.filter((task) => task.category === 'service');
+    if (route === 'work-watch') {
+      const alerts = new Set(state.careAlerts.map((alert) => alert.id));
+      return tasks.filter((task) => alerts.has(task.id));
+    }
+    return tasks;
+  }
+  function bucket(route, task) {
+    if (route === 'work-calls') return task.id.startsWith('FOLLOW-') ? 'regular' : 'watch';
+    if (route === 'work-requests') {
+      const request = state.serviceRequests.find((r) => r.id === task.id);
+      return !request?.history?.length && ['待处理', '待工作人员处理'].includes(request?.status)
+        ? 'pending'
+        : 'progress';
+    }
+    return task.category;
+  }
+
+  function filters(route, tasks, filter) {
+    const count = (key) => tasks.filter((task) => bucket(route, task) === key).length;
+    if (route === 'work-today' || route === 'work-history')
+      return `<section class="v-tiles v-filters" aria-label="${t('按工作筛选', 'Filter tasks')}">
+        ${Object.entries(groups)
+          .map(([key, [cn, en, art, tone]]) =>
+            tile(
+              art,
+              cn,
+              en,
+              `${action('filter', key)} aria-pressed="${filter === key}"`,
+              tone,
+              `<span class="v-total">${count(key)}</span>`,
+            ),
+          )
+          .join('')}</section>`;
+    const tabs = {
+      'work-calls': [
+        ['all', '全部电话', 'All calls', tasks.length],
+        ['regular', '常规随访', 'Routine calls', count('regular')],
+        ['watch', '手表核实', 'Watch checks', count('watch')],
+      ],
+      'work-requests': [
+        ['all', '全部求助', 'All open', tasks.length],
+        ['pending', '待处理', 'Pending', count('pending')],
+        ['progress', '跟进中', 'In progress', count('progress')],
+      ],
+      'work-watch': [
+        ['all', '待核实提醒', 'Open alerts', tasks.length],
+        ['devices', '全部手表', 'All watches', state.devices.length],
+      ],
+    };
+    return `<div class="v-row queue-tabs" role="group" aria-label="${t('筛选列表', 'Filter list')}">
+      ${tabs[route]
+        .map(([key, cn, en, total]) =>
+          btn(
+            '',
+            t(cn, en) + ' (' + total + ')',
+            action('filter', key) + ` aria-pressed="${filter === key}"`,
+            filter === key ? 'solid' : '',
+          ),
+        )
+        .join('')}</div>`;
+  }
+
+  function results(route, tasks) {
+    const stateView = view(route);
+    const { query, filter, size } = stateView;
+    const q = query.trim().toLowerCase();
+    const devices = route === 'work-watch' && filter === 'devices';
+    const completed = route === 'work-history';
+    const rows = devices ? state.devices : (tasks ?? queue(route));
+    const matches = rows.filter((task) => {
+      if (!devices && filter !== 'all' && bucket(route, task) !== filter) return false;
+      if (!q || ui.patientMatches(task.patientId, q)) return true;
+      if (devices) return task.id.toLowerCase().includes(q);
+      const m = completed ? doneModel(task) : taskModel(task);
+      const text = completed
+        ? [m.title, m.detail, task.operator, task.owner]
+        : [m.title, m.why, task.title, state.taskAssignments[task.id]?.operator];
+      return text.join(' ').toLowerCase().includes(q);
+    });
+    const page = Math.max(1, Math.min(stateView.page, Math.ceil(matches.length / size)));
+    stateView.page = page;
+    const visible = matches.slice((page - 1) * size, page * size);
+    let html = '';
+    if (!matches.length) {
+      const [art, cn, en] = pages[route];
+      if (q || (filter !== 'all' && !devices)) {
+        html = empty(
+          'search',
+          t('没有匹配的记录', 'No matching records'),
+          '',
+          btn('search', t('重置筛选', 'Reset filters'), action('clear-tasks')),
+        );
+      } else if (devices) {
+        html = empty('watch', t('尚未关联手表', 'No watches linked'));
+      } else {
+        html = empty(
+          art,
+          t(cn, en),
+          completed
+            ? t(
+                '随访、资料核对和家属求助完成后，可以在这里查看处理结果。',
+                'Completed calls, reviews and requests appear here.',
+              )
+            : '',
+          route === 'work-watch'
+            ? btn('watch', t('查看全部手表', 'View all watches'), action('filter', 'devices'))
+            : '',
+        );
+      }
+    } else {
+      html =
+        (devices ? watchRows(visible, ui) : (completed ? doneRows : taskRows)(visible)) +
+        pageBar(page, matches.length, 'tasks-page', size);
+    }
+    return { html, count: t(`共 ${matches.length} 条`, `${matches.length} results`) };
+  }
+  function renderQueue(route) {
+    const { filter, query, size } = view(route);
+    const tasks = queue(route);
+    const priority = tasks.filter((task) => task.priority === 0).length;
+    const heading =
+      route === 'work-today'
+        ? `<div class="v-between"><h1>${t('今日待办', 'Today’s tasks')}</h1>${
+            priority
+              ? `<span class="v-priority-count">${icon('bell', 20)}${t(`${priority} 条优先处理`, `${priority} priority`)}</span>`
+              : tag(t('没有优先事项', 'No priority items'))
+          }</div>`
+        : intro(
+            route,
+            pages[route][0],
+            route === 'work-watch' && state.devices.length
+              ? btn('edit', t('记录佩戴', 'Log wear'), action('simulate'), 'soft')
+              : '',
+          );
+    const { html, count } = results(route, tasks);
+    const clear =
+      route === 'work-today' || route === 'work-history'
+        ? btn(
+            'menu',
+            route === 'work-history' ? t('全部已处理', 'All handled') : t('全部待办', 'All tasks'),
+            action('clear-tasks'),
+            filter === 'all' ? 'soft' : '',
+          )
+        : '';
+    const placeholder =
+      route === 'work-watch' && filter === 'devices'
+        ? t('搜患者姓名、编号或手表编号', 'Search by name, ID or watch')
+        : t('搜姓名、编号、任务或负责人', 'Search name, ID, task or staff');
+    return `${heading}${filters(route, tasks, filter)}
+      <section class="v-box v-stack">
+        <div class="v-between v-tools">
+          ${clear}<span role="status" id="v-count">${count}</span>
+          <label class="queue-size">${t('每页', 'Per page')}<select id="task-size">${[5, 10, 20].map((n) => opt(n, n, size)).join('')}</select></label>
+          ${search('v-task-search', query, placeholder)}
+        </div>
+        <div class="v-stack" id="v-results">${html}</div>
+      </section>`;
+  }
+  for (const route of Object.keys(pages)) register(route, () => renderQueue(route));
+
+  function updateTasks() {
+    const el = document.getElementById('v-results');
+    if (!el) return;
+    const { html, count } = results(currentRoute());
+    el.innerHTML = html;
+    document.getElementById('v-count').textContent = count;
+  }
+  handlers.filter = (key) => {
+    const current = view(currentRoute());
+    current.filter =
+      current.filter === key && ['work-today', 'work-history'].includes(currentRoute()) ? 'all' : key;
+    current.query = '';
+    current.page = 1;
+    legacyHooks.render();
+  };
+  handlers['clear-tasks'] = () => {
+    const current = view(currentRoute());
+    current.query = '';
+    if (current.filter !== 'devices') current.filter = 'all';
+    current.page = 1;
+    legacyHooks.render();
+  };
+  handlers['tasks-page'] = (val) => {
+    view(currentRoute()).page = Number(val);
+    updateTasks();
+    document.getElementById('v-task-search')?.scrollIntoView({ block: 'nearest' });
+  };
+  document.addEventListener('input', (e) => {
+    if (e.target.id !== 'v-task-search') return;
+    Object.assign(view(currentRoute()), { query: e.target.value, page: 1 });
+    updateTasks();
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.id !== 'task-size' || ![5, 10, 20].includes(+e.target.value)) return;
+    Object.assign(view(currentRoute()), { size: +e.target.value, page: 1 });
+    updateTasks();
+  });
+  handlers.task = (id) => {
+    if (!staff()) return;
+    const task = staffTasks().find((x) => x.id === id);
+    if (!task) return;
+    const m = taskModel(task),
+      assignment = state.taskAssignments[id];
+    const title =
+      task.category === 'contact'
+        ? t('记通话结果', 'Log call')
+        : task.category === 'review'
+          ? t('开始核对', 'Review')
+          : t('处理求助', 'Reply');
+    legacyHooks.openDialog(
+      h(ui.patientOption(task.patientId)),
+      `<div class="v-area v-stack">
+      <section class="v-task-lead">${pic(m.art)}<div><h2>${h(m.title)}</h2><p>${h(m.why)}</p></div></section>
+      <div class="v-row">${btn(task.category === 'contact' ? 'phone' : 'notes', title, action(m.do, m.id), 'solid')}${btn('folder', t('看档案', 'Open file'), action('patient', task.patientId))}</div>
+      <form id="v-assign" data-ui-form="assign" data-id="${h(id)}" class="v-stack">
+        ${field(t('谁负责？（选填）', 'Who is handling it? (optional)'), input('operator', assignment?.operator, 'required maxlength="80"'))}
+        <div class="v-between">${btn('person', t('保存负责人', 'Assign'), action('assign'), 'soft')}<span id="v-assigned" role="status">${assignment ? t('已分配，仍待处理', 'Assigned · Still open') : ''}</span></div>
+      </form></div>`,
+    );
+    dialog.querySelector('.dialog-header button').setAttribute('aria-label', t('关闭', 'Close'));
+  };
+  handlers.assign = () => document.getElementById('v-assign')?.requestSubmit();
+  forms.assign = (f, v) => {
+    if (!staff() || !staffTasks().some((a) => a.id === f.dataset.id) || !v('operator')) return;
+    state.taskAssignments[f.dataset.id] = { operator: v('operator'), updatedAt: companionNow() };
+    legacyHooks.save();
+    legacyHooks.render();
+    document.getElementById('v-assigned').textContent = t('已分配，仍待处理', 'Assigned · Still open');
+  };
+
+  return { taskRows, trackHandled, resetQueues: () => views.clear() };
+}
