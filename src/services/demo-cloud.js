@@ -1,10 +1,9 @@
 import { main, dialog } from '../core/dom.js';
 import { initialState } from '../data/defaults.js';
 
-// Only a publishable key can go here, after provisioning the isolated demo.
+import { projectUrl as url, publishableKey as key } from './demo-project.js';
+
 const CareCloud = (() => {
-  const url = 'https://uizilyuvkdossgfalyiv.supabase.co',
-    key = 'sb_publishable_Hd76WjMksHnppvAXo0LREg_tyanWiny';
   const enabled = /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && key.startsWith('sb_publishable_');
   const authKey = 'care.cloud.auth',
     cache = 'care.cloud.workspace';
@@ -269,6 +268,8 @@ const CareCloud = (() => {
   }
   return {
     active,
+    projectUrl: url,
+    publishableKey: key,
     settings,
     start,
     clear,

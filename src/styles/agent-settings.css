@@ -13,6 +13,15 @@
 #agent-current p {
   margin-top: 6px;
 }
+#agent-settings .agent-privacy {
+  color: #2c544b;
+  background: #f3f8f6;
+  padding: 12px 16px;
+  border-inline-start: 3px solid #56a18d;
+  border-radius: 4px 12px 12px 4px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
 #agent-settings #agent-revoke:not(:disabled) {
   color: #984017;
 }

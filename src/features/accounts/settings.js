@@ -2,6 +2,7 @@ import { registerAgentSettings } from './agent-settings.js';
 import { currentRoute } from '../../core/navigation.js';
 import { demoWorkspace, state, persistState } from '../../data/store.js';
 import { CareCloud } from '../../services/demo-cloud.js';
+import { hostedAgentEnabled } from '../../services/hosted-agent.js';
 import { waitHours, waitRules } from '../coordination/overdue.js';
 
 const fields = [
@@ -12,7 +13,12 @@ const fields = [
 ];
 
 export function registerSettings(ui) {
-  const agentPanel = import.meta.env.CARE_LOCAL_TRIAL ? registerAgentSettings(ui) : () => '';
+  let agentPanel;
+  function modelSettings() {
+    if (!(import.meta.env.CARE_LOCAL_TRIAL || hostedAgentEnabled())) return '';
+    agentPanel ??= registerAgentSettings(ui);
+    return agentPanel();
+  }
   const { register, forms, t, field, input, intro, submit, hint, error, admin, reviewButton } = ui;
   ui.defaultCallback = () =>
     /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(state.preferences?.callback)
@@ -75,7 +81,7 @@ export function registerSettings(ui) {
     'admin-settings',
     () =>
       `${intro('admin-settings', 'settings', reviewButton('home', '', '管理首页', 'Admin home', 'home'))}
-    ${agentPanel()}
+    ${modelSettings()}
     <form id="admin-rules" data-ui-form="saveRules" class="v-box v-stack">
       <h2>${t('手表与照护提醒', 'Watch and care reminders')}</h2>
       <div class="v-two">${fields

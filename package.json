@@ -11,6 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "build:offline": "node scripts/offline.mjs",
+    "build:pages": "node scripts/offline.mjs --pages",
     "lint": "oxlint --deny-warnings src tests scripts vite.config.js playwright.config.js",
     "test": "node --test tests/unit",
     "test:e2e": "playwright test tests/e2e",

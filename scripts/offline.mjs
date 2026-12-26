@@ -1,16 +1,37 @@
-// Compile each entry independently so a double click works with no server and no network.
+// Both distributions have self-contained entries. Only Pages enables the hosted assistant.
 import { build } from 'vite';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const outputDir = resolve(root, 'offline');
 
-async function bundle(page) {
+function protectPage(html, script) {
+  // Hash the exact escaped module after the HTML parser's newline normalization.
+  const digest = createHash('sha256').update(script.replace(/\r\n?/g, '\n')).digest('base64');
+  const policy = [
+    "default-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "script-src 'sha256-" + digest + "'",
+    "style-src 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "media-src 'self' data: blob:",
+    "connect-src 'self' https://uizilyuvkdossgfalyiv.supabase.co",
+  ].join('; ');
+  const start = /<head>\s*<meta charset="utf-8">/i;
+  if (!start.test(html)) throw new Error('Expected UTF-8 charset first in the document head');
+  return html.replace(start, '$&\n  <meta http-equiv="Content-Security-Policy" content="' + policy + '">');
+}
+
+export async function bundle(page, hosted = false) {
   const result = await build({
     root,
     configFile: false,
+    envDir: false,
+    define: { 'import.meta.env.CARE_HOSTED_TRIAL': JSON.stringify(hosted) },
     base: './',
     publicDir: false,
     logLevel: 'warn',
@@ -52,13 +73,24 @@ async function bundle(page) {
   ) {
     throw new Error('Failed to inline offline assets: ' + page);
   }
-  return pageHtml;
+  return hosted ? protectPage(pageHtml, script) : pageHtml;
 }
 
-const pages = ['index.html', 'try.html'];
-const html = await Promise.all(pages.map(bundle));
-await mkdir(outputDir, { recursive: true });
-for (const [i, filename] of pages.entries()) {
-  await writeFile(resolve(outputDir, filename), html[i]);
-  console.log('offline/' + filename, Buffer.byteLength(html[i]), 'bytes');
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const hosted = process.argv.includes('--pages');
+  const check = process.argv.includes('--check');
+  const folder = hosted ? 'docs' : 'offline';
+  const outputDir = resolve(root, folder);
+  const pages = ['index.html', 'try.html'];
+  const html = await Promise.all(pages.map((page) => bundle(page, hosted)));
+  if (!check) await mkdir(outputDir, { recursive: true });
+  for (const [i, filename] of pages.entries()) {
+    const path = resolve(outputDir, filename);
+    if (check) {
+      if ((await readFile(path, 'utf8')) !== html[i]) throw new Error('Stale build: ' + path);
+    } else {
+      await writeFile(path, html[i]);
+    }
+    console.log(folder + '/' + filename, Buffer.byteLength(html[i]), 'bytes');
+  }
 }

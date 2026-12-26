@@ -2,15 +2,24 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-自有域名第 68 版 · 中文 / English · GPT 演示站保留第 52 版
+自有域名第 69 版 · 中文 / English · GPT 演示站保留第 52 版
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
-仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 68 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
+仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 69 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
 
-This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v68. The GPT demo remains on v52.
+This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v69. The GPT demo remains on v52.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+### 第 69 版 · 域名版家属 AI 问答 · Release 69
+
+1. 打开[系统设置](https://momokoyjt.top/doc-care-platform/#admin-settings)，登录演示管理员，保持在本地演示工作区。选择 OpenAI 或 DeepSeek，填写你可用的模型 ID 和一把短期、低额度的测试密钥。域名版的接口地址由服务端固定。
+2. 设置 1–100 次调用和未来 24 小时内的失效时间，按需调整思考强度和输出上限。点「生成临时授权」时不会请求模型。连接测试可跳过，发往供应商的每次请求都占一次，包括失败的请求，供应商可能计费。
+3. 在同一标签页点「体验家属助手」，勾选「用 AI 解读记录」，核对「查看将发送的资料摘要」后再提问。仅限内置模拟患者。未启用时继续使用本地回答。管理员可查看余量或停用授权，退出、刷新或关闭标签页会丢弃授权。
+4. 密钥通过 HTTPS 交给本站的 Supabase 函数处理。浏览器内存仅保留加密授权包，不把密钥写入代码、浏览器存储或模拟库。不要与他人共享标签页或授权包。平台限额仅用于本次授权，请另在供应商端管理密钥。请勿输入真实患者资料。
+
+On the [custom domain](https://momokoyjt.top/doc-care-platform/#admin-settings), sign in as the demo administrator in a local demo workspace. Pick OpenAI or DeepSeek, enter your model ID and a low-budget test key, set the limit and expiry, then choose **Create grant → Try family AI → Ask AI about these records**. Review the summary before sending. Creating access is free of model calls. Tests and questions consume the same allowance and may incur provider charges. The key passes through the site's Supabase function. Access stays in this tab until you reload, leave, sign out, revoke access or reach a limit. Use fictional data only.
 
 ### 第 68 版使用路径 · Release 68
 
@@ -100,18 +109,18 @@ npm run dev
 
 ### 本机测试照护智能体
 
-安装依赖后运行 `npm run agent:test`，打开 [本机系统设置](http://127.0.0.1:5186/platform/#admin-settings)，用演示管理员登录。也可先在 [交班测试](http://127.0.0.1:5186/) 预览两组虚构输入。两页同属本机测试服务，静态站点和离线文件不提供密钥输入框。
+安装依赖后运行 `npm run agent:test`，打开 [本机系统设置](http://127.0.0.1:5186/platform/#admin-settings)，用演示管理员登录。也可先在 [交班测试](http://127.0.0.1:5186/) 预览两组虚构输入。两页同属本机测试服务。离线文件和普通静态构建不提供密钥输入框。
 
 1. 在「智能体模型与临时授权」选择 OpenAI、DeepSeek 或其他兼容接口。核对地址、模型名称后输入测试密钥。已有本机配置可选择「沿用本机配置」，不用再输入密钥，也无法把它转发到另一个地址。
 2. 设置调用上限和失效时间（本机时间，最长 30 天）。「更多生成设置」可指定思考强度和输出上限。点击「生成临时授权」不会调用模型。新授权替换当前授权。试连、交班草稿和家属 AI 问答共用次数，每次调用都计次，失败也计次。刷新管理页可查看余量，也可手动停用。
 3. 选择「体验家属助手」会切换到默认模拟家属。勾选「用 AI 解读记录」，展开查看资料摘要，再输入问题或点快捷问题。也可以点「试问三类记录有哪些变化」填入示例问题后再发送。只有一次额度时可直接提问，跳过试连。
 4. 选择「打开交班测试」可单独试写两组预设的交班草稿。交班测试与家属助手都支持 Markdown。
 
-家属 AI 只对本机演示工作区的前九个样例家属开放，需在同一浏览器生成临时授权。管理员只读预览、云端工作区和公网版均不提供模型问答。每次只发送本次问题与回答语言、当前访视的报告目录和通过核对的评估与示例检查要点、手环状态与当日模拟趋势、照护清单和近期观察摘要。仅提取选项、测量值和与预设案例原文完全一致的观察或检查摘要。自填长文本、原始文件、内部备注及聊天历史不随问题发送。请勿在问题中填写真实姓名、联系方式、病历或密钥。
+本机版与域名版家属 AI 都只对本地演示工作区的前九个样例家属开放。管理员只读预览、云端工作区和 GPT 演示站不提供模型问答。每次只发送本次问题与回答语言、当前访视的报告目录和通过核对的评估与示例检查要点、手环状态与当日模拟趋势、照护清单和近期观察摘要。仅提取选项、测量值和与预设案例原文完全一致的观察或检查摘要。自填长文本、原始文件、内部备注及聊天历史不随问题发送。请勿在问题中填写真实姓名、联系方式、病历或密钥。
 
 紧急情况和用药等关键词命中本地提示时不调用模型。演示问答无法承担分诊或临床判断。回答和当时的资料摘要留在本机演示会话中，不写入报告。离开页面后迟到的答复不会保存，已发出的请求仍可能计费。
 
-页面输入的密钥只保留在本机服务进程内存中。授权仅供当前浏览器使用，不能更改供应商端的密钥、账单或配额。平台账号是演示身份，仅适合本人在可信电脑上测试。服务重启后临时授权和停用状态都会失效，服务会重新读取原有本机文件或环境变量。需要每次启动都重新授权时，请勿保留文件或环境变量中的密钥。
+使用本机测试服务时，页面输入的密钥只保留在本机服务进程内存中。授权仅供当前浏览器使用，不能更改供应商端的密钥、账单或配额。平台账号是演示身份，仅适合本人在可信电脑上测试。服务重启后临时授权和停用状态都会失效，服务会重新读取原有本机文件或环境变量。需要每次启动都重新授权时，请勿保留文件或环境变量中的密钥。
 
 **可选的文件配置**。在仓库根目录创建已被 Git 忽略的 `.env.agent.local`，填写以下三项。
 
@@ -159,7 +168,9 @@ Connection tests, the two handover scenarios at `/` and family AI questions shar
 | `npm run preview` | 预览最近一次网站构建。 |
 | `npm run build:offline` | 生成 `offline/index.html` 和 `offline/try.html`。脚本、样式和插图已内嵌，可双击打开。两个文件放在同一目录，试用页就能跳到主站。 |
 
-[docs/](docs/) 保留当前 GitHub Pages 的发布快照。构建和测试只生成本地文件，不覆盖快照，也不会更新两个线上站点。日常开发修改源码。第 50 版起，双站发布使用同一次 `npm run build:offline` 生成的两份 HTML。GitHub Pages 使用 `docs/`，保留 `.nojekyll`。GPT 演示站在根目录和 `/doc-care-platform/` 下各提供同一对页面。浏览器记录按站点和会话保存，本地预览不会自动读取线上站点的数据。
+[docs/](docs/) 保留当前 GitHub Pages 的发布快照。普通构建、测试和 `npm run build:offline` 不覆盖快照。发布自有域名时执行 `npm run build:pages` 生成两份 HTML，以 `npm run build:pages -- --check` 核对后将 `docs/` 随源码提交至 main，保留 `.nojekyll`。只有 Pages 构建在指定 HTTPS 站点上启用公网授权。GPT 演示站独立发布，不随 main 更新。
+
+[care-ask 函数](supabase/functions/care-ask/index.ts)与本机版共享摘要校验、提示词和模型请求代码。运行 `node scripts/bundle-care-gateway.mjs <临时目录下的文件路径>` 可以生成供 Supabase 编辑器部署的单文件。该函数使用平台提供的数据库连接，使用专属授权包校验调用，仅此函数关闭旧版 JWT 检查。公开项目标识和来源检查不能替代授权包。新建授权时按需初始化隔离的 `care_agent.sessions` 临时授权表，启用 RLS 并限制客户端角色访问。表中只有授权指纹、随机解密密钥、计数和有效期。到期后立即拒绝使用，下次签发时清理过期行。主动停用删除对应行。切勿为这个公开演示函数配置共用的模型密钥。
 
 ## 验证
 

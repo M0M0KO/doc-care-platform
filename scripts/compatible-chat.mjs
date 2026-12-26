@@ -57,7 +57,7 @@ async function readCompletion(response) {
     if (size > 256 * 1024) throw new RangeError();
     chunks.push(chunk);
   }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  return JSON.parse(await new Blob(chunks).text());
 }
 
 export async function completeChat(config, { messages, maxTokens, effort }, timeoutMs = 45000) {

@@ -4,6 +4,7 @@ import { state } from '../../data/store.js';
 import { familyMessages, askCareQuestion } from '../../legacy/companion.js';
 import { familyContext } from '../../legacy/portal.js';
 import { renderMarkdown } from '../../ui/markdown.js';
+import { hostedAgentEnabled } from '../../services/hosted-agent.js';
 import { createFamilyModel } from './family-model.js';
 import { localCareIntent } from './care-boundary.js';
 
@@ -28,7 +29,7 @@ function registerAssistant(ui) {
   } = ui;
   // Classify common English prompts before using the same report and answer cache.
   const originalRoute = legacyHooks.routeCareQuestion;
-  const model = import.meta.env.CARE_LOCAL_TRIAL ? createFamilyModel(ui) : null;
+  let model;
   legacyHooks.routeCareQuestion = (q) => {
     const local = localCareIntent(q);
     if (local) return local;
@@ -299,6 +300,7 @@ function registerAssistant(ui) {
     const c = familyContext(),
       messages = familyMessages(c.patient.id).filter((m) => !m.visitId || m.visitId === c.visit.id);
     if (guide?.id === c.patient.id) return intro('care-assistant', 'assistant') + recordGuide();
+    if (import.meta.env.CARE_LOCAL_TRIAL || hostedAgentEnabled()) model ??= createFamilyModel(ui);
     return `${intro('care-assistant', 'assistant')}${ui.careCoach(c)}${ui.careShelf()}
       ${model?.panel(c) || ''}
       ${state.preferences?.shortcuts === false ? '' : `<div class="v-asks">${questions.map(([art, cn, en], i) => `<button type="button" ${action('ask', i)}>${pic(art)}<strong>${t(cn, en)}</strong></button>`).join('')}</div>`}

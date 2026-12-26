@@ -12,10 +12,12 @@ import { demoWorkspace, state } from '../../data/store.js';
 import { demoNames, examples, exampleFor } from '../../demo/patients.js';
 import { createCalls } from '../volunteer/calls.js';
 import { CareCloud } from '../../services/demo-cloud.js';
+import { clearHostedGrant, isCareDomain } from '../../services/hosted-agent.js';
 import { icon, logo } from '../../ui/illustrations.js';
 
 function createAccess(ui) {
-  const openTrialSettings = import.meta.env.CARE_LOCAL_TRIAL && currentRoute() === 'admin-settings';
+  const openTrialSettings =
+    (import.meta.env.CARE_LOCAL_TRIAL || isCareDomain()) && currentRoute() === 'admin-settings';
   const {
     t,
     h,
@@ -132,6 +134,7 @@ function createAccess(ui) {
   }
   const allowed = (route) => canAccessRoute(role, route, routes);
   function enter(id, issuedId = '') {
+    if (!id && !import.meta.env.CARE_LOCAL_TRIAL) clearHostedGrant();
     if (issuedId) sessionStorage.setItem(activeKey, issuedId);
     else sessionStorage.removeItem(activeKey);
     if (id && !enabled(id)) return;

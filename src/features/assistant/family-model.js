@@ -3,6 +3,7 @@ import { exampleFor, demoNames } from '../../demo/patients.js';
 import { currentRoute } from '../../core/navigation.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { CareCloud } from '../../services/demo-cloud.js';
+import { hostedAgentEnabled, hostedRequest } from '../../services/hosted-agent.js';
 import { addCompanionMessage } from '../../legacy/companion.js';
 import { buildFamilyContext } from './family-context.js';
 import { containsPrivateData } from './care-boundary.js';
@@ -12,6 +13,12 @@ const endpoint = '/api/trial/family';
 
 export function createFamilyModel(ui) {
   const { h, t, btn } = ui;
+  const hosted = !import.meta.env.CARE_LOCAL_TRIAL;
+  if (hosted) {
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted && currentRoute() === 'care-assistant') legacyHooks.render();
+    });
+  }
   const groups = () => [
     ['report', t('报告与评估', 'Report and assessments')],
     ['watch', t('手环', 'Wristband')],
@@ -20,6 +27,7 @@ export function createFamilyModel(ui) {
   // A demo ID selects a synthetic record, never a model credential.
   function available(c) {
     return (
+      (!hosted || hostedAgentEnabled()) &&
       demoWorkspace &&
       !CareCloud.active &&
       currentRoute() === 'care-assistant' &&
@@ -63,6 +71,39 @@ export function createFamilyModel(ui) {
     let connection;
     let busy = false;
 
+    function accessMessage(usable, grant) {
+      if (!usable) {
+        if (hosted && !grant)
+          return t(
+            '当前使用本地回答。如需 AI，请用演示管理员在本标签页生成临时授权，再点「体验家属助手」。',
+            'Using local replies. To enable AI, create access as demo administrator in this tab and select “Try family AI”.',
+          );
+        return grant
+          ? t(
+              '授权已结束。请重新授权或使用本地回答。',
+              'Access ended. Renew your grant or use local replies.',
+            )
+          : t(
+              '当前使用本地回答。如需 AI，请先在同一浏览器的管理员系统设置生成临时授权。',
+              'Using local replies. Create temporary access in admin settings in this browser to enable AI.',
+            );
+      }
+      if (!toggle.checked)
+        return t(
+          '当前使用本地回答。勾选后，提问和快捷问题都会使用模型额度。',
+          'Using local replies. Enable AI to use your grant for typed questions and shortcuts.',
+        );
+      return hosted
+        ? t(
+            '本次问题和下方摘要将经本站 Supabase 服务发给上方服务商。仅用虚构资料。失败也计次，可能计费。刷新页面或退出后授权失效。',
+            'Your question and the summary below go through this site’s Supabase service to the provider. Use fictional data only. Failed requests count and fees may apply. Reloading or signing out ends access.',
+          )
+        : t(
+            '只向上方服务商发送本次问题和下方摘要。每次提问可能计费，失败也计次。请勿输入真实个人信息。',
+            'Only this question and the preview below go to the provider. Failed calls also count. Fees may apply. Use fictional data only.',
+          );
+    }
+
     function update(note = '') {
       const grant = connection?.grant;
       const usable = connection?.ready && grant && Date.parse(grant.expiresAt) > Date.now();
@@ -85,34 +126,16 @@ export function createFamilyModel(ui) {
         : toggle.checked
           ? t('问 AI', 'Ask AI')
           : t('发送', 'Send');
-      status.textContent =
-        note ||
-        (usable
-          ? toggle.checked
-            ? t(
-                '只向上方服务商发送本次问题和下方摘要。每次提问可能计费，失败也计次。请勿输入真实个人信息。',
-                'Only this question and the preview below go to the provider. Failed calls also count. Fees may apply. Use fictional data only.',
-              )
-            : t(
-                '当前使用本地回答。勾选后，提问和快捷问题都会使用模型额度。',
-                'Using local replies. Enable AI to use your grant for typed questions and shortcuts.',
-              )
-          : grant
-            ? t(
-                '授权已结束。请重新授权或使用本地回答。',
-                'Access ended. Renew your grant or use local replies.',
-              )
-            : t(
-                '当前使用本地回答。如需 AI，请先在同一浏览器的管理员系统设置生成临时授权。',
-                'Using local replies. Create temporary access in admin settings in this browser to enable AI.',
-              ));
+      status.textContent = note || accessMessage(usable, grant);
     }
     async function load(restore = false) {
       refresh.disabled = true;
       toggle.disabled = true;
       toggle.checked = false;
       try {
-        const res = await fetch(endpoint, { cache: 'no-store', redirect: 'error' });
+        const res = hosted
+          ? await hostedRequest('')
+          : await fetch(endpoint, { cache: 'no-store', redirect: 'error' });
         const data = await res.json();
         if (!live()) return;
         if (!res.ok) throw new Error();
@@ -150,24 +173,32 @@ export function createFamilyModel(ui) {
       busy = true;
       update(t('正在根据当前资料整理回答…', 'Reviewing these records…'));
       try {
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          redirect: 'error',
-          cache: 'no-store',
-          headers: { 'Content-Type': 'application/json', 'X-Care-Trial': connection.ticket },
-          body: JSON.stringify({ question, context, language: t('zh', 'en') }),
-        });
+        const body = { question, context, language: t('zh', 'en') };
+        const response = hosted
+          ? await hostedRequest('family', body, connection.ticket)
+          : await fetch(endpoint, {
+              method: 'POST',
+              redirect: 'error',
+              cache: 'no-store',
+              headers: { 'Content-Type': 'application/json', 'X-Care-Trial': connection.ticket },
+              body: JSON.stringify(body),
+            });
         const data = await response.json();
         if (!live()) return;
         busy = false;
         if (data.grant) connection = data;
         if (!response.ok || !data.text) {
-          if (data.refresh || response.status === 403) connection = null;
+          if (data.refresh || response.status === 403 || (hosted && !data.grant)) connection = null;
           update(
-            t(
-              (data.error || '未能生成回答。') + ' 未自动重试，可刷新授权或使用本地回答。',
-              'Reply failed. No automatic retry. Refresh access or use local replies.',
-            ),
+            hosted
+              ? t(
+                  '未能生成回答，未自动重试。可点「查看余量」核对授权，或继续使用本地回答。',
+                  'Reply failed. No automatic retry. Check the quota or use local replies.',
+                )
+              : t(
+                  (data.error || '未能生成回答。') + ' 未自动重试，可刷新授权或使用本地回答。',
+                  'Reply failed. No automatic retry. Refresh access or use local replies.',
+                ),
           );
           return;
         }
@@ -191,7 +222,9 @@ export function createFamilyModel(ui) {
         connection = null;
         update(
           t(
-            '未能收到回答。请先刷新授权确认剩余次数，本次未自动重试。',
+            hosted
+              ? '未能收到回答。请点「查看余量」核对剩余次数，未自动重试。'
+              : '未能收到回答。请先刷新授权确认剩余次数，本次未自动重试。',
             'No reply. Check the quota before retrying. No automatic retry.',
           ),
         );
@@ -202,7 +235,7 @@ export function createFamilyModel(ui) {
       if (busy) return true;
       if (!toggle.checked) return false;
       if (!connection?.ready || Date.parse(connection.grant.expiresAt) <= Date.now()) {
-        update(t('授权已失效，请刷新授权。', 'Access expired. Refresh access.'));
+        update(t('授权已失效，请重新授权。', 'Access expired. Create a new grant.'));
         return true;
       }
       if (
@@ -252,7 +285,7 @@ export function createFamilyModel(ui) {
         <div class="v-between">
           <label class="v-tick"><input type="checkbox" id="family-ai-enabled" disabled><strong>${t('用 AI 解读记录', 'Ask AI about these records')}</strong>${ui.tag(t('模拟患者', 'Sample patient'))}</label>
           <span class="v-muted" id="family-ai-target"></span>
-          ${btn('', t('刷新授权', 'Refresh access'), 'id="family-ai-refresh" disabled', 'plain')}
+          ${btn('', hosted ? t('查看余量', 'Check quota') : t('刷新授权', 'Refresh access'), 'id="family-ai-refresh" disabled', 'plain')}
         </div>
         <p role="status" id="family-ai-status">${t('正在读取授权…', 'Checking access…')}</p>
         <details id="family-ai-context"><summary>${t('查看将发送的资料摘要', 'Preview records for AI')}</summary>${preview(context)}</details>
