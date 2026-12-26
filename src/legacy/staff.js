@@ -1,3 +1,4 @@
+import { eligible, followId, followStatus } from '../features/staff/schedule.js';
 import { imagingKinds } from '../config/imaging.js';
 import { BASE_DATE } from '../core/constants.js';
 import { escapeHtml, dialog } from '../core/dom.js';
@@ -62,14 +63,16 @@ function staffTasks() {
     });
   }
   for (const patient of pendingPatients()) {
+    if (!eligible(patient)) continue;
+    const overdue = followStatus(patient) === 'overdue';
     add({
-      id: `FOLLOW-${patient.id}`,
+      id: followId(patient),
       patientId: patient.id,
       category: 'contact',
       title: '完成本轮随访',
       detail: `计划日期 ${patient.due} · ${patient.setting}`,
-      priority: patient.status === 'overdue' ? 1 : 2,
-      label: patient.status === 'overdue' ? '逾期待联系' : '待随访',
+      priority: overdue ? 1 : 2,
+      label: overdue ? '逾期待联系' : '待随访',
       action: `data-action="followup" data-id="${patient.id}"`,
     });
   }

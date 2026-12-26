@@ -1,3 +1,4 @@
+import { workTime, validFuture } from '../features/staff/schedule.js';
 import { BASE_DATE } from '../core/constants.js';
 import { escapeHtml, dialog } from '../core/dom.js';
 import { legacyHooks } from '../core/hooks.js';
@@ -172,14 +173,15 @@ function saveContact(alert, values) {
     unreachable: '未接通',
   };
   const record = {
-    date: `${BASE_DATE} 09:42`,
+    date: workTime(),
+    nextContact: values.reason === 'unreachable' ? values.nextContact : '',
     operator: values.operator,
     informant: values.informant,
     reason: reasons[values.reason],
     notes: values.notes,
   };
   alert.contactRecords.push(record);
-  alert.nextContact = values.nextContact.replace('T', ' ');
+  alert.nextContact = record.nextContact.replace('T', ' ');
   alert.outcome = values.reason;
   if (values.reason === 'unreachable') {
     alert.status = 'retry';
@@ -192,7 +194,7 @@ function saveContact(alert, values) {
     state.outcomeRecords.push({
       id: newCareId('OUT', state.outcomeRecords),
       patientId: patient.id,
-      date: BASE_DATE,
+      date: record.date.slice(0, 10),
       eventDate: '',
       vital: 'death-reported',
       setting: patient.setting,
@@ -213,8 +215,8 @@ function saveContact(alert, values) {
     state.outcomeRecords.push({
       id: newCareId('OUT', state.outcomeRecords),
       patientId: patient.id,
-      date: BASE_DATE,
-      eventDate: BASE_DATE,
+      date: record.date.slice(0, 10),
+      eventDate: record.date.slice(0, 10),
       vital: 'alive',
       setting: patient.setting,
       awareness: '未核实',
@@ -231,6 +233,7 @@ function saveContact(alert, values) {
       patientId: patient.id,
       deviceId: device.id,
       type: '设备检修 / 寄回更换',
+      createdAt: record.date,
       status: '待处理',
       notes: values.notes,
     });
@@ -522,7 +525,7 @@ document.addEventListener('click', (event) => {
     case 'care-ack':
       state.careEvents.push({
         patientId: target.dataset.patient,
-        date: BASE_DATE,
+        date: workTime(),
         type: '家属已查看照护提醒',
       });
       legacyHooks.save();
@@ -607,7 +610,9 @@ document.addEventListener('submit', (event) => {
       evaluateCareAlerts(state);
     }
     state.careEvents.push({
-      date: BASE_DATE,
+      date: workTime(),
+      patientId: device.patientId,
+      episode: device.wear.episode,
       deviceId: device.id,
       type: value('scenario'),
       minutes,
@@ -616,6 +621,14 @@ document.addEventListener('submit', (event) => {
   }
   if (form.id === 'care-contact-form') {
     const alert = state.careAlerts.find((item) => item.id === form.dataset.id);
+    if (!alert || alert.status === 'closed') return;
+    if (value('reason') === 'unreachable' && !validFuture(value('nextContact'))) {
+      form.elements.nextContact.setCustomValidity(
+        document.documentElement.lang === 'en' ? 'Choose a time in the future.' : '请选择晚于当前时间的回拨时间。',
+      );
+      form.elements.nextContact.reportValidity();
+      return;
+    }
     saveContact(alert, {
       reason: value('reason'),
       operator: value('operator'),
@@ -670,7 +683,7 @@ document.addEventListener('submit', (event) => {
     const record = state.assessments.find((item) => item.id === form.dataset.id);
     record.reviewed = true;
     record.reviewer = value('reviewer');
-    record.reviewDate = BASE_DATE;
+    record.reviewDate = workTime().slice(0, 10);
   }
   if (form.id === 'outcome-record-form') {
     const patient = state.patients.find((item) => item.id === value('patient'));
@@ -719,7 +732,7 @@ document.addEventListener('submit', (event) => {
   }
   if (form.id === 'family-response-form') {
     const alert = state.careAlerts.find((item) => item.id === form.dataset.id);
-    alert.familyResponse = { date: BASE_DATE, reason: value('reason'), notes: value('notes') };
+    alert.familyResponse = { date: workTime(), reason: value('reason'), notes: value('notes') };
     alert.status = 'call';
     state.devices.find((device) => device.id === alert.deviceId).wear.responded = true;
     if (value('reason') === 'death') {
@@ -728,7 +741,7 @@ document.addEventListener('submit', (event) => {
       state.outcomeRecords.push({
         id: newCareId('OUT', state.outcomeRecords),
         patientId: patient.id,
-        date: BASE_DATE,
+        date: workTime().slice(0, 10),
         eventDate: '',
         vital: 'death-reported',
         source: '家属端主动报告',
@@ -751,6 +764,7 @@ document.addEventListener('submit', (event) => {
       id: newCareId('SRV', state.serviceRequests),
       patientId: form.dataset.patient,
       type: value('type'),
+      createdAt: workTime(),
       notes: value('notes'),
       status: '待工作人员处理',
     });

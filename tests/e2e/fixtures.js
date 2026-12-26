@@ -16,6 +16,7 @@ export async function login(page, account, entry = './') {
   const start = {
     family: 'care-home',
     staff: 'work-today',
+    staff02: 'work-today',
     900001: 'accounts',
     volunteer: 'volunteer-calls',
   };

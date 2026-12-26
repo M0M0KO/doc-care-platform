@@ -1,0 +1,226 @@
+import { dialog } from '../../core/dom.js';
+import { legacyHooks } from '../../core/hooks.js';
+import { state } from '../../data/store.js';
+import {
+  eligible,
+  appointment,
+  workTime,
+  scheduledTime,
+  validFuture,
+  quickTime,
+  planCall,
+  cancelPlan,
+  applyCall,
+  dueBucket,
+} from './schedule.js';
+import { assignTask } from './ownership.js';
+
+export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) {
+  const {
+    h,
+    t,
+    btn,
+    tag,
+    action,
+    field,
+    area,
+    input,
+    opt,
+    modal,
+    error,
+    handlers,
+    forms,
+    signedInStaff,
+    staffMembers,
+  } = ui;
+  const patient = (id) => state.patients.find((p) => p.id === id);
+  const timeFields = (title, at = '', required = true) => `<div class="slot-fields">
+    ${field(title, input('nextContact', at, `type="datetime-local" min="${workTime(Date.now() + 60000)}" ${required ? 'required' : ''}`))}
+    <div class="v-row quick-time">${btn('', t('1 小时后', 'In 1 hour'), action('quick-slot', 'hour'), 'soft')}
+    ${btn('', t('明天 10:00', 'Tomorrow 10:00'), action('quick-slot', 'tomorrow'), 'soft')}
+    <small>${t('北京时间', 'UTC+8')}</small></div></div>`;
+
+  handlers['quick-slot'] = (key, button) => {
+    if (!signedInStaff()) return;
+    const slot = button.closest('form')?.elements.nextContact;
+    if (!slot) return;
+    slot.value = quickTime(key);
+    slot.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  document.addEventListener('input', (event) => {
+    const el = event.target;
+    if (el.name === 'nextContact') el.setCustomValidity('');
+  });
+  function validSlot(form, at, required) {
+    if ((!required && !at) || validFuture(at)) return true;
+    error(
+      t('请选择晚于当前时间的联系时间。', 'Choose a time in the future.'),
+      form.elements.nextContact,
+    );
+    return false;
+  }
+  function finish(message) {
+    legacyHooks.save();
+    dialog.close();
+    legacyHooks.render();
+    legacyHooks.toast(message);
+  }
+  function scheduleBody(p) {
+    if (!eligible(p)) return '';
+    const current = appointment(p);
+    const owner = current && ownerOf(current.id);
+    const chosen = owner?.unresolved ? '' : owner?.ref || signedInStaff()?.ref;
+    const kinds = [
+      ['routine', '常规随访', 'Routine follow-up'],
+      ['callback', '预约回拨', 'Callback'],
+      ['records', '补资料随访', 'Missing records'],
+    ];
+    return `${p.followUp ? `<p class="v-note">${t('原预约', 'Existing appointment')} · ${h(scheduledTime(current.at))} · ${t('保存后更新原计划', 'Saving will update this appointment')}</p>` : ''}
+      <div class="v-two">
+        ${field(t('随访类型', 'Purpose'), `<select name="kind">${kinds.map(([key, cn, en]) => opt(key, t(cn, en), current?.kind)).join('')}</select>`)}
+        ${field(t('负责人', 'Owner'), `<select name="staffRef" required>${owner?.unresolved ? opt('', t('请选择负责人', 'Select an owner')) : ''}${memberOptions(chosen)}</select>`)}
+      </div>
+      ${timeFields(t('下次联系时间', 'Next contact'), validFuture(current?.at) ? current.at : '')}
+      ${field(t('随访要点（选填）', 'Call agenda (optional)'), area('agenda', current?.note || '', '', 'maxlength="500"'))}
+      ${p.followUp ? btn('', t('取消这次预约', 'Cancel appointment'), action('cancel-slot', p.id), 'plain cancel-slot') : ''}`;
+  }
+
+  handlers.schedule = (id = '') => {
+    if (!signedInStaff()) return;
+    const p = patient(id);
+    if (id && !eligible(p)) return;
+    modal(
+      p
+        ? ui.patientOption(id) + ' · ' + t('随访计划', 'Follow-up plan')
+        : t('安排随访', 'Schedule a call'),
+      `<form id="schedule-form" data-ui-form="schedule" class="v-stack">
+      ${
+        p
+          ? `<input name="patient" type="hidden" value="${h(id)}">`
+          : field(
+              t('患者', 'Patient'),
+              `<select name="patient" required>${opt('', t('选择患者', 'Select a patient'))}${state.patients
+                .filter(eligible)
+                .map((row) => opt(row.id, ui.patientOption(row.id)))
+                .join('')}</select>`,
+            )
+      }
+      <div class="v-stack" id="schedule-details">${scheduleBody(p)}</div>
+      </form>`,
+      'schedule-form',
+      t('保存计划', 'Save plan'),
+      '',
+      'calendar',
+    );
+  };
+  document.addEventListener('change', (event) => {
+    const el = event.target;
+    if (el.matches('#schedule-form [name="patient"]')) {
+      document.getElementById('schedule-details').innerHTML = scheduleBody(patient(el.value));
+    }
+    if (el.matches('#followup-form [name="contact"]')) {
+      const done = el.value === 'contacted';
+      el.form.elements.nextContact.required = !done;
+      el.form.querySelector('.slot-fields label span').textContent = done
+        ? t('下次随访时间（选填）', 'Next follow-up (optional)')
+        : t('下次联系时间（必填）', 'Next contact (required)');
+    }
+  });
+  forms.schedule = (form, v) => {
+    const actor = signedInStaff(),
+      p = patient(v('patient'));
+    const member = staffMembers().find((m) => m.ref === v('staffRef'));
+    if (!actor || !eligible(p) || !member || !validSlot(form, v('nextContact'), true)) return;
+    const id = planCall(p, {
+      at: v('nextContact'),
+      kind: v('kind'),
+      note: v('agenda').slice(0, 500),
+      operator: actor.name,
+    });
+    if (!id) return;
+    assignTask(state, { id, patientId: p.id }, member, actor);
+    finish(t('已安排随访 · ', 'Scheduled · ') + scheduledTime(v('nextContact')));
+  };
+  handlers['cancel-slot'] = (id) => {
+    const p = patient(id),
+      actor = signedInStaff();
+    if (!actor || !p?.followUp) return;
+    const pending = p.followUp.original?.status !== 'done';
+    if (
+      !confirm(
+        pending
+          ? t(
+              '取消这次预约？原来未完成的随访会保留在待办中。',
+              'Cancel the appointment? The outstanding call will stay open.',
+            )
+          : t(
+              '取消这次随访计划？已完成的随访记录会保留。',
+              'Cancel the appointment? Completed calls will be kept.',
+            ),
+      )
+    )
+      return;
+    cancelPlan(p, actor.name);
+    finish(t('已取消预约', 'Appointment cancelled'));
+  };
+
+  forms.staffFollow = (form, v) => {
+    const actor = signedInStaff(),
+      p = patient(form.dataset.id);
+    const result = v('contact'),
+      at = v('nextContact');
+    if (!actor || !eligible(p) || !['contacted', 'unreachable', 'incomplete'].includes(result)) return;
+    const done = result === 'contacted';
+    if (!validSlot(form, at, !done || !!v('nextNote'))) return;
+    const notes = v('notes');
+    if (!notes) return error(t('请填写通话记录。', 'Enter call notes.'), form.elements.notes);
+    const before = appointment(p);
+    const previousOwner = before && ownerOf(before.id);
+    const outcome = done
+      ? '已完成资料核对'
+      : result === 'unreachable'
+        ? '暂未联系到'
+        : '已联系，资料待补充';
+    const record = {
+      date: workTime(),
+      operator: actor.name,
+      result,
+      notes,
+      text: outcome + '。' + notes,
+      nextContact: at,
+      nextNote: at ? v('nextNote').slice(0, 500) : '',
+    };
+    p.setting = v('setting');
+    const nextId = applyCall(p, record);
+    if (nextId) {
+      const owner = staffMembers().find((m) => m.ref === previousOwner?.ref) || actor;
+      if (!previousOwner?.unresolved || done)
+        assignTask(state, { id: nextId, patientId: p.id }, owner, actor);
+    }
+    if (done && !before) trackHandled([{ id: record.taskId, patientId: p.id, category: 'contact' }], []);
+    finish(
+      at
+        ? t('已保存，下次联系 · ', 'Saved · Next contact ') + scheduledTime(at)
+        : t('随访已完成', 'Follow-up completed'),
+    );
+  };
+
+  function scheduleSummary(p) {
+    if (!eligible(p)) return '';
+    const slot = appointment(p);
+    const owner = slot && ownerOf(slot.id);
+    const late = slot?.at && dueBucket(slot.at) === 'late';
+    const caption =
+      p.followUp?.kind === 'callback'
+        ? t('预约回拨', 'Scheduled callback')
+        : t('下次随访', 'Next follow-up');
+    return `<section class="slot-overview">
+      <div>${ui.icon('calendar', 22)}<div><strong>${caption} · ${slot?.at ? h(scheduledTime(slot.at)) : t('暂未安排', 'Not scheduled')}</strong>
+       ${late ? tag(t('已逾期', 'Overdue'), 'warm') : ''}
+       ${owner?.name ? `<p>${t('负责人', 'Owner')} · ${h(owner.name)}${owner.unresolved ? t('（待确认）', ' (unconfirmed)') : ''}</p>` : ''}
+       ${slot?.note ? `<p>${h(slot.note)}</p>` : ''}</div></div>
+       ${btn('calendar', p.followUp ? t('修改计划', 'Edit plan') : t('安排随访', 'Schedule call'), action('schedule', p.id), 'soft')}
+    </section>`;
+  }
+  Object.assign(ui, { timeFields, scheduleSummary });
+}

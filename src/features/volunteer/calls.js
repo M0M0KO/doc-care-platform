@@ -1,3 +1,5 @@
+import { recordRef } from '../../core/records.js';
+import { eligible, applyCall, workTime, scheduledTime, validFuture } from '../staff/schedule.js';
 import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { state, demoWorkspace } from '../../data/store.js';
@@ -19,11 +21,16 @@ function createCalls({
   modal,
   choice,
   field,
+  input,
+  error,
   area,
   forms,
 }) {
   const canCall = (id) =>
-    getRole() === 'volunteer' && enabled(getRole()) && assignedIds(currentIssued()).includes(id);
+    getRole() === 'volunteer' &&
+    enabled(getRole()) &&
+    assignedIds(currentIssued()).includes(id) &&
+    eligible(state.patients.find((p) => p.id === id));
   const callResults = [
     ['contacted', 'ok', '已接通', 'Reached'],
     ['unreachable', 'phone', '未接通', 'No answer'],
@@ -33,13 +40,11 @@ function createCalls({
   const demoCalls = () => JSON.parse(sessionStorage.getItem(callKey) || '[]');
   function appendCall(p, r) {
     if (p.records.some((row) => row.callId === r.callId)) return;
-    p.records.push(r);
-    p.status = r.result === 'contacted' ? 'done' : 'pending';
-    if (r.result === 'contacted') p.lastFollowup = r.date;
+    applyCall(p, r);
   }
   function volunteerView() {
     const a = currentIssued(),
-      ids = assignedIds(a);
+      ids = assignedIds(a).filter((id) => eligible(state.patients.find((p) => p.id === id)));
     return `<section class="v-area v-stack"><header class="v-intro">${pic('call')}<div><h1>${t('我的电话随访', 'My follow-up calls')}</h1>
       <p>${h(a.sample ? sampleName(a) : a.alias)} · ${t('已分配', 'Assigned')} ${ids.length} ${t('位患者', 'patients')}</p></div></header>
       ${ids.length ? `<p class="v-note">${t('演示模式下不会拨出电话。请使用虚构内容练习记录随访。', 'Demo only. No calls are placed. Use fictional notes.')}</p>` : ''}
@@ -49,10 +54,10 @@ function createCalls({
             const p = state.patients.find((row) => row.id === id);
             const own = p.records.filter((r) => r.volunteerId === a.id).reverse();
             return `<article class="v-box v-stack"><div class="v-between"><div class="v-stack">
-          <h2>${h(patientOption(id))}</h2><p>${t('计划随访日期', 'Call due')} · ${h(p.due)}</p></div>
+          <h2>${h(patientOption(id))}</h2><p>${p.status === 'done' ? t('本轮随访已完成', 'Follow-up completed') : (p.followUp ? t('计划随访时间', 'Call due') : t('计划随访日期', 'Call due')) + ' · ' + h(scheduledTime(p.followUp?.at || p.due)) + (p.followUp ? t('（北京时间）', ' (UTC+8)') : '')}</p></div>
           <div class="v-row">${btn('phone', t('模拟拨打', 'Simulate call'), action('vol-call', id), 'solid')}
           ${btn('notes', t('记录随访', 'Log call'), action('vol-note', id), 'soft')}</div></div>
-          ${own.map((r) => `<div class="v-line"><strong>${h(r.date)} · ${h(t(...callResults.find((x) => x[0] === r.result).slice(2)))}</strong><p>${h(r.notes)}</p></div>`).join('')}
+          ${own.map((r) => `<div class="v-line"><strong>${h(scheduledTime(r.date) || r.date)} · ${h(t(...callResults.find((x) => x[0] === r.result).slice(2)))}</strong><p>${h(r.notes)}</p>${r.nextContact ? `<p>${t('回拨时间', 'Call back at')} · ${h(scheduledTime(r.nextContact))}</p>` : ''}</div>`).join('')}
         </article>`;
           })
           .join('') ||
@@ -79,11 +84,20 @@ function createCalls({
       <h2>${t('通话结果', 'Call result')}</h2>
       <div class="v-choices">${callResults.map(([key, art, cn, en]) => choice('result', key, art, t(cn, en))).join('')}</div>
       ${field(t('随访情况', 'Call notes'), area('notes', '', t('例如，家属希望明天下午再联系。', 'For example, call again tomorrow afternoon.')))}
+      <div id="vol-slot" hidden>${field(t('回拨时间（北京时间）', 'Call back at (UTC+8)'), input('nextContact', '', `type="datetime-local" disabled min="${workTime(Date.now() + 60000)}"`))}</div>
       </form>`,
       'vol-note',
       t('保存随访', 'Save call'),
     );
   };
+  document.addEventListener('change', (event) => {
+    if (!event.target.matches('#vol-note [name="result"]')) return;
+    const needsTime = event.target.value !== 'contacted';
+    const form = event.target.form;
+    form.querySelector('#vol-slot').hidden = !needsTime;
+    form.elements.nextContact.disabled = !needsTime;
+    form.elements.nextContact.required = needsTime;
+  });
   forms.volNote = (f, val) => {
     const id = f.dataset.id,
       result = val('result'),
@@ -91,15 +105,22 @@ function createCalls({
     if (f.id !== 'vol-note' || !canCall(id) || !item) return;
     const a = currentIssued(),
       p = state.patients.find((row) => row.id === id);
-    const now = new Date(),
-      notes = val('notes').slice(0, 2000);
+    const notes = val('notes').slice(0, 2000);
+    const nextContact = result === 'contacted' ? '' : val('nextContact');
+    if (result !== 'contacted' && !validFuture(nextContact))
+      return error(
+        t('请填写未来的回拨时间。', 'Choose a future callback time.'),
+        f.elements.nextContact,
+      );
     const r = {
-      callId: crypto.randomUUID(),
+      callId: recordRef(),
       volunteerId: a.id,
       patientId: id,
       result,
       notes,
-      date: new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10),
+      date: workTime(),
+      nextContact,
+      operator: a.sample ? sampleName(a) : a.alias,
       text:
         t('志愿者', 'Volunteer') +
         ' ' +

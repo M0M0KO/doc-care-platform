@@ -67,6 +67,7 @@ test('电话未接通仍在待办，已核对的通话只记一次，跨页筛�
     await row.locator('[data-ui="follow"]').click();
     await page.locator(`#followup-form label:has([value="${status}"])`).click();
     await page.locator('#followup-form [name="notes"]').fill(note);
+    if (status !== 'contacted') await page.locator('#followup-form [data-val="hour"]').click();
     await submit(page, 'followup-form');
   };
   await call('unreachable', '演示未接通');

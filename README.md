@@ -2,7 +2,7 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-第 51 版 · 中文 / English
+第 52 版 · 中文 / English
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
@@ -20,7 +20,17 @@ The `docs/` directory contains the static GitHub Pages release.
 - 在「电话随访」记录通话结果，在「家属求助」回复和办结请求，在「手表监测」核实提醒或查看佩戴记录。相同的手表提醒共用一条任务，完成后到「已处理记录」查看。
 - 在「资料管理」补充或导入资料，切到「综合报告」查看同一患者、同一日期的报告，按需进入「分析工具」核对资料准备情况。
 
-管理员在「智能体」查看各助手的职责，在「系统设置」调整本地提醒时间或连接模拟库。提醒时间适用于当前工作区，不在两站间同步。管理员预览工作台时只读。志愿者仍只能为已分配的患者记录电话随访。
+### 分工、随访与患者时间轴
+
+- 「今日待办」默认显示团队当天、已逾期和未定时的任务。用「我的待办」看本人负责的任务，用「待分配」认领。打开任务详情可转交给其他启用的工作人员或退回待分配。同一患者的不同任务分别指派。
+- 「电话随访」可按时间筛选，或从今日待办的「后续计划」查看明天及以后的电话。点「安排随访」设置患者、负责人、时间和要点。常规随访、回拨和补资料共用该患者当前一轮计划，手表提醒的回拨独立记录。所有时间按北京时间（UTC+8）处理。
+- 未接通或待补资料时需要填写下次联系时间。已核对后可同时安排下一轮，已完成的通话保留在「已处理记录」。在患者档案中可改约或取消预约，取消不会清除原来未完成的随访。
+- 在「患者管理」或任务详情打开「时间轴」，可按类型、日期和关键词查看这位患者不同资料日期的随访、检查报告、量表、家属求助与回复、手表、照护和分工。旧记录缺少日期时单独列在最后，筛选日期后不显示。
+- 新开的本地演示会话有林晓和周岚两名工作人员。可以在同一标签页切换两个演示账号体验交接。旧记录中只有姓名或原账号不可用的分工会提示确认。分工筛选不改变工作人员原本的访问范围。
+
+管理员在「智能体」查看各助手的职责，在「系统设置」调整本地提醒时间或连接模拟库。提醒时间适用于当前工作区，不在两站间同步。管理员预览工作台时只读。志愿者仅看到分配给自己的患者编号、随访时间和本人的通话记录，可以约回拨。
+
+连接同一模拟库后，随访计划、任务分工和通话记录随现有演示快照同步。新建账号与密码仍留在当前标签页。跨站体验交接请使用两边都有的演示工作人员账号。时间轴按当前可用记录生成，本地文件登记、原文件和本地账号不会随时间轴上传。
 
 ## 本地开发
 
@@ -66,12 +76,14 @@ npm run dev
 
 首次运行浏览器测试时，若本机没有 Google Chrome 或 Playwright Chromium，可先执行 `npx playwright install chromium`。
 
-- `npm run check` 依次执行静态检查、单元测试、两种构建和浏览器功能测试。测试覆盖四种身份、账号分配、待办与归档、家属回复、手表核实、资料与报告切换、旧记录读写、量表图表、筛选、模拟同步和离线打开。
+- `npm run check` 依次执行静态检查、单元测试、两种构建和浏览器功能测试。测试覆盖四种身份、账号分配、任务认领与转交、随访改约与归档、跨日期时间轴、家属回复、手表核实、资料与报告切换、旧记录读写、量表图表、筛选、模拟同步和离线打开。
 - `npm run test:visual` 重新构建后，在 1440px 和 390px 下对照 `docs/` 与新构建的文字、布局和截图。适用于要求界面保持一致的重构。截图不同时在 `test-results/` 中保留对照附件。
 - 单独排查可运行 `npm run lint`、`npm test`，或在两种构建完成后运行 `npm run test:e2e`。
 
 浏览器测试在本机子路径 `/doc-care-platform/` 下运行，使用隔离会话和模拟接口，不访问线上模拟库。请勿在前端代码、构建产物或测试中加入数据库管理密钥、真实账号或患者数据。
 
 ## Development
+
+Staff can claim or hand over individual tasks, schedule calls in China Standard Time (UTC+8), and filter a patient’s timeline across visits. Use the built-in staff profiles for cross-site demo assignments. Newly issued accounts exist only in the current tab.
 
 Run `npm ci` and `npm run dev` with Node.js 20.19+ (20.x) or 22.12+. The two entries are `index.html` and `try.html`. Edit modules in `src/`. Use `npm run check` to validate both builds and `npm run test:visual` to compare the UI with the current release. The web build goes to `dist/` and the self-contained pages to `offline/`. Neither command modifies the published files in `docs/`.

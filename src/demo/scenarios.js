@@ -1,3 +1,5 @@
+import { defaultStaffRef, secondStaffRef } from '../features/staff/ownership.js';
+import { quickTime, workTime, planCall } from '../features/staff/schedule.js';
 import { newCareId, companionNow } from '../core/records.js';
 import { demoWorkspace, state } from '../data/store.js';
 import { examples } from './patients.js';
@@ -86,11 +88,43 @@ function createScenarios({ t, patientExists, seedSeconds }) {
         details,
         type: '照护助手转人工',
         localCallback: true,
+        // These examples refer to the sample visit, not a submission by a signed-in family.
+        date: state.imaging.visits.find((visit) => visit.patientId === patientId)?.date || '',
         notes: quickTopic + ' · ' + details,
         status: '待处理',
         history: [],
         sampleQuestion: true,
       });
+    }
+    // Only new synthetic workspaces start with example assignments.
+    if (!CareCloud.active) {
+      const owner = (id, patientId, ref, name) => {
+        state.taskAssignments[id] ??= {
+          patientId,
+          staffRef: ref,
+          operator: name,
+          updatedAt: workTime(),
+        };
+      };
+      owner('FOLLOW-DOC-0001', 'DOC-0001', defaultStaffRef, '林晓');
+      owner('FOLLOW-DOC-0002', 'DOC-0002', secondStaffRef, '周岚');
+      owner('WEAR-S-012-1', 'DOC-0012', defaultStaffRef, '林晓');
+      for (const row of state.serviceRequests.filter((r) => r.sampleQuestion)) {
+        if (row.patientId === 'DOC-0001') owner(row.id, row.patientId, defaultStaffRef, '林晓');
+        if (row.patientId === 'DOC-0004') owner(row.id, row.patientId, secondStaffRef, '周岚');
+      }
+      const review = state.assessments.find((a) => a.sampleCheck && a.patientId === 'DOC-0002');
+      if (review) owner(review.id, review.patientId, defaultStaffRef, '林晓');
+      const p = state.patients.find((p) => p.id === 'DOC-0006');
+      if (p?.status === 'pending' && !p.followUp && p.records.length === 1) {
+        const id = planCall(p, {
+          at: quickTime('tomorrow'),
+          kind: 'callback',
+          note: t('家属希望上午联系，确认评估资料。', 'Family prefers a morning call about records.'),
+          operator: '周岚',
+        });
+        if (id) owner(id, p.id, secondStaffRef, '周岚');
+      }
     }
     state.sampleTasksAdded = true;
   }

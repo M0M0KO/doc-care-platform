@@ -1,4 +1,4 @@
-import { BASE_DATE } from '../../core/constants.js';
+import { eligible, scheduledTime, workTime } from '../staff/schedule.js';
 import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { state } from '../../data/store.js';
@@ -39,10 +39,11 @@ function registerForms(ui) {
   const statusCheck = (text) => hint(t(text, 'Record the outcome after the call.'));
   handlers.follow = (id) => {
     const p = state.patients.find((p) => p.id === id);
-    if (!staff() || !p) return;
+    if (!staff() || !eligible(p)) return;
     modal(
       `${staff() ? ui.patientOption(id) : id} · ${t('电话随访', 'Follow-up')}`,
-      `<form id="followup-form" data-id="${h(id)}" class="v-stack">
+      `<form id="followup-form" data-ui-form="staffFollow" data-id="${h(id)}" class="v-stack">
+      ${p.followUp ? `<p class="v-note">${t('本次预约', 'Appointment')} · ${h(scheduledTime(p.followUp.at))} ${h(p.followUp.note || '')}</p>` : ''}
       <h2>${t('电话结果如何？', 'What happened on the call?')}</h2>
       <div class="v-choices">${[
         ['contacted', 'ok', '已核对', 'Checked'],
@@ -51,7 +52,10 @@ function registerForms(ui) {
       ]
         .map(([value, art, cn, en]) => choice('contact', value, art, t(cn, en), 'required'))
         .join('')}</div>
-      ${setting(p)}${note('通话记录', 'Call notes')}${hint(t('未接通或待补资料的任务会保留。', 'No answer and missing records keep the task open.'))}
+      ${setting(p)}${note('通话记录', 'Call notes')}
+      ${ui.timeFields(t('下次联系时间', 'Next contact'), '', false)}
+      ${field(t('下次随访要点（选填）', 'Next call agenda (optional)'), input('nextNote', '', 'maxlength="500"'))}
+      ${hint(t('未接通或待补资料时，请安排下次联系时间。已核对后可另约下一次随访。', 'Set a time for unanswered calls or missing records. After a completed call, you can schedule a new one.'))}
       </form>`,
       'followup-form',
       t('保存结果', 'Save call'),
@@ -76,10 +80,10 @@ function registerForms(ui) {
       <section class="v-task-lead">${pic('watch')}<div><b>${h(a.deviceId)} · ${a.elapsed} min</b>
         <p>${t('缺测只提示联系，结局要另行核实。', 'A missed reading prompts a call. Verify the outcome separately.')}</p></div></section>
       ${response ? hint(`${t('家属反馈', 'Family reply')} · ${reason ? t(reason[1], reason[2]) : t('请联系我', 'Please call')} ${h(response.notes)}`) : ''}
-      ${a.contactRecords.length ? more(t('上次联系', 'Previous calls'), a.contactRecords.map((r) => `<p>${h(r.date)} · ${h(label(r.reason))} · ${h(r.operator)} · ${h(r.notes)}</p>`).join(''), false, 'phone') : ''}
+      ${a.contactRecords.length ? more(t('上次联系', 'Previous calls'), a.contactRecords.map((r) => `<p>${h(scheduledTime(r.date) || r.date)} · ${h(label(r.reason))} · ${h(r.operator)} · ${h(r.notes)}</p>`).join(''), false, 'phone') : ''}
       ${field(t('通话结果', 'Call result'), select('reason', reasons))}
       <div class="v-two">${person('工作人员', 'Staff member')}${person('联系人或来源', 'Contact or source', 'informant')}</div>
-      <div id="v-callback" hidden>${field(t('下次联系时间', 'Call back at'), input('nextContact', '', 'type="datetime-local"'))}</div>
+      <div id="v-callback" hidden>${ui.timeFields(t('下次联系时间', 'Call back at'), '', false)}</div>
       ${note('联系记录', 'Notes')}${statusCheck('请在通话结束后记录联系情况。')}</form>`,
       'care-contact-form',
       t('保存通话', 'Save call'),
@@ -95,6 +99,7 @@ function registerForms(ui) {
       document.getElementById('v-callback').hidden = !retry;
       const next = e.target.form.elements.nextContact;
       next.required = retry;
+      next.disabled = !retry;
       if (!retry) next.value = '';
     }
     if (
@@ -113,6 +118,7 @@ function registerForms(ui) {
   handlers.outcome = (id) => {
     const p = state.patients.find((p) => p.id === id);
     if (!staff() || !p) return;
+    const today = workTime().slice(0, 10);
     const modes = [
       ['unknown', '未核实', 'Unknown'],
       ['alive', '已核实存活', 'Confirmed alive'],
@@ -124,8 +130,8 @@ function registerForms(ui) {
       `<form id="outcome-record-form" class="v-stack">
       ${pid(id)}${hint(t('根据联系和证据填写。不能用手表数据推断结局。', 'Use contact records and evidence. Watch data alone cannot establish an outcome.'), true)}
       ${field(t('核实结果', 'Result'), select('vital', modes))}
-      <div class="v-two">${field(t('事件日期', 'Event date'), date('eventDate', '', `max="${BASE_DATE}"`))}
-        ${field(t('核实日期', 'Check date'), date('date', BASE_DATE, `max="${BASE_DATE}" required`))}</div>
+      <div class="v-two">${field(t('事件日期', 'Event date'), date('eventDate', '', `max="${today}"`))}
+        ${field(t('核实日期', 'Check date'), date('date', today, `max="${today}" required`))}</div>
       ${setting(p)}
       ${field(t('意识状态来源', 'Reported awareness'), `<select name="awareness">${opt('待专业评估', label('待专业评估'))}${['昏迷', 'UWS', 'MCS−', 'MCS＋', 'eMCS'].map((s) => opt('专业报告：' + s, t(`专业报告 · ${s}`, `Professional report · ${s === '昏迷' ? 'Coma' : s}`))).join('')}</select>`)}
       ${person('证据来源', 'Evidence source', 'source')}${person('核实人', 'Checked by')}${note('核实说明', 'Verification notes')}

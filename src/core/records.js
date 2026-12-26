@@ -5,4 +5,11 @@ function companionNow() {
   return new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false });
 }
 
-export { newCareId, companionNow };
+// Record references must also work at older HTTP bookmarks without crypto.randomUUID.
+function recordRef() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
+
+export { newCareId, companionNow, recordRef };

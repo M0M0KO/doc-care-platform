@@ -122,6 +122,26 @@ for (const width of [1440, 390]) {
             const redirected = ['budget', 'architecture', 'scope'].includes(route);
             await both((page) => navigate(page, route, redirected ? 'work-today' : route));
             await compare(route);
+            if (route === 'work-today') {
+              await both((page) => page.locator('[data-ui="task-scope"][data-val="mine"]').click());
+              await compare('我的待办');
+              await both((page) => page.locator('[data-ui="task"][data-val="FOLLOW-DOC-0001"]').click());
+              await compare('任务分配');
+              await both((page) => page.keyboard.press('Escape'));
+            }
+            if (route === 'work-patient') {
+              await both((page) => page.locator('[data-ui="case-tab"][data-val="timeline"]').click());
+              await compare('患者时间轴');
+            }
+            if (route === 'work-calls') {
+              await both((page) => page.getByRole('button', { name: '安排随访', exact: true }).click());
+              await both((page) =>
+                page.locator('#schedule-form [name="patient"]').selectOption('DOC-0001'),
+              );
+              await both((page) => page.locator('[data-ui="quick-slot"][data-val="tomorrow"]').click());
+              await compare('随访计划');
+              await both((page) => page.keyboard.press('Escape'));
+            }
             if (route === 'my-info') {
               for (const scale of ['CRS-R', 'SECONDs']) {
                 await both((page) =>

@@ -1,3 +1,4 @@
+import { scheduledTime } from './schedule.js';
 import { state } from '../../data/store.js';
 
 export function watchRows(devices, ui) {
@@ -42,7 +43,7 @@ export function watchRows(devices, ui) {
                 log
                   .map(
                     (e) =>
-                      `<p>${h(e.date)} · ${h(Object.hasOwn(events, e.type) ? t(...events[e.type]) : e.type)} · ${h(duration(e.minutes))}</p>`,
+                      `<p>${h(scheduledTime(e.date) || e.date)} · ${h(Object.hasOwn(events, e.type) ? t(...events[e.type]) : e.type)} · ${h(duration(e.minutes))}</p>`,
                   )
                   .join(''),
                 false,

@@ -1,3 +1,5 @@
+import { createTeam } from './team.js';
+import { dueBucket, taskTiming, workTime, scheduledTime } from './schedule.js';
 import { currentRoute } from '../../core/navigation.js';
 import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
@@ -13,15 +15,12 @@ export function registerQueues(ui) {
     t,
     staff,
     handlers,
-    forms,
     icon,
     pic,
     tile,
     action,
     btn,
     tag,
-    field,
-    input,
     intro,
     empty,
     more,
@@ -30,6 +29,7 @@ export function registerQueues(ui) {
     opt,
   } = ui;
   const { pageBar, search } = listTools(ui);
+  const { team, ownerTag, ownerOf, assignmentPanel, memberOptions } = createTeam(ui, view);
   const groups = {
     contact: ['打电话', 'Calls', 'call', 'butter'],
     review: ['核对资料', 'Review', 'folder', 'mint'],
@@ -74,7 +74,7 @@ export function registerQueues(ui) {
         title: alert.recovered
           ? t('读数已恢复，核对中断原因', 'Readings back · Check reason')
           : t('核实手表情况', 'Check watch use'),
-        why: `${signal} · ${alert.elapsed} min${alert.status === 'retry' ? ` · ${t('请回拨', 'Call back')} ${alert.nextContact || ''}` : ''}${alert.familyResponse ? ` · ${t('家属已反馈', 'Family replied')}` : ''}`,
+        why: `${signal} · ${alert.elapsed} min${alert.familyResponse ? ` · ${t('家属已反馈', 'Family replied')}` : ''}`,
         art: 'watch',
         do: 'contact',
         id: task.id,
@@ -86,10 +86,15 @@ export function registerQueues(ui) {
       incomplete: t('待补资料', 'Waiting for records'),
       retry: t('约好回拨', 'Call back arranged'),
     };
-    const due = p.status === 'overdue' ? t('已逾期', 'Overdue') : t('计划日期', 'Due');
+    const scheduled = p.followUp;
     return {
-      title: t('电话随访', 'Follow-up call'),
-      why: [Object.hasOwn(lastCall, result) && lastCall[result], due, p.due, label(p.setting)]
+      title:
+        scheduled?.kind === 'callback'
+          ? t('预约回拨', 'Call back')
+          : scheduled?.kind === 'records'
+            ? t('补资料随访', 'Follow up on records')
+            : t('电话随访', 'Follow-up call'),
+      why: [Object.hasOwn(lastCall, result) && lastCall[result], scheduled?.note, label(p.setting)]
         .filter(Boolean)
         .join(' · '),
       art: 'call',
@@ -111,17 +116,33 @@ export function registerQueues(ui) {
         ${btn(symbol, t(...quick[model.do]), action(model.do, model.id), primary)}
         ${btn('', t('查看详情', 'Details'), action('task', task.id), 'plain')}
       </div>`;
-    return btn(symbol, t('去处理', 'Open'), action('task', task.id), primary);
+    const open = btn(symbol, t('去处理', 'Open'), action('task', task.id), primary);
+    return !ownerOf(task.id).ref && ui.signedInStaff()
+      ? `<div class="v-row task-actions">${open}${btn('', t('认领', 'Claim'), action('claim', task.id), 'plain')}</div>`
+      : open;
+  }
+  function timingLine(task) {
+    const time = taskTiming(task, state);
+    if (!time?.at) return '';
+    const bucket = dueBucket(time.at);
+    const caption =
+      bucket === 'late'
+        ? t('已逾期', 'Overdue')
+        : bucket === 'today'
+          ? t('今天', 'Today')
+          : t('已预约', 'Scheduled');
+    const retry = time.kind === 'callback' && !task.id.startsWith('FOLLOW-');
+    return `<p class="task-time ${bucket}">${icon('time', 16)}${caption} · ${retry ? t('回拨 ', 'Call back ') : ''}${h(scheduledTime(time.at))}</p>`;
   }
   function taskRows(tasks) {
+    const members = ui.staffMembers();
     return tasks
       .map((task) => {
-        const m = taskModel(task),
-          assignment = state.taskAssignments[task.id];
-        return `<article class="v-task v-line">${pic(m.art)}
+        const m = taskModel(task);
+        return `<article class="v-task v-line" data-task-id="${h(task.id)}">${pic(m.art)}
         <div class="v-task-main"><div class="v-row"><strong>${h(ui.patientOption(task.patientId))}</strong>${task.priority === 0 ? tag(t('优先', 'Priority'), 'warm') : ''}
-          ${assignment ? tag(`${t('负责', 'Assigned')} · ${assignment.operator}`, 'quiet') : ''}</div>
-          <h3>${h(m.title)}</h3><p class="v-muted">${h(m.why)}</p></div>
+          ${ownerTag(task.id, members)}</div>
+          <h3>${h(m.title)}</h3>${timingLine(task)}<p class="v-muted">${h(m.why)}</p></div>
         ${taskActions(task, m)}</article>`;
       })
       .join('');
@@ -137,8 +158,9 @@ export function registerQueues(ui) {
       const scale = state.assessments.find((a) => a.id === id && a.reviewed);
       const alert = state.careAlerts.find((a) => a.id === id && a.status === 'closed');
       const patient = state.patients.find((p) => p.id === patientId);
-      const call =
-        id === 'FOLLOW-' + patientId && patient?.status === 'done' ? patient.records.at(-1) : null;
+      const call = id.startsWith('FOLLOW-')
+        ? patient?.records.findLast((r) => r.taskId === id && r.result === 'contacted')
+        : null;
       const outcome =
         id === 'OUTCOME-' + patientId &&
         state.outcomeRecords.findLast((o) => o.patientId === patientId && o.verified);
@@ -149,7 +171,13 @@ export function registerQueues(ui) {
         patientId,
         category,
         at: companionNow(),
-        operator: scale?.reviewer || last?.operator || call?.volunteerId || '',
+        operator:
+          scale?.reviewer ||
+          last?.operator ||
+          call?.operator ||
+          call?.volunteerId ||
+          ui.signedInStaff()?.name ||
+          '',
         owner: state.taskAssignments[id]?.operator || '',
         type: scale?.type || '',
         scaleDate: scale?.date || '',
@@ -221,21 +249,34 @@ export function registerQueues(ui) {
   };
   const views = new Map();
   function view(route) {
-    if (!views.has(route)) views.set(route, { filter: 'all', query: '', page: 1, size: 10 });
+    if (!views.has(route))
+      views.set(route, { filter: 'all', scope: 'team', when: 'all', query: '', page: 1, size: 10 });
     return views.get(route);
   }
 
   // 同一条手表电话任务可以从待办、电话随访或手表监测处理，始终使用原任务 ID。
   function queue(route) {
-    if (route === 'work-history') return historyRows();
-    const tasks = staffTasks();
-    if (route === 'work-calls') return tasks.filter((task) => task.category === 'contact');
-    if (route === 'work-requests') return tasks.filter((task) => task.category === 'service');
-    if (route === 'work-watch') {
-      const alerts = new Set(state.careAlerts.map((alert) => alert.id));
-      return tasks.filter((task) => alerts.has(task.id));
-    }
-    return tasks;
+    if (route === 'work-history') return { rows: historyRows(), bar: '' };
+    const now = workTime();
+    const alerts = new Set(state.careAlerts.map((a) => a.id));
+    const upcoming = [];
+    const tasks = staffTasks().filter((task) => {
+      if (route === 'work-calls') return task.category === 'contact';
+      if (route === 'work-requests') return task.category === 'service';
+      if (route === 'work-watch') return alerts.has(task.id);
+      if (dueBucket(taskTiming(task, state)?.at, now) !== 'later') return true;
+      upcoming.push(task);
+      return false;
+    });
+    const order = (task) => {
+      const at = taskTiming(task, state)?.at;
+      if (task.priority === 0 && (!at || at <= now)) return '0' + (at || '');
+      if (!at) return '4';
+      const key = dueBucket(at, now);
+      return (key === 'late' ? '1' : key === 'later' ? '5' : at.length === 10 ? '3' : '2') + at;
+    };
+    tasks.sort((a, b) => order(a).localeCompare(order(b)));
+    return team(tasks, route, upcoming);
   }
   function bucket(route, task) {
     if (route === 'work-calls') return task.id.startsWith('FOLLOW-') ? 'regular' : 'watch';
@@ -299,15 +340,26 @@ export function registerQueues(ui) {
     const q = query.trim().toLowerCase();
     const devices = route === 'work-watch' && filter === 'devices';
     const completed = route === 'work-history';
-    const rows = devices ? state.devices : (tasks ?? queue(route));
+    const rows = devices ? state.devices : (tasks ?? queue(route).rows);
     const matches = rows.filter((task) => {
       if (!devices && filter !== 'all' && bucket(route, task) !== filter) return false;
+      if (route === 'work-calls' && stateView.when !== 'all') {
+        const timing = taskTiming(task, state);
+        if (
+          stateView.when === 'callback'
+            ? timing?.kind !== 'callback'
+            : stateView.when === 'today'
+              ? timing?.at?.slice(0, 10) !== workTime().slice(0, 10)
+              : dueBucket(timing?.at) !== stateView.when
+        )
+          return false;
+      }
       if (!q || ui.patientMatches(task.patientId, q)) return true;
       if (devices) return task.id.toLowerCase().includes(q);
       const m = completed ? doneModel(task) : taskModel(task);
       const text = completed
         ? [m.title, m.detail, task.operator, task.owner]
-        : [m.title, m.why, task.title, state.taskAssignments[task.id]?.operator];
+        : [m.title, m.why, task.title, ownerOf(task.id).name, taskTiming(task, state)?.at];
       return text.join(' ').toLowerCase().includes(q);
     });
     const page = Math.max(1, Math.min(stateView.page, Math.ceil(matches.length / size)));
@@ -316,12 +368,21 @@ export function registerQueues(ui) {
     let html = '';
     if (!matches.length) {
       const [art, cn, en] = pages[route];
-      if (q || (filter !== 'all' && !devices)) {
+      if (q || stateView.when !== 'all' || (filter !== 'all' && !devices)) {
         html = empty(
           'search',
           t('没有匹配的记录', 'No matching records'),
           '',
           btn('search', t('重置筛选', 'Reset filters'), action('clear-tasks')),
+        );
+      } else if (stateView.scope !== 'team' && !devices) {
+        html = empty(
+          'notes',
+          stateView.scope === 'mine'
+            ? t('我没有待办事项', 'No tasks assigned to me')
+            : t('没有待分配的任务', 'No unassigned tasks'),
+          '',
+          btn('staff', t('查看团队待办', 'Show team tasks'), action('task-scope', 'team')),
         );
       } else if (devices) {
         html = empty('watch', t('尚未关联手表', 'No watches linked'));
@@ -347,10 +408,48 @@ export function registerQueues(ui) {
     }
     return { html, count: t(`共 ${matches.length} 条`, `${matches.length} results`) };
   }
+  // Only redraw when a date crosses a queue boundary. Leave an open dialog or
+  // an active search field alone, including when coming back from another tab.
+  let lastMinute = '';
+  function refreshTimes() {
+    const route = currentRoute();
+    if (
+      document.hidden ||
+      dialog.open ||
+      !['work-today', 'work-calls', 'work-watch'].includes(route) ||
+      !ui.signedInStaff()
+    )
+      return;
+    const now = workTime();
+    if (
+      now === lastMinute ||
+      document.querySelector(
+        '.family-profile[open], #main details[open], #main input:focus, #main select:focus',
+      )
+    )
+      return;
+    const changed =
+      lastMinute.slice(0, 10) !== now.slice(0, 10) ||
+      staffTasks().some((task) => {
+        const at = taskTiming(task, state)?.at;
+        return (
+          at && (dueBucket(at, lastMinute) !== dueBucket(at, now) || (at > lastMinute && at <= now))
+        );
+      });
+    lastMinute = now;
+    if (changed) legacyHooks.render();
+  }
+  window.setInterval(refreshTimes, 15000);
+  document.addEventListener('visibilitychange', refreshTimes);
+  window.addEventListener('focus', refreshTimes);
+
   function renderQueue(route) {
+    lastMinute = workTime();
     const { filter, query, size } = view(route);
-    const tasks = queue(route);
-    const priority = tasks.filter((task) => task.priority === 0).length;
+    const { rows: tasks, bar } = queue(route);
+    const priority = tasks.filter(
+      (task) => task.priority === 0 && dueBucket(taskTiming(task, state)?.at) !== 'later',
+    ).length;
     const heading =
       route === 'work-today'
         ? `<div class="v-between"><h1>${t('今日待办', 'Today’s tasks')}</h1>${
@@ -361,9 +460,11 @@ export function registerQueues(ui) {
         : intro(
             route,
             pages[route][0],
-            route === 'work-watch' && state.devices.length
-              ? btn('edit', t('记录佩戴', 'Log wear'), action('simulate'), 'soft')
-              : '',
+            route === 'work-calls'
+              ? btn('plus', t('安排随访', 'Schedule call'), action('schedule'), 'solid')
+              : route === 'work-watch' && state.devices.length
+                ? btn('edit', t('记录佩戴', 'Log wear'), action('simulate'), 'soft')
+                : '',
           );
     const { html, count } = results(route, tasks);
     const clear =
@@ -379,10 +480,22 @@ export function registerQueues(ui) {
       route === 'work-watch' && filter === 'devices'
         ? t('搜患者姓名、编号或手表编号', 'Search by name, ID or watch')
         : t('搜姓名、编号、任务或负责人', 'Search name, ID, task or staff');
-    return `${heading}${filters(route, tasks, filter)}
+    const timeFilter =
+      route === 'work-calls'
+        ? `<label class="queue-size">${t('时间', 'Due')}<select id="call-when">${[
+            ['all', '全部时间', 'Any time'],
+            ['late', '已逾期', 'Overdue'],
+            ['today', '今天', 'Today'],
+            ['later', '后续计划', 'Upcoming'],
+            ['callback', '待回拨', 'Callbacks'],
+          ]
+            .map(([k, cn, en]) => opt(k, t(cn, en), view(route).when))
+            .join('')}</select></label>`
+        : '';
+    return `${heading}${bar}${filters(route, tasks, filter)}
       <section class="v-box v-stack">
         <div class="v-between v-tools">
-          ${clear}<span role="status" id="v-count">${count}</span>
+          ${clear}${timeFilter}<span role="status" id="v-count">${count}</span>
           <label class="queue-size">${t('每页', 'Per page')}<select id="task-size">${[5, 10, 20].map((n) => opt(n, n, size)).join('')}</select></label>
           ${search('v-task-search', query, placeholder)}
         </div>
@@ -410,6 +523,7 @@ export function registerQueues(ui) {
     const current = view(currentRoute());
     current.query = '';
     if (current.filter !== 'devices') current.filter = 'all';
+    current.when = 'all';
     current.page = 1;
     legacyHooks.render();
   };
@@ -424,6 +538,11 @@ export function registerQueues(ui) {
     updateTasks();
   });
   document.addEventListener('change', (e) => {
+    if (e.target.id === 'call-when') {
+      Object.assign(view('work-calls'), { when: e.target.value, page: 1 });
+      updateTasks();
+      return;
+    }
     if (e.target.id !== 'task-size' || ![5, 10, 20].includes(+e.target.value)) return;
     Object.assign(view(currentRoute()), { size: +e.target.value, page: 1 });
     updateTasks();
@@ -432,8 +551,7 @@ export function registerQueues(ui) {
     if (!staff()) return;
     const task = staffTasks().find((x) => x.id === id);
     if (!task) return;
-    const m = taskModel(task),
-      assignment = state.taskAssignments[id];
+    const m = taskModel(task);
     const title =
       task.category === 'contact'
         ? t('记通话结果', 'Log call')
@@ -443,23 +561,12 @@ export function registerQueues(ui) {
     legacyHooks.openDialog(
       h(ui.patientOption(task.patientId)),
       `<div class="v-area v-stack">
-      <section class="v-task-lead">${pic(m.art)}<div><h2>${h(m.title)}</h2><p>${h(m.why)}</p></div></section>
-      <div class="v-row">${btn(task.category === 'contact' ? 'phone' : 'notes', title, action(m.do, m.id), 'solid')}${btn('folder', t('看档案', 'Open file'), action('patient', task.patientId))}</div>
-      <form id="v-assign" data-ui-form="assign" data-id="${h(id)}" class="v-stack">
-        ${field(t('谁负责？（选填）', 'Who is handling it? (optional)'), input('operator', assignment?.operator, 'required maxlength="80"'))}
-        <div class="v-between">${btn('person', t('保存负责人', 'Assign'), action('assign'), 'soft')}<span id="v-assigned" role="status">${assignment ? t('已分配，仍待处理', 'Assigned · Still open') : ''}</span></div>
-      </form></div>`,
+      <section class="v-task-lead">${pic(m.art)}<div><h2>${h(m.title)}</h2>${timingLine(task)}<p>${h(m.why)}</p></div></section>
+      <div class="v-row">${btn(task.category === 'contact' ? 'phone' : 'notes', title, action(m.do, m.id), 'solid')}${btn('folder', t('看档案', 'Open file'), action('patient', task.patientId))}${btn('time', t('时间轴', 'Timeline'), action('timeline-open', task.patientId), 'soft')}</div>
+      ${m.do === 'follow' ? btn('calendar', t('安排或修改随访', 'Schedule or reschedule'), action('schedule', task.patientId), 'soft') : ''}
+      ${assignmentPanel(task)}</div>`,
     );
     dialog.querySelector('.dialog-header button').setAttribute('aria-label', t('关闭', 'Close'));
   };
-  handlers.assign = () => document.getElementById('v-assign')?.requestSubmit();
-  forms.assign = (f, v) => {
-    if (!staff() || !staffTasks().some((a) => a.id === f.dataset.id) || !v('operator')) return;
-    state.taskAssignments[f.dataset.id] = { operator: v('operator'), updatedAt: companionNow() };
-    legacyHooks.save();
-    legacyHooks.render();
-    document.getElementById('v-assigned').textContent = t('已分配，仍待处理', 'Assigned · Still open');
-  };
-
-  return { taskRows, trackHandled, resetQueues: () => views.clear() };
+  return { taskRows, trackHandled, memberOptions, ownerOf, resetQueues: () => views.clear() };
 }

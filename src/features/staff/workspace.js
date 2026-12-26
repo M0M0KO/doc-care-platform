@@ -1,3 +1,6 @@
+import { createTimeline } from './timeline.js';
+import { registerFollowups } from './followups.js';
+import { eligible, followStatus, scheduledTime } from './schedule.js';
 import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { listTools } from './lists.js';
@@ -41,7 +44,10 @@ function registerStaff(ui) {
     registry,
     outcomeName,
   } = ui;
-  const { taskRows, trackHandled, resetQueues } = registerQueues(ui);
+  const { timeline, resetTimeline } = createTimeline(ui);
+  const queues = registerQueues(ui);
+  const { taskRows, trackHandled, resetQueues } = queues;
+  registerFollowups(ui, queues);
   const { pageBar, search } = listTools(ui);
   let pq = '',
     pp = 1;
@@ -60,6 +66,7 @@ function registerStaff(ui) {
   const locationName = (key) =>
     ['discharge', 'transfer', 'inpatient'].includes(key) ? stageTitle(key) : label(key);
   const statuses = {
+    paused: ['随访暂停', 'On hold'],
     overdue: ['已逾期', 'Overdue'],
     pending: ['待随访', 'Pending'],
     done: ['已随访', 'Completed'],
@@ -109,7 +116,7 @@ function registerStaff(ui) {
       (p) =>
         (!q || ui.patientMatches(p.id, q)) &&
         (!locationFilter || locationOf(p) === locationFilter) &&
-        (!statusFilter || p.status === statusFilter) &&
+        (!statusFilter || followStatus(p) === statusFilter) &&
         (!taskFilter || counts.has(p.id) === (taskFilter === 'yes')),
     );
     pp = Math.max(1, Math.min(pp, Math.ceil(list.length / perPage)));
@@ -122,8 +129,8 @@ function registerStaff(ui) {
             .map((p) => {
               const count = counts.get(p.id) || 0;
               return `<div class="v-line v-task">${pic('folder')}<div class="v-task-main"><div class="v-row"><strong>${h(ui.patientOption(p.id))}</strong>${count ? tag(t(`${count} 条待办`, `${count} open`), 'warm') : ''}</div>
-        <p>${h(label(p.sex))} · ${h(p.age)} ${t('岁', 'years')} · ${h(locationName(locationOf(p)))} · ${h(statuses[p.status] ? t(...statuses[p.status]) : label(p.status))}</p></div>
-        ${btn('folder', t('打开档案', 'Open file'), action('patient', p.id), 'soft')}${ui.admin() ? ui.reviewButton('family', p.id, '查看家属端', 'Family view', 'family') : ''}</div>`;
+        <p>${h(label(p.sex))} · ${h(p.age)} ${t('岁', 'years')} · ${h(locationName(locationOf(p)))} · ${h(t(...statuses[followStatus(p)]))}</p></div>
+        <div class="v-row task-actions">${btn('folder', t('打开档案', 'Open file'), action('patient', p.id), 'soft')}${btn('time', t('时间轴', 'Timeline'), action('timeline-open', p.id), 'plain')}${ui.admin() ? ui.reviewButton('family', p.id, '查看家属端', 'Family view', 'family') : ''}</div></div>`;
             })
             .join('')
         : empty(
@@ -148,9 +155,16 @@ function registerStaff(ui) {
     updatePatients();
     document.getElementById('v-patient-search')?.scrollIntoView({ block: 'nearest' });
   };
+  handlers['timeline-open'] = (id) => {
+    if (!staff() || !state.patients.some((p) => p.id === id)) return;
+    if (dialog.open) dialog.close();
+    resetTimeline();
+    openStaffPatient(id, 'timeline');
+  };
   handlers.patient = (id) => {
     if (!staff() || !state.patients.some((p) => p.id === id)) return;
     if (dialog.open) dialog.close();
+    resetTimeline();
     openStaffPatient(id);
   };
   register(
@@ -179,7 +193,7 @@ function registerStaff(ui) {
     const p = c.patient;
     return more(
       t('随访和结局', 'Calls and outcomes'),
-      `<div class="v-row">${btn('phone', t('电话随访', 'Log call'), action('follow', p.id))}${btn('notes', t('记录结局', 'Check outcome'), action('outcome', p.id))}</div>
+      `<div class="v-row">${eligible(p) ? btn('phone', t('电话随访', 'Log call'), action('follow', p.id)) : ''}${btn('notes', t('记录结局', 'Check outcome'), action('outcome', p.id))}</div>
       ${state.outcomeRecords
         .filter((o) => o.patientId === p.id)
         .reverse()
@@ -193,7 +207,7 @@ function registerStaff(ui) {
         .reverse()
         .map(
           (r) =>
-            `<p>${h(r.date)} · ${h(
+            `<p>${h(scheduledTime(r.date) || r.date)} · ${h(
               t(
                 r.text.replace('演示档案', '档案'),
                 label(r.text)
@@ -208,7 +222,7 @@ function registerStaff(ui) {
       ${state.careAlerts
         .filter((a) => a.patientId === p.id)
         .flatMap((a) => a.contactRecords)
-        .map((r) => `<p>${h(r.date)} · ${h(label(r.reason))} · ${h(r.operator)} · ${h(r.notes)}</p>`)
+        .map((r) => `<p>${h(scheduledTime(r.date) || r.date)} · ${h(label(r.reason))} · ${h(r.operator)} · ${h(r.notes)}</p>`)
         .join('')}`,
       false,
       'phone',
@@ -236,6 +250,7 @@ function registerStaff(ui) {
     return `${intro('work-patient', 'folder', stageButton(p.id), ui.patientOption(p.id))}
       <div class="v-tabs" role="group" aria-label="${t('档案分区', 'File sections')}">${[
         ['overview', 'person', '概况', 'Overview'],
+        ['timeline', 'time', '时间轴', 'Timeline'],
         ['data', 'camera', '补资料', 'Records'],
         ['report', 'file', '报告', 'Report'],
       ]
@@ -248,17 +263,20 @@ function registerStaff(ui) {
           ),
         )
         .join('')}</div>
-      ${visits(c)}
+      ${tab === 'timeline' ? '' : visits(c)}
       ${
-        tab === 'data'
-          ? recordPanel(c)
-          : tab === 'report'
-            ? `${reportPanel(c)}${btn('edit', t('补充资料', 'Add records'), action('case-tab', 'data'), 'soft')}`
-            : `<section class="v-box v-stack"><div class="v-between"><h2>${h(label(p.sex))} · ${p.age} ${t('岁', 'years')} · ${h(label(p.setting))}</h2>${tag(outcomeName(p.vitalStatus), 'quiet')}</div>
+        tab === 'timeline'
+          ? timeline(p)
+          : tab === 'data'
+            ? recordPanel(c)
+            : tab === 'report'
+              ? `${reportPanel(c)}${btn('edit', t('补充资料', 'Add records'), action('case-tab', 'data'), 'soft')}`
+              : `<section class="v-box v-stack"><div class="v-between"><h2>${h(label(p.sex))} · ${p.age} ${t('岁', 'years')} · ${h(label(p.setting))}</h2>${tag(outcomeName(p.vitalStatus), 'quiet')}</div>
           ${j.source ? `<p>${h(stageTitle(j.stage))} · ${h(t(j.source, label(j.source).replace(/^工作人员登记：/, 'Staff · ')))}</p>` : ''}
           ${j.contact ? `<p>${t('交接联系人', 'Handover contact')} · ${h(j.contact)}</p>` : ''}
           ${j.notes ? `<p>${h(j.notes)}</p>` : ''}
-          <div class="v-row">${btn('phone', t('电话随访', 'Log call'), action('follow', p.id), 'solid')}${btn('calendar', t('出院交接', 'Handover'), action('journey', p.id))}${btn('plus', t('安排照护', 'Care plan'), action('plan'))}</div></section>
+          <div class="v-row">${eligible(p) ? btn('phone', t('电话随访', 'Log call'), action('follow', p.id), 'solid') : ''}${btn('calendar', t('出院交接', 'Handover'), action('journey', p.id))}${btn('plus', t('安排照护', 'Care plan'), action('plan'))}</div></section>
+          ${ui.scheduleSummary(p)}
           ${c.tasks.length ? `<div class="v-box v-stack"><h2>${t('待办', 'Tasks')}</h2>${taskRows(c.tasks)}</div>` : ''}
           ${plans(p.id)}${recent(p.id)}${history(c)}
           ${c.device ? `<div class="v-box v-between"><div class="v-task-lead">${pic('watch')}<div><b>${h(c.device.id)}</b><p>${c.device.wear.skinTemperature === null ? t('没有读数', 'No reading') : `${t('贴肤温度', 'Skin temperature')} · ${c.device.wear.skinTemperature} °C`}</p></div></div>${btn('watch', t('记录佩戴', 'Log wear'), action('simulate', c.device.id))}</div>` : ''}`
@@ -297,6 +315,7 @@ function registerStaff(ui) {
   const resetFilters = () => {
     resetPatients();
     resetQueues();
+    resetTimeline();
   };
   Object.assign(ui, { trackHandled, settings, resetFilters });
 }

@@ -30,6 +30,10 @@ export function installAccessGuards({
     'clear-tasks',
     'tasks-page',
     'task',
+    'timeline-filter',
+    'timeline-more',
+    'timeline-reset',
+    'timeline-open',
     'patient',
     'patients-page',
     'all-patients',
@@ -57,7 +61,7 @@ export function installAccessGuards({
     'help-topic',
   ]);
   const browseFields =
-    '.patient-filters select,#review-section,#task-size,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit';
+    '.patient-filters select,#timeline-search,#timeline-start,#timeline-end,#call-when,#review-section,#task-size,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit';
   function lockView(root) {
     if (!reviewing()) return;
     root.querySelectorAll('input,textarea,select,button').forEach((el) => {

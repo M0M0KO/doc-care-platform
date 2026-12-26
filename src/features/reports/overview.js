@@ -403,8 +403,14 @@ function registerReports(ui) {
       result.reused ? t('已打开原报告', 'Opened saved report') : t('已生成报告', 'Report ready'),
     );
   };
+  // The patient timeline can open an earlier visit without changing the selected visit.
+  function selectedReport(id) {
+    const c = ctx();
+    const records = staff() ? state.informationReports : c.reports;
+    return records.find((r) => r.id === id && r.patientId === c.patient.id);
+  }
   handlers['old-report'] = (id) => {
-    const r = ctx().reports.find((r) => r.id === id);
+    const r = selectedReport(id);
     if (!r) return;
     modal(
       version(r),
@@ -415,7 +421,7 @@ function registerReports(ui) {
     );
   };
   handlers.export = (id) => {
-    const r = ctx().reports.find((r) => r.id === id);
+    const r = selectedReport(id);
     if (!r) return;
     const html = `<!doctype html><html lang="${t('zh-CN', 'en')}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${h(staff() ? ui.patientOption(r.patientId) : ui.displayName())} · ${version(r)}</title><style>body{font:17px/1.7 system-ui,sans-serif;max-width:800px;margin:2rem auto;padding:0 1.2rem;color:#163c39}h2{margin:0}svg,.v-art,.v-graphic{display:none}summary{font-weight:700;color:#116859}details,.v-hint{margin:1rem 0;border-top:1px solid #cadeda;padding-top:.8rem}.v-summary span,.v-tag{display:inline-block;padding:.3rem .55rem;background:#e4f4ed;margin:.3rem;border-radius:8px}.v-source p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}.v-source{margin:1rem 0}.v-muted{color:#516c68;font-size:15px}</style></head><body>${reportContent(r, true)}</body></html>`;
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })),
@@ -434,9 +440,12 @@ function registerReports(ui) {
     const latest = new Map();
     for (const r of state.informationReports) latest.set(`${r.patientId}:${r.visitId}`, r);
     const library = `      ${latest.size ? more(t('报告列表', 'Report library'), (demoWorkspace ? [...latest.values()].sort((a, b) => a.patientId.localeCompare(b.patientId)) : Array.from(latest.values()).reverse()).map((r) => `<div class="v-line v-between"><span>${h(staff() ? ui.patientOption(r.patientId) : ui.displayName())} · ${h(r.referenceDate)} · ${version(r)}${overview(r, true)}</span>${btn('file', t('打开', 'Open'), action('report-pick', r.id))}</div>`).join(''), ui.admin(), 'folder') : ''}`;
-    return `${intro('work-reports', 'report',
+    return `${intro(
+      'work-reports',
+      'report',
       btn('chart', t('分析工具', 'Analysis tools'), go('work-integrations')) +
-      btn('camera', t('补充资料', 'Add records'), go('work-records'), 'soft'))}
+        btn('camera', t('补充资料', 'Add records'), go('work-records'), 'soft'),
+    )}
       ${ui.admin() ? library : ''}
       ${visits(c, true)}
       <section class="v-stack" id="v-report-result">${reportPanel(c)}</section>

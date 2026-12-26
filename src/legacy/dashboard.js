@@ -1,3 +1,4 @@
+import { workTime } from '../features/staff/schedule.js';
 import { BASE_DATE } from '../core/constants.js';
 import { escapeHtml, main, dialog } from '../core/dom.js';
 import { legacyHooks } from '../core/hooks.js';
@@ -572,6 +573,7 @@ document.addEventListener('submit', (event) => {
     return;
   }
   if (form.id === 'new-patient-form') {
+    const now = workTime();
     const nextNumber = Math.max(0, ...state.patients.map((patient) => Number(patient.id.slice(4)))) + 1;
     const id = `DOC-${String(nextNumber).padStart(4, '0')}`;
     const notes = String(data.get('notes')).trim();
@@ -584,13 +586,13 @@ document.addEventListener('submit', (event) => {
       sex: String(data.get('sex')),
       source: String(data.get('source')),
       setting: String(data.get('setting')),
-      enrolled: BASE_DATE,
+      enrolled: now.slice(0, 10),
       lastFollowup: '尚未随访',
-      due: BASE_DATE,
+      due: now.slice(0, 10),
       status: 'pending',
       device: '',
       notes,
-      records: [{ date: BASE_DATE, text: `演示档案登记${notes ? `，备注：${notes}` : ''}` }],
+      records: [{ date: now, text: `演示档案登记${notes ? `，备注：${notes}` : ''}` }],
     });
     legacyHooks.save();
     dialog.close();
@@ -598,7 +600,7 @@ document.addEventListener('submit', (event) => {
     legacyHooks.toast(`已登记 ${id}`);
     return;
   }
-  if (form.id === 'followup-form') {
+  if (form.id === 'followup-form' && !form.dataset.uiForm) {
     const patient = state.patients.find((item) => item.id === form.dataset.id);
     const contact = String(data.get('contact'));
     patient.setting = String(data.get('setting'));

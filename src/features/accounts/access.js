@@ -1,3 +1,5 @@
+import { recordRef } from '../../core/records.js';
+import { defaultStaffRef, secondStaffRef } from '../staff/ownership.js';
 import { installAccessGuards } from './guards.js';
 import { createReview } from './review.js';
 import { startRoute, canAccessRoute, isFamilyRoute, isManagementRoute } from './routes.js';
@@ -112,9 +114,18 @@ function createAccess(ui) {
   const displayName = () => patientLabel(currentId());
   const patientExists = (id) => state.patients.some((p) => p.id === id);
   function adminLinks() {
-    return `<div class="v-tiles admin-links">${adminSections.map(([id, cn, en, art, tone]) =>
-      tile(art, cn, en, action('admin-view', id), tone, id === 'patients' ? tag(String(state.patients.length)) : ''),
-    ).join('')}</div>`;
+    return `<div class="v-tiles admin-links">${adminSections
+      .map(([id, cn, en, art, tone]) =>
+        tile(
+          art,
+          cn,
+          en,
+          action('admin-view', id),
+          tone,
+          id === 'patients' ? tag(String(state.patients.length)) : '',
+        ),
+      )
+      .join('')}</div>`;
   }
   const allowed = (route) => canAccessRoute(role, route, routes);
   function enter(id, issuedId = '') {
@@ -187,6 +198,7 @@ function createAccess(ui) {
     ...examples
       .slice(1)
       .map((e, i) => ({ id: 'family0' + (i + 2), role: 'family', patient: e.patient })),
+    { id: 'staff02', role: 'staff', patient: '', staffRef: secondStaffRef },
     { id: 'volunteer', role: 'volunteer', patient: '', assigned: ['DOC-0001', 'DOC-0002'] },
   ].map((a) => ({ ...a, code: '123456', on: true, demo: true, sample: true }));
   const issued = () => {
@@ -201,7 +213,12 @@ function createAccess(ui) {
     ];
   };
   const volunteer = (a) => a?.role === 'volunteer';
-  const sampleName = (a) => (volunteer(a) ? t('许安', 'An Xu') : patientLabel(a.patient));
+  const sampleName = (a) =>
+    a.role === 'staff'
+      ? t('周岚', 'Lan Zhou')
+      : volunteer(a)
+        ? t('许安', 'An Xu')
+        : patientLabel(a.patient);
   let accountFilter = 'all';
   handlers['account-filter'] = (id) => {
     if (!canIssue() || !['all', 'family', 'staff', 'volunteer'].includes(id)) return;
@@ -240,6 +257,30 @@ function createAccess(ui) {
   }
   const myAccounts = () => issued().filter((a) => a.demo === demoWorkspace);
   const currentIssued = () => myAccounts().find((a) => a.id === sessionStorage.getItem(activeKey));
+  // Assignment references are opaque. Account IDs and passwords never enter the clinical snapshot.
+  function staffRef(account) {
+    if (account.staffRef) return account.staffRef;
+    const key = 'care.staff-ref.' + account.id;
+    if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, recordRef());
+    return sessionStorage.getItem(key);
+  }
+  function staffMembers() {
+    if (!['staff', 'admin'].includes(role)) return [];
+    const people = myAccounts()
+      .filter((a) => a.on && a.role === 'staff')
+      .map((a) => ({
+        ref: staffRef(a),
+        name: a.sample ? sampleName(a) : a.alias,
+      }));
+    if (policy().staff !== false) people.unshift({ ref: defaultStaffRef, name: accountName('staff') });
+    return people;
+  }
+  function signedInStaff() {
+    if (role !== 'staff' || !enabled(role)) return null;
+    const account = currentIssued();
+    const ref = account ? staffRef(account) : defaultStaffRef;
+    return staffMembers().find((m) => m.ref === ref) || null;
+  }
   const familyId = () => currentIssued()?.patient || 'DOC-0001';
   const canIssue = () => admin() && currentRoute() === 'account-settings';
   const saveIssued = (rows) =>
@@ -356,6 +397,7 @@ function createAccess(ui) {
       id,
       code: demoNumber(),
       role: kind,
+      ...(kind === 'staff' ? { staffRef: recordRef() } : {}),
       assigned: kind === 'volunteer' ? readAssigned(f) : [],
       patient,
       alias,
@@ -561,6 +603,8 @@ function createAccess(ui) {
     login,
     volunteer,
     currentIssued,
+    staffMembers,
+    signedInStaff,
     familyId,
     demoCalls,
     appendCall,
