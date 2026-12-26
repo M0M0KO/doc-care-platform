@@ -33,7 +33,7 @@ export function quickTime(option, now = Date.now()) {
 export const scheduledTime = (at) => timelineStamp(at).replace('T', ' ');
 export const followId = (p) => p.followUp?.id || p.followTaskId || 'FOLLOW-' + p.id;
 export const eligible = (p) =>
-  p && p.vitalStatus !== 'deceased-verified' && p.vitalStatus !== 'death-reported';
+  p && !p.archivedAt && p.vitalStatus !== 'deceased-verified' && p.vitalStatus !== 'death-reported';
 
 // v53 wrote the same kind for missed calls and agreed callbacks. Only the
 // matching, automatically logged missed attempt changes the meaning of an old slot.
@@ -146,6 +146,7 @@ export function cancelPlan(p, operator, now = workTime()) {
   p.status = original?.status || 'pending';
   if (original) p.due = original.due;
   delete p.followUp;
+  delete p.recurrence;
 }
 
 export function applyCall(p, record) {

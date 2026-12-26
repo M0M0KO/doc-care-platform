@@ -8,6 +8,9 @@ import { taskOwner } from '../staff/ownership.js';
 import { taskName } from './dispatch.js';
 import { awaitingReply } from './requests.js';
 import { waitingContact } from './work.js';
+import { onLeave } from './admin-ops.js';
+import { registerBatch } from './admin-ops-batch.js';
+import { registerAdminOps } from './admin-ops-view.js';
 
 export function registerManagement(ui) {
   const {
@@ -44,12 +47,13 @@ export function registerManagement(ui) {
     ['calls', '电话随访', 'Calls'],
   ];
   const modes = [
-    ['all', '全部状态', 'All statuses'],
+    ['all', '全部在管', 'All active'],
     ['pending', '待随访', 'Pending'],
     ['overdue', '已逾期', 'Overdue'],
     ['review', '待审核', 'Under review'],
     ['done', '本轮完成', 'Completed'],
     ['paused', '已暂停', 'Paused'],
+    ['archived', '已归档', 'Archived'],
   ];
   const blank = () => ({
     filter: 'all',
@@ -59,10 +63,13 @@ export function registerManagement(ui) {
     size: 10,
     group: '',
     status: 'all',
+    selected: new Set(),
   });
   let team = blank(),
     people = blank();
   const current = () => (currentRoute() === 'admin-team' ? team : people);
+  const { pick, bar } = registerBatch(ui, current);
+  const { leaveList, leaveButton } = registerAdminOps(ui, current);
   function taskMatches(row, filter) {
     const a = state.taskAssignments[row.id];
     switch (filter) {
@@ -96,7 +103,7 @@ export function registerManagement(ui) {
   handlers['team-filter'] = (key) => {
     if (!adminActor() || (!isLateFilter(key) && !choices.some((x) => x[0] === key))) return;
     const narrow = currentRoute() === 'admin-team' && isLateFilter(team.filter) && isLateFilter(key);
-    team = { ...(narrow ? team : blank()), filter: key, page: 1 };
+    team = { ...(narrow ? team : blank()), filter: key, page: 1, selected: new Set() };
     ui.show('admin-team');
   };
   handlers['team-profile'] = (ref) => {
@@ -109,16 +116,14 @@ export function registerManagement(ui) {
     const last = Math.max(1, Math.ceil(rows.length / v.size));
     v.page = Math.min(last, Math.max(1, v.page));
     const n = (v.page - 1) * v.size;
+    const page = rows.slice(n, n + v.size);
     return `<div class="v-between" role="status"><b>${t('共 ' + rows.length + ' 条', rows.length + ' results')}</b><span>${v.page} / ${last}</span></div>
-    ${
-      rows
-        .slice(n, n + v.size)
-        .map(callback)
-        .join('') || `<p>${t('没有符合条件的记录。', 'No matches.')}</p>`
-    }
+    ${bar(page)}
+    ${page.map(callback).join('') || `<p>${t('没有符合条件的记录。', 'No matches.')}</p>`}
     ${last > 1 ? `<div class="v-between">${btn('', t('上一页', 'Previous'), action('team-page', 'prev') + (v.page === 1 ? ' disabled' : ''))}${btn('', t('下一页', 'Next'), action('team-page', 'next') + (v.page === last ? ' disabled' : ''))}</div>` : ''}`;
   }
   function status(p) {
+    if (p.archivedAt) return 'archived';
     return waitingContact(p) ? 'review' : followStatus(p);
   }
   const responsible = (p) => staffMembers().find((m) => m.ref === p.coordinator?.ref);
@@ -128,15 +133,26 @@ export function registerManagement(ui) {
       (p) =>
         (!q || ui.patientMatches(p.id, q)) &&
         (!people.member || (responsible(p)?.ref || 'none') === people.member) &&
-        (people.status === 'all' || status(p) === people.status) &&
+        (people.status === 'all' ? !p.archivedAt : status(p) === people.status) &&
         (!people.group || (p.group || '') === people.group),
     );
     return paged(filtered, (p) => {
       const s = status(p),
         name = responsible(p)?.name;
-      return `<article class="v-between v-line" data-admin-patient="${h(p.id)}"><div><div class="v-row"><strong>${h(patientOption(p.id))}</strong>${tag(t(...modes.find((m) => m[0] === s).slice(1)), s === 'overdue' ? 'warm' : '')}</div>
+      const archive = btn(
+        '',
+        p.archivedAt ? t('恢复档案', 'Restore file') : t('归档', 'Archive'),
+        action('patient-archive', p.id),
+        p.archivedAt ? 'soft' : 'plain',
+      );
+      if (p.archivedAt)
+        return `<article class="v-between v-line" data-admin-patient="${h(p.id)}">
+        <div><strong>${h(patientOption(p.id))}</strong> ${tag(t('已归档', 'Archived'), 'quiet')}
+        <p>${h(scheduledTime(p.archivedAt))} · ${h(p.archivedBy)}</p><p>${h(p.archiveReason)}</p></div><div class="v-row">${reviewButton('file', p.id, '只读查看', 'View file', 'folder')}${archive}</div></article>`;
+      const covering = onLeave(state, p.coordinator?.ref);
+      return `<article class="v-between v-line" data-admin-patient="${h(p.id)}"><div><div class="v-row">${pick(p.id, patientOption(p.id))}<strong>${h(patientOption(p.id))}</strong>${tag(t(...modes.find((m) => m[0] === s).slice(1)), s === 'overdue' ? 'warm' : '')}${covering ? tag(t('替班人 ', 'Cover · ') + covering.to) : ''}</div>
      <p>${h(p.group || t('未分组', 'Ungrouped'))} · ${t('档案负责人', 'Coordinator')} · ${h(name || t('待分配', 'Unassigned'))}</p></div>
-     <div class="v-row">${btn('edit', t('分组与负责人', 'Group & owner'), action('group-edit', p.id), 'soft')}${reviewButton('file', p.id, '查看档案', 'Patient file', 'folder')}${reviewButton('family', p.id, '家属端', 'Family view', 'family')}</div></article>`;
+     <div class="v-row">${btn('edit', t('分组与负责人', 'Group & owner'), action('group-edit', p.id), 'soft')}${reviewButton('file', p.id, '查看档案', 'Patient file', 'folder')}${reviewButton('family', p.id, '家属端', 'Family view', 'family')}${archive}</div></article>`;
     });
   }
   function taskRows() {
@@ -166,7 +182,7 @@ export function registerManagement(ui) {
           o = taskOwner(state.taskAssignments, row.id, staffMembers());
         const clock = clocks.get(row.id),
           when = clock.timing?.at;
-        return `<article class="v-between v-line" data-admin-task="${h(row.id)}"><div class="v-stack"><div class="v-row"><strong>${h(patientOption(row.patientId))}</strong>${tag(taskName(row, ui), 'quiet')}${clock.late.has('call') ? tag(t('电话逾期', 'Call overdue'), 'warm') : ''}</div>
+        return `<article class="v-between v-line" data-admin-task="${h(row.id)}"><div class="v-stack"><div class="v-row">${pick(row.id, patientOption(row.patientId) + ' · ' + taskName(row, ui))}<strong>${h(patientOption(row.patientId))}</strong>${tag(taskName(row, ui), 'quiet')}${clock.late.has('call') ? tag(t('电话逾期', 'Call overdue'), 'warm') : ''}${a?.cover ? tag(t('替班 · ', 'Covering · ') + a.cover.name) : ''}</div>
        ${waitLines(clock, t)}
        <p>${h([o.ref ? o.name : o.unresolved ? o.name + t(' · 待确认', ' · Check owner') : t('待分配', 'Unassigned'), scheduledTime(when), a?.volunteer && t('志愿者 ', 'Volunteer ') + a.volunteer.name].filter(Boolean).join(' · '))}</p>
        ${a?.handoff ? `<p>${t('待接手', 'Handover to')} · ${h(a.handoff.to)} · ${h(a.handoff.reason)}</p>` : ''}</div>
@@ -182,6 +198,7 @@ export function registerManagement(ui) {
   document.addEventListener('input', (e) => {
     if (!adminActor() || e.target.form?.id !== 'admin-search' || e.target.name !== 'query') return;
     current().query = e.target.value;
+    current().selected.clear();
     current().page = 1;
     refresh();
   });
@@ -193,6 +210,7 @@ export function registerManagement(ui) {
     )
       return;
     current()[e.target.name] = e.target.name === 'size' ? Number(e.target.value) : e.target.value;
+    if (e.target.name !== 'size') current().selected.clear();
     current().page = 1;
     refresh();
   });
@@ -242,7 +260,7 @@ export function registerManagement(ui) {
   }
   handlers['group-edit'] = (id) => {
     const p = state.patients.find((p) => p.id === id);
-    if (!adminActor() || !p) return;
+    if (!adminActor() || !p || p.archivedAt) return;
     modal(
       patientOption(id),
       `<form id="patient-group" data-id="${h(id)}" data-ui-form="patientGroup" class="v-stack">
@@ -252,6 +270,7 @@ export function registerManagement(ui) {
    ${field(
      t('档案负责人', 'Care coordinator'),
      `<select name="coordinator">${opt('', t('暂不分配', 'Unassigned'))}${staffMembers()
+       .filter((m) => m.ref === p.coordinator?.ref || !onLeave(state, m.ref))
        .map((m) => opt(m.ref, m.name, p.coordinator?.ref))
        .join('')}</select>`,
    )}
@@ -263,10 +282,14 @@ export function registerManagement(ui) {
   forms.patientGroup = (form, val) => {
     const actor = adminActor(),
       p = state.patients.find((p) => p.id === form.dataset.id);
-    if (!actor || !p || currentRoute() !== 'admin-patients') return;
+    if (!actor || !p || p.archivedAt || currentRoute() !== 'admin-patients') return;
     const person = staffMembers().find((x) => x.ref === val('coordinator')),
       group = val('group').slice(0, 40);
-    if (!person && val('coordinator')) return error(t('负责人不可用。', 'Coordinator unavailable.'));
+    if (
+      (!person && val('coordinator')) ||
+      (person?.ref !== p.coordinator?.ref && onLeave(state, person?.ref))
+    )
+      return error(t('负责人不可用。', 'Coordinator unavailable.'));
     const log = (event, from, to) =>
       (p.adminLog ??= []).push({ event, at: workTime(), by: actor.name, from, to });
     if (group !== (p.group || '')) log('group', p.group, group);
@@ -288,8 +311,8 @@ export function registerManagement(ui) {
             return a?.staffRef === person.ref || a?.volunteer?.ref === person.ref;
           }).length;
           return `<div class="v-between v-line"><div><b>${h(person.name)} · ${person.assigned ? t('志愿者', 'Volunteer') : t('工作人员', 'Staff')}</b>
-    <p>${person.assigned ? t('获授权患者 ' + person.assigned.length + ' 人', 'Authorised patients ' + person.assigned.length) : t('负责档案 ' + state.patients.filter((p) => p.coordinator?.ref === person.ref).length + ' 份', 'Patient files ' + state.patients.filter((p) => p.coordinator?.ref === person.ref).length)}</p></div>
-    <div class="v-row">${btn('notes', t('任务 ', 'Tasks ') + n, action('team-profile', person.ref), 'soft')}${person.assigned ? btn('person', t('患者授权', 'Patient access'), action('volAssign', person.ref), 'soft') : ui.handoverLink(person.ref)}</div></div>`;
+    <p>${person.assigned ? t('获授权患者 ' + person.assigned.length + ' 人', 'Authorised patients ' + person.assigned.length) : t('负责档案 ' + state.patients.filter((p) => !p.archivedAt && p.coordinator?.ref === person.ref).length + ' 份', 'Patient files ' + state.patients.filter((p) => !p.archivedAt && p.coordinator?.ref === person.ref).length)}</p></div>
+    <div class="v-row">${btn('notes', t('任务 ', 'Tasks ') + n, action('team-profile', person.ref), 'soft')}${person.assigned ? btn('person', t('患者授权', 'Patient access'), action('volAssign', person.ref), 'soft') : ui.handoverLink(person.ref) + leaveButton(person.ref)}</div></div>`;
         })
         .join(''),
       true,
@@ -309,7 +332,7 @@ export function registerManagement(ui) {
   register('admin-team', () =>
     adminActor()
       ? intro('admin-team', 'team', reviewButton('manage', '', '管理账号', 'Accounts', 'person')) +
-        `${team.filter === 'all' && !team.member ? roster() : ''}<section class="v-box v-stack">
+        `${team.filter === 'all' && !team.member ? leaveList() + roster() : ''}<section class="v-box v-stack">
  <div class="v-row">${choices.map(([k, cn, en]) => btn('', t(cn, en), action('team-filter', k) + ` aria-pressed="${team.filter === k}"`, team.filter === k ? 'solid' : '')).join('')}</div>
  ${search()}<div class="v-stack" id="admin-results">${taskRows()}</div></section>`
       : '',

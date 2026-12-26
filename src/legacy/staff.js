@@ -117,7 +117,8 @@ function staffTasks() {
       action: `data-care-action="service" data-id="${request.id}"`,
     });
   }
-  return tasks.sort((a, b) => a.priority - b.priority);
+  const archived = new Set(state.patients.filter((p) => p.archivedAt).map((p) => p.id));
+  return tasks.filter((task) => !archived.has(task.patientId)).sort((a, b) => a.priority - b.priority);
 }
 
 legacyHooks.workTaskList = function (tasks, compact = false) {

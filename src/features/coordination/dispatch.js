@@ -8,6 +8,7 @@ import { workTime, followId, scheduledTime, taskTiming } from '../staff/schedule
 import { delegate, mayDispatchCall, offer, respond, volunteerReturn, workLog } from './work.js';
 import { waitLines, taskDeadline } from './overdue.js';
 import { requestTitle } from './requests.js';
+import { applyLeaves, onLeave, stopLeave } from './admin-ops.js';
 
 export function taskName(task, ui) {
   const { t } = ui;
@@ -65,7 +66,7 @@ export function registerDispatch(ui) {
       admin = adminActor();
     if (!user) return;
     if (!rows.length) return legacyHooks.toast(t('当前没有可交接的任务', 'No tasks to hand over'));
-    const targets = staffMembers().filter((x) => x.ref !== source);
+    const targets = staffMembers().filter((x) => x.ref !== source && !onLeave(state, x.ref));
     if (!admin && !targets.length)
       return legacyHooks.toast(t('没有其他启用的工作人员。', 'No other staff are available.'));
     const label = admin ? t('任务改派', 'Reassign work') : t('发起交接', 'Hand over work');
@@ -92,7 +93,9 @@ export function registerDispatch(ui) {
     if (!user || (!adminActor() && ref !== user.ref)) return;
     transfer(
       staffTasks().filter(
-        (r) => assignment(r.id)?.staffRef === ref && (!assignment(r.id)?.handoff || adminActor()),
+        (r) =>
+          assignment(r.id)?.staffRef === ref &&
+          (adminActor() || (!assignment(r.id).handoff && !assignment(r.id).cover)),
       ),
       ref,
     );
@@ -103,7 +106,8 @@ export function registerDispatch(ui) {
       !row ||
       !signedInStaff() ||
       assignment(id)?.staffRef !== signedInStaff().ref ||
-      assignment(id).handoff
+      assignment(id).handoff ||
+      assignment(id).cover
     )
       return;
     transfer([row], signedInStaff().ref);
@@ -120,7 +124,12 @@ export function registerDispatch(ui) {
     const target = member(val('target')),
       reason = val('reason').slice(0, 500);
     const rows = [...new Set(data.getAll('tasks'))].map(getTask);
-    if (!rows.length || !reason || (!target && !(admin && val('target') === 'pool')))
+    if (
+      !rows.length ||
+      !reason ||
+      onLeave(state, target?.ref) ||
+      (!target && !(admin && val('target') === 'pool'))
+    )
       return error(
         t('请选择任务、接班人并填写说明。', 'Select tasks and a recipient, then enter a note.'),
       );
@@ -128,7 +137,10 @@ export function registerDispatch(ui) {
       rows.some(
         (r) =>
           !r ||
-          (!admin && (assignment(r.id)?.staffRef !== user.ref || assignment(r.id).handoff)) ||
+          (!admin &&
+            (assignment(r.id)?.staffRef !== user.ref ||
+              assignment(r.id).handoff ||
+              assignment(r.id).cover)) ||
           (target && assignment(r.id)?.staffRef === target.ref),
       )
     )
@@ -166,7 +178,7 @@ export function registerDispatch(ui) {
   function decide(id, key, reason = '') {
     const row = getTask(id),
       user = signedInStaff();
-    if (!user || !row || !respond(state, row, user, key, reason))
+    if (!user || !row || onLeave(state, user.ref) || !respond(state, row, user, key, reason))
       return error(t('请检查交接状态和退回说明。', 'Check the handover or reason.'));
     commit(
       key === 'accept'
@@ -291,6 +303,7 @@ export function registerDispatch(ui) {
     const user = adminActor();
     if (!user) return;
     for (const p of state.patients) {
+      if (p.archivedAt) continue;
       const active = after.includes(p.id);
       if (active === before.includes(p.id)) continue;
       (p.volunteerScope ??= {})[m.ref] = active;
@@ -329,6 +342,16 @@ export function registerDispatch(ui) {
   ui.beforeDisable = (ref, role) => {
     const user = adminActor();
     if (!user) return;
+    const pending = staffTasks().concat(
+      state.patients.flatMap((p) => (p.archivedTaskIds || []).map((id) => ({ id, patientId: p.id }))),
+    );
+    if (role === 'staff') {
+      for (const leave of state.staffLeaves || []) {
+        if (leave.fromRef === ref || leave.toRef === ref)
+          stopLeave(leave, t('相关账号停用', 'Account disabled'), user);
+      }
+      applyLeaves(state, pending);
+    }
     for (const p of state.patients) {
       if (role === 'volunteer') revoke(p, ref, user);
       if (p.coordinator?.ref === ref) {
@@ -342,7 +365,7 @@ export function registerDispatch(ui) {
         delete p.coordinator;
       }
     }
-    for (const row of staffTasks()) {
+    for (const row of pending) {
       const a = assignment(row.id);
       if (!a) continue;
       if (a.handoff && [a.handoff.toRef, a.staffRef].includes(ref)) {
@@ -374,6 +397,7 @@ export function registerDispatch(ui) {
   ui.workTags = (task) => {
     const a = assignment(task.id);
     return [
+      a?.cover ? tag(t('替班 · ', 'Covering · ') + a.cover.name, 'quiet') : '',
       a?.handoff ? tag(t('待接手 · ', 'Handover · ') + a.handoff.to, 'warm') : '',
       isCall(task) && a?.staffOnly
         ? volunteerReturn(a)
@@ -392,7 +416,7 @@ export function registerDispatch(ui) {
     const last = a?.history?.at(-1);
     const reason = a?.handoff?.reason || (last?.event !== 'volunteerReturn' && last?.reason);
     const hand =
-      a?.staffRef === me.ref && !a.handoff
+      a?.staffRef === me.ref && !a.handoff && !a.cover
         ? btn('staff', t('交接给同事', 'Hand over'), action('team-transfer-one', row.id), 'soft')
         : '';
     return `<div class="v-row">${hand}${volunteerAction(row)}</div>${isCall(row) ? returnNote(a) : ''}${reason ? `<p class="v-note">${t('交接说明', 'Handover note')} · ${h(reason)}</p>` : ''}`;

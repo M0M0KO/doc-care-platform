@@ -1,3 +1,5 @@
+import { onLeave } from '../features/coordination/admin-ops.js';
+import { transferRecurringOwners } from '../features/staff/recurrence.js';
 import { titles } from '../config/routes.js';
 import { dialog, main } from '../core/dom.js';
 import { legacyHooks } from '../core/hooks.js';
@@ -111,6 +113,7 @@ function mountShell(ui, access, navigation, seedRecords) {
   let previousTasks = staffTasks();
   legacyHooks.save = function () {
     if (admin()) return;
+    if (ui.signedInStaff()) transferRecurringOwners(state, ui.signedInStaff(), ui.staffMembers());
     ui.auditSave();
     const next = staffTasks();
     ui.trackHandled(previousTasks, next);
@@ -126,6 +129,22 @@ function mountShell(ui, access, navigation, seedRecords) {
     ['work-settings', 'admin-settings'],
   ]);
   let lastRoute = '';
+  function refreshLeave() {
+    if (document.hidden || !getRole() || reviewing() || !state.staffLeaves?.length) return;
+    const away = getRole() === 'staff' && !!onLeave(state, ui.signedInStaff()?.ref);
+    if (dialog.open && !away) return;
+    if (ui.syncStaffLeaves() || away !== !!document.getElementById('staff-away')) legacyHooks.render();
+  }
+  window.setInterval(refreshLeave, 30000);
+  window.addEventListener('focus', refreshLeave);
+  document.addEventListener('visibilitychange', refreshLeave);
+  function paused(title, body, id) {
+    if (dialog.open) dialog.close();
+    head.innerHTML = plainHead();
+    placeAccount();
+    main.innerHTML = `<section class="v-box v-stack" id="${id}"><h1>${h(title)}</h1><p>${h(body)}</p></section>`;
+    document.title = title;
+  }
   legacyHooks.render = function () {
     stopVoice();
     document.documentElement.lang = t('zh-CN', 'en');
@@ -136,6 +155,30 @@ function mountShell(ui, access, navigation, seedRecords) {
       const oldPage = admin() && oldAdminPages.get(currentRoute());
       history.replaceState(null, '', '#' + (oldPage || start()));
     }
+    if (role && !reviewing()) {
+      endReview();
+      ui.syncStaffLeaves();
+    }
+    const away = role === 'staff' && onLeave(state, ui.signedInStaff()?.ref);
+    if (away)
+      return paused(
+        t('请假中', 'On leave'),
+        t('替班人员', 'Covering staff') +
+          ' · ' +
+          away.to +
+          ' · ' +
+          t('结束时间', 'Until') +
+          ' ' +
+          away.end.replace('T', ' ') +
+          ' (UTC+8)',
+        'staff-away',
+      );
+    if (role === 'family' && state.patients.some((p) => p.id === familyId() && p.archivedAt))
+      return paused(
+        t('档案已归档', 'Record archived'),
+        t('如需恢复使用，请联系管理员。', 'Contact an administrator to reopen the record.'),
+        'family-archived',
+      );
     if (role === 'volunteer') {
       endReview();
       if (dialog.open) dialog.close();
@@ -165,6 +208,20 @@ function mountShell(ui, access, navigation, seedRecords) {
       state.portal.mode = isFamilyRoute(currentRoute()) ? 'family' : 'staff';
     } else state.portal.mode = role;
     if (role === 'family') state.portal.patientId = familyId();
+    if (staff() && !reviewing()) {
+      const selected = state.staffWorkspace;
+      const available = state.patients.filter((p) => !p.archivedAt);
+      if (available.length && !available.some((p) => p.id === selected.patientId)) {
+        Object.assign(selected, { patientId: available[0].id, visitId: '', tab: 'overview' });
+      }
+      if (
+        !available.length &&
+        ['work-records', 'work-reports', 'work-patient', 'work-database', 'work-integrations'].includes(
+          currentRoute(),
+        )
+      )
+        history.replaceState(null, '', '#work-patients');
+    }
     renderWorkspace();
     const route = currentRoute();
     head.innerHTML =

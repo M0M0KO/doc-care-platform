@@ -114,6 +114,7 @@ function registerStaff(ui) {
     for (const task of staffTasks()) counts.set(task.patientId, (counts.get(task.patientId) || 0) + 1);
     const list = state.patients.filter(
       (p) =>
+        !p.archivedAt &&
         (!q || ui.patientMatches(p.id, q)) &&
         (!locationFilter || locationOf(p) === locationFilter) &&
         (!statusFilter || followStatus(p) === statusFilter) &&
@@ -156,13 +157,13 @@ function registerStaff(ui) {
     document.getElementById('v-patient-search')?.scrollIntoView({ block: 'nearest' });
   };
   handlers['timeline-open'] = (id) => {
-    if (!staff() || !state.patients.some((p) => p.id === id)) return;
+    if (!staff() || !state.patients.some((p) => p.id === id && !p.archivedAt)) return;
     if (dialog.open) dialog.close();
     resetTimeline();
     openStaffPatient(id, 'timeline');
   };
   handlers.patient = (id) => {
-    if (!staff() || !state.patients.some((p) => p.id === id)) return;
+    if (!staff() || !state.patients.some((p) => p.id === id && !p.archivedAt)) return;
     if (dialog.open) dialog.close();
     resetTimeline();
     openStaffPatient(id);

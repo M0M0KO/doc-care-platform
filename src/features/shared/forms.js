@@ -55,6 +55,7 @@ function registerForms(ui) {
         .map(([value, art, cn, en]) => choice('contact', value, art, t(cn, en), 'required'))
         .join('')}</div>
       ${setting(p)}${note('通话记录', 'Call notes')}
+      ${p.recurrence ? `<small>${t('已设置每 ' + p.recurrence.days + ' 天随访。已核对时留空将自动排期，另填时间会重设起点。', 'Repeats every ' + p.recurrence.days + ' days. Leave blank after a completed call to schedule automatically, or set a new start.')}</small>` : ''}
       ${ui.timeFields(t('下次联系时间', 'Next contact'), '', false)}
       ${field(t('下次随访要点（选填）', 'Next call agenda (optional)'), input('nextNote', '', 'maxlength="500"'))}
       ${hint(t('未接通后安排的重试仅供团队查看。只有与家属约好时间，才选「已约好回拨」。', 'Retries after no answer are internal. Select an agreed callback only after confirming a time with the family.'))}

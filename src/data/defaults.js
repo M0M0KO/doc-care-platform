@@ -100,7 +100,12 @@ function seedWorkspace() {
 }
 // The original browser records remain intact when the design gains new workflows.
 function enrichCareState(data) {
-  data.careRules ||= { missingMinutes: 15, removedMinutes: 30, callMinutes: 60, careIntervalMinutes: 120 };
+  data.careRules ||= {
+    missingMinutes: 15,
+    removedMinutes: 30,
+    callMinutes: 60,
+    careIntervalMinutes: 120,
+  };
   data.careAlerts ||= [];
   data.assessments ||= [];
   data.outcomeRecords ||= [];
@@ -217,6 +222,7 @@ function enrichUploadState(data) {
 function enrichUsabilityState(data) {
   data.careJourneys ||= {};
   data.taskAssignments ||= {};
+  if (!Array.isArray(data.staffLeaves)) data.staffLeaves = [];
   return data;
 }
 

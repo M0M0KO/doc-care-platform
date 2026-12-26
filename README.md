@@ -2,15 +2,25 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-自有域名第 54 版 · 中文 / English · GPT 演示站保留第 52 版
+自有域名第 55 版 · 中文 / English · GPT 演示站保留第 52 版
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
-仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 54 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
+仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 55 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
 
-This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v54. The GPT demo remains on v52.
+This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v55. The GPT demo remains on v52.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+## 日常管理
+
+- 工作人员打开「电话随访 → 随访日历」，按月查看安排，点日期看当天电话。「安排随访 → 重复安排」可设 1 至 365 天的间隔及结束日期。预计日期仅供排期。本轮完成后才生成下一轮，志愿者提交的结果需先审核通过。未接通时继续安排本轮重试。
+- 志愿者在本人任务中填写电话随访表。接通、未接通、约回拨和转交问题会显示相应选项。工作人员可核对原记录、退回补充，或接手问题。
+- 管理员在「全部患者」或「团队管理」跨页勾选并批量分配。「团队管理」可设置请假替班。页面打开时按北京时间检查排班，期满归还仍由替班人代管的未结任务。关闭页面期间没有后台定时任务，下次进入时更新。「全部患者」按随访状态筛选「已归档」后可只读查看或恢复档案。
+- 家属首页的「今日照护清单」汇总当日计划和观察记录。可以添加当天事项、标记完成、撤销和回看往日清单。
+- 工作人员在「工作统计」、管理员在「数据统计」选择时段，查看电话接通率、时限内首次回复和首次审核、志愿者随访一次通过率。导出的 CSV 包含汇总和团队成员统计，省略患者姓名、编号及通话原文。
+
+Staff can plan repeat calls in the calendar and review structured volunteer follow-ups. Administrators can assign work in batches, arrange temporary cover and archive or restore patient files. Families can track daily care on the home page. Staff and administrators can export aggregate quality metrics as CSV.
 
 ## 工作人员和管理员
 

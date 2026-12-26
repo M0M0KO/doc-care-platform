@@ -1,0 +1,44 @@
+.v-mode #batch-bar {
+  padding: 8px 12px;
+  background: #eff7f4;
+  border-radius: 14px;
+}
+.v-mode #batch-bar .v-tick,
+.v-mode .batch-pick.v-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.v-mode .batch-pick.v-tick {
+  justify-content: center;
+  width: 44px;
+}
+.v-mode #admin-results .v-line:has(.batch-pick input:checked) {
+  background: #f5faf8;
+}
+.v-mode .batch-scope {
+  overflow: auto;
+  max-height: 8em;
+  overflow-wrap: anywhere;
+  color: #45625c;
+}
+.v-mode #admin-results .v-line > div,
+.v-mode [data-leave] > div,
+.v-mode #staff-leave input {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  .v-mode #batch-bar .v-row,
+  .v-mode #admin-results .v-line > .v-row {
+    width: 100%;
+    gap: 8px;
+  }
+  .v-mode #batch-bar .v-row {
+    justify-content: space-between;
+  }
+  .v-mode #admin-results .v-line > .v-row .v-btn {
+    flex: 1 1 130px;
+  }
+}

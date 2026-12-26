@@ -1,3 +1,4 @@
+import { createChecklist } from './checklist-view.js';
 import { createMessages } from './messages.js';
 import { workTime } from '../staff/schedule.js';
 import { dialog } from '../../core/dom.js';
@@ -54,6 +55,7 @@ function registerFamily(ui) {
     return `<section class="care-shelf"><div class="v-between"><h2>${icon('book')} ${t('照护知识', 'Care topics')}</h2>${btn('book', t('查看全部', 'View all'), go('care-learning'), 'plain')}</div>
       <div class="care-links">${topics.map(([id, art, cn, en]) => `<button type="button" ${action('topic', id)}>${pic(art)}<strong>${h(t(cn, en))}</strong></button>`).join('')}</div></section>`;
   };
+  const checklist = createChecklist(ui);
   const { summary, requests } = createMessages(
     ui,
     () => state,
@@ -79,7 +81,7 @@ function registerFamily(ui) {
       </div></section>
       ${alertBlock(c)}
       ${banner}
-      <div class="family-today">${plans(c.patient.id) || ui.noPlans()}${ui.familyScheduling(c.patient)}</div>
+      <div class="family-today">${checklist(c.patient)}${ui.familyScheduling(c.patient)}</div>
       ${!unread && open ? `<div class="v-box v-between"><b>${t('还有 ' + open + ' 条求助在处理中', open + ' open requests')}</b>${ui.progressLink()}</div>` : ''}
       <section class="v-tiles" aria-label="${t('照护服务', 'Care actions')}">
         ${ui.familyActions
@@ -140,7 +142,7 @@ function registerFamily(ui) {
     return `${intro('care-note', 'note', btn('time', t('以前的记录', 'Past notes'), action('note-history'), 'soft'))}${plans(c.patient.id)}
       <form class="v-box v-stack" id="v-daily" data-key="${h(key)}" data-ui-form="daily">
         <div class="v-between"><h2>${t('您看到了什么？', 'What did you notice?')}</h2>
-          ${field(t('观察日期', 'Observed on'), date('date', d.date ?? new Date().toLocaleDateString('sv-SE'), `required aria-label="${t('观察日期', 'Observed on')}"`), 'inline')}</div>
+          ${field(t('观察日期', 'Observed on'), date('date', d.date ?? workTime().slice(0, 10), `required aria-label="${t('观察日期', 'Observed on')}"`), 'inline')}</div>
         <div class="v-choices v-four">${observations.map(([word, art]) => choice('seen', word, art, label(word), d.selections?.includes(word) ? 'checked' : '', 'checkbox')).join('')}</div>
         <div class="daily-fields">
           <label class="v-field daily-text">

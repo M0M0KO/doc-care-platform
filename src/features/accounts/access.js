@@ -114,6 +114,7 @@ function createAccess(ui) {
   const currentId = () => (staff() ? state.staffWorkspace.patientId : state.portal.patientId);
   const displayName = () => patientLabel(currentId());
   const patientExists = (id) => state.patients.some((p) => p.id === id);
+  const canEnroll = (id) => state.patients.some((p) => p.id === id && !p.archivedAt);
   function adminLinks() {
     return `<div class="v-tiles admin-links">${adminSections
       .map(([id, cn, en, art, tone]) =>
@@ -123,7 +124,7 @@ function createAccess(ui) {
           en,
           action('admin-view', id),
           tone,
-          id === 'patients' ? tag(String(state.patients.length)) : '',
+          id === 'patients' ? tag(String(state.patients.filter((p) => !p.archivedAt).length)) : '',
         ),
       )
       .join('')}</div>`;
@@ -300,7 +301,7 @@ function createAccess(ui) {
     if (!volunteer(a)) return [];
     const ref = staffRef(a);
     return state.patients
-      .filter((p) => p.volunteerScope?.[ref] ?? !!a.assigned?.includes(p.id))
+      .filter((p) => !p.archivedAt && (p.volunteerScope?.[ref] ?? !!a.assigned?.includes(p.id)))
       .map((p) => p.id);
   };
   const volunteerProfile = (a) => ({
@@ -326,9 +327,15 @@ function createAccess(ui) {
 
   function assignmentFields(selected = []) {
     return `<fieldset class="assign-list"><legend>${t('分配随访患者（可多选）', 'Assign patients for calls')}</legend>
-      <div>${state.patients.map((p) => `<label class="v-tick"><input type="checkbox" name="assigned" value="${h(p.id)}" ${selected.includes(p.id) ? 'checked' : ''}><span>${h(patientOption(p.id))}</span></label>`).join('')}</div></fieldset>`;
+      <div>${state.patients
+        .filter((p) => !p.archivedAt)
+        .map(
+          (p) =>
+            `<label class="v-tick"><input type="checkbox" name="assigned" value="${h(p.id)}" ${selected.includes(p.id) ? 'checked' : ''}><span>${h(patientOption(p.id))}</span></label>`,
+        )
+        .join('')}</div></fieldset>`;
   }
-  const readAssigned = (f) => [...new Set(new FormData(f).getAll('assigned').filter(patientExists))];
+  const readAssigned = (f) => [...new Set(new FormData(f).getAll('assigned').filter(canEnroll))];
   const canAssign = () => canIssue() || !!(adminActor() && currentRoute() === 'admin-team');
   handlers.volAssign = (id) => {
     if (!canAssign()) return;
@@ -349,8 +356,11 @@ function createAccess(ui) {
       a = rows.find((r) => r.demo === demoWorkspace && r.id === f.dataset.id && volunteer(r));
     if (!a) return;
     const before = assignedIds(a);
-    a.assigned = readAssigned(f);
-    ui.syncVolunteerScope(volunteerProfile(a), before, a.assigned);
+    a.assigned = [
+      ...readAssigned(f),
+      ...(a.assigned || []).filter((id) => patientExists(id) && !canEnroll(id)),
+    ];
+    ui.syncVolunteerScope(volunteerProfile(a), before, a.assigned.filter(canEnroll));
     saveIssued(rows);
     logIssued(a, 'assign');
     if (dialog.open) dialog.close();
@@ -392,7 +402,13 @@ function createAccess(ui) {
       `<form id="new-account" class="v-stack" data-ui-form="issue" autocomplete="off">
       <p class="v-note">${t('仅供演示，请用虚构称呼。账号和密码自动生成，退出后可在本标签页登录，关闭标签页后失效。', 'Use a fictional name. The generated demo ID and password work after sign-out in this tab until it closes.')}</p>
       ${field(t('账号类型', 'Account type'), `<select name="kind">${['family', 'staff', 'volunteer'].map((k) => opt(k, roleName(k))).join('')}</select>`)}
-      ${field(t('绑定患者档案', 'Link patient record'), `<select name="patient" required>${opt('', t('请选择患者', 'Select a patient'))}${state.patients.map((p) => opt(p.id, patientOption(p.id))).join('')}</select>`)}
+      ${field(
+        t('绑定患者档案', 'Link patient record'),
+        `<select name="patient" required>${opt('', t('请选择患者', 'Select a patient'))}${state.patients
+          .filter((p) => !p.archivedAt)
+          .map((p) => opt(p.id, patientOption(p.id)))
+          .join('')}</select>`,
+      )}
       ${assignmentFields()}
       ${field(t('账号称呼', 'Display name'), input('alias', '', 'required maxlength="24"'))}
       <p class="v-muted" id="new-scope"></p></form>`,
@@ -425,7 +441,7 @@ function createAccess(ui) {
     if (
       !alias ||
       !['family', 'staff', 'volunteer'].includes(kind) ||
-      (kind === 'family' && !patientExists(patient))
+      (kind === 'family' && !canEnroll(patient))
     )
       return error(t('请核对称呼和档案。', 'Check the name and record.'));
     const rows = issued();
@@ -609,6 +625,7 @@ function createAccess(ui) {
   });
   const lockView = installAccessGuards({
     getRole: () => role,
+    signedInStaff,
     reviewing,
     enabled,
     enter,

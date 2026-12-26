@@ -1,3 +1,4 @@
+import { qualityMetrics } from './quality.js';
 import { eligible, timelineStamp, workTime } from '../staff/schedule.js';
 import { awaitingReply, isClosed } from './requests.js';
 import { taskDeadline } from './overdue.js';
@@ -87,6 +88,7 @@ export function metrics(data, tasks, period = 'all', now = workTime()) {
   const total = history.length + tasks.length - scheduled;
   return {
     period,
+    quality: qualityMetrics(data, inPeriod),
     start,
     day,
     total,
@@ -96,7 +98,9 @@ export function metrics(data, tasks, period = 'all', now = workTime()) {
     unassigned,
     scheduled,
     handoffs,
-    requests: data.serviceRequests.filter(awaitingReply).length,
+    requests: data.serviceRequests.filter(
+      (r) => awaitingReply(r) && !data.patients.some((p) => p.id === r.patientId && p.archivedAt),
+    ).length,
     rate: ratio(history.length, total),
     calls,
     closedCalls,

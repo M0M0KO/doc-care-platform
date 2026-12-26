@@ -30,6 +30,7 @@ const CareCloud = (() => {
     'reportUpdates',
     'handledTasks',
     'taskAssignments',
+    'staffLeaves',
   ];
   const clear = () => {
     stopped = true;

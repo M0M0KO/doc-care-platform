@@ -143,11 +143,14 @@ for (const width of [1440, 390]) {
               await compare('患者时间轴');
             }
             if (route === 'work-calls') {
+              await both((page) => page.locator('#call-calendar summary').click());
+              await compare('随访日历');
               await both((page) => page.getByRole('button', { name: '安排随访', exact: true }).click());
               await both((page) =>
                 page.locator('#schedule-form [name="patient"]').selectOption('DOC-0001'),
               );
               await both((page) => page.locator('[data-ui="quick-slot"][data-val="tomorrow"]').click());
+              await both((page) => page.locator('#schedule-form [name="repeat"]').selectOption('7'));
               await compare('随访计划');
               await both((page) => page.keyboard.press('Escape'));
             }

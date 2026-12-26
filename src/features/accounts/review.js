@@ -72,7 +72,7 @@ export function createReview(
     const id = currentId(),
       all = state.patients;
     return `<div class="v-width v-review"><div class="v-row">${reviewButton('home', '', '管理首页', 'Admin home', 'home')}${staff() ? `<select id="review-section" aria-label="${t('预览工作页面', 'Preview workspace')}">${staffSections.map(([route, cn, en]) => opt(route, t(cn, en), staffSection(currentRoute()))).join('')}</select>` : ''}${tag(t('只读', 'Read only'), 'warm')}<b>${staff() ? t('工作人员视图', 'Staff view') : t('家属视图', 'Family view')}</b></div>
-      <div class="v-row"><select id="admin-patient" aria-label="${t('选择患者', 'Select patient')}">${all.map((p) => opt(p.id, patientOption(p.id), id)).join('')}</select>
+      <div class="v-row"><select id="admin-patient" aria-label="${t('选择患者', 'Select patient')}">${all.map((p) => opt(p.id, patientOption(p.id) + (p.archivedAt ? t('（已归档）', ' (archived)') : ''), id)).join('')}</select>
       ${staff() ? reviewButton('family', id, '查看家属端', 'Family view', 'family') : reviewButton('file', id, '查看档案', 'Patient file', 'folder')}${staff() ? demoEntry('staff', true) : id === 'DOC-0001' ? demoEntry('family', true) : trySample(myAccounts().find((a) => a.sample && a.patient === id))}</div></div>`;
   }
   window.addEventListener(

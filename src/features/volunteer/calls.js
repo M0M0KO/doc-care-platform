@@ -28,6 +28,7 @@ import { legacyHooks } from '../../core/hooks.js';
 import { state, demoWorkspace } from '../../data/store.js';
 import { CareCloud } from '../../services/demo-cloud.js';
 import { pic } from '../../ui/illustrations.js';
+import { readSurvey, showQuestions, surveyDetails, surveyForm, validSurvey } from './survey.js';
 
 export function createCalls(ui) {
   const {
@@ -58,7 +59,7 @@ export function createCalls(ui) {
       ? { ...volunteerProfile(currentIssued()), id: currentIssued().id }
       : null;
   const patient = (id) => state.patients.find((p) => p.id === id);
-  const allowed = (p) => eligible(p) && identity()?.assigned.includes(p.id);
+  const allowed = (p) => eligible(p) && !p.archivedAt && identity()?.assigned.includes(p.id);
   const canCall = (id, callId = '') => {
     const p = patient(id);
     if (!allowed(p)) return false;
@@ -77,7 +78,7 @@ export function createCalls(ui) {
   const callKey = 'care.volunteer.calls.v1';
   const demoCalls = () => JSON.parse(sessionStorage.getItem(callKey) || '[]');
   function appendCall(p, r) {
-    if (p.records.some((row) => row.callId === r.callId)) return;
+    if (p.archivedAt || p.records.some((row) => row.callId === r.callId)) return;
     if (r.review) return;
     applyCall(p, r);
   }
@@ -125,14 +126,15 @@ export function createCalls(ui) {
           ? t('请补充', 'More details needed')
           : t('待审核', 'Awaiting review');
     return `<div class="vol-entry v-stack"><div class="v-between"><strong>${h(scheduledTime(r.date))} · ${resultLabel(r)}</strong>${review ? tag(reviewTag, review === 'approved' ? '' : 'warm') : ''}</div>
+  ${surveyDetails(r, ui)}
   ${r.notes ? `<p>${h(r.notes)}</p>` : ''}
   ${r.nextContact ? `<p>${r.result === 'unreachable' ? t('内部重试', 'Internal retry') : t('约好回拨', 'Agreed callback')} · ${h(scheduledTime(r.nextContact))}</p>` : ''}
   ${question ? `<div class="v-row">${tag(t('转交进度', 'Referral') + ' · ' + transfer)}${h(r.question || '')}</div>` : ''}
   ${(r.review?.history || [])
-    .filter((x) => x.status !== 'approved' && x.note)
+    .filter((x) => ['returned', 'resubmit'].includes(x.status) && (x.note || x.survey))
     .map(
       (x) =>
-        `<p>${x.status === 'returned' ? t('补充要求', 'Please clarify') : t('我的补充', 'My update')} · ${h(x.note)}</p>`,
+        `<div><p>${x.status === 'returned' ? t('补充要求', 'Please clarify') : t('我的补充', 'My update')} · ${h(scheduledTime(x.at))}${x.note ? ' · ' + h(x.note) : ''}</p>${x.survey ? surveyDetails(r, ui, x.survey) : ''}</div>`,
     )
     .join('')}
   ${returned && canCall(p.id, r.callId) ? `<div>${btn('edit', t('补充并重交', 'Add details'), callAction('vol-note', p.id) + ` data-call="${h(r.callId)}"`, 'soft')}</div>` : ''}</div>`;
@@ -306,25 +308,34 @@ export function createCalls(ui) {
       callId && calls(patient(id)).find((x) => x.callId === callId && x.review?.status === 'returned');
     if (callId ? !r : !available(id)) return;
     const question = r
-      ? `<p>${h(r.notes)}</p><p>${h(r.review.history.at(-1).note)}</p>${field(t('补充说明', 'Additional details'), area('addition', '', '', 'required maxlength="1000"'))}`
+      ? `<strong>${h(scheduledTime(r.date))} · ${resultLabel(r)}</strong>
+        ${r.notes ? `<p>${h(r.notes)}</p>` : ''}
+        <p class="v-note">${t('补充要求', 'Please clarify')} · ${h(r.review.history.at(-1)?.note || '')}</p>
+        ${surveyForm(ui, r)}
+        ${field(t('补充说明', 'Additional details'), area('addition', '', '', 'maxlength="1000"'))}`
       : `
     <h2>${t('通话结果', 'Call result')}</h2>
     <div class="v-choices v-four">${callResults.map(([key, art, cn, en]) => choice('result', key, art, t(cn, en), key === 'transfer' && transfer ? 'checked required' : 'required')).join('')}</div>
-    ${field(t('随访记录（供工作人员审核）', 'Call notes for staff review'), area('notes', '', '', 'maxlength="2000"'))}
+    ${surveyForm(ui)}
     <div id="vol-slot" hidden>${field('<span id="vol-time-label"></span>', input('nextContact', '', `type="datetime-local" disabled min="${workTime(Date.now() + 60000)}"`))}</div>
-    <div id="vol-referral" ${transfer ? '' : 'hidden'}>${field(t('家属的问题（家属可见）', 'Question visible to the family'), area('question', '', '', transfer ? 'required maxlength="1000"' : 'disabled maxlength="1000"'))}</div>`;
+    <div id="vol-referral" ${transfer ? '' : 'hidden'}>${field(t('家属的问题（家属可见）', 'Question visible to the family'), area('question', '', '', transfer ? 'required maxlength="1000"' : 'disabled maxlength="1000"'))}</div>
+    ${field(t('补充记录（供工作人员审核）', 'Additional notes for staff review'), area('notes', '', '', 'maxlength="2000"'))}`;
     modal(
       t('记录随访', 'Log call') + ' · ' + id,
       `<form id="vol-note" data-ui-form="volNote" data-id="${h(id)}" data-call="${h(callId)}" data-round="${h(followId(patient(id)))}" class="v-stack">${question}</form>`,
       'vol-note',
       r ? t('重新提交', 'Resubmit') : t('提交记录', 'Submit call'),
     );
+    showQuestions(dialog.querySelector('#vol-note'), r ? r.result : transfer ? 'transfer' : '');
   }
   handlers['vol-note'] = (id, b) => note(id, b?.dataset.call);
   handlers['vol-transfer'] = (id) => note(id, '', true);
   document.addEventListener('change', (e) => {
     if (!e.target.matches('#vol-note [name="result"]')) return;
     const f = e.target.form;
+    showQuestions(f, e.target.value);
+    // An internal retry must never silently become a family-visible appointment.
+    f.elements.nextContact.value = '';
     f.querySelector('#vol-time-label').textContent =
       e.target.value === 'unreachable'
         ? t('内部重试时间（北京时间，家属不可见）', 'Internal retry (UTC+8, hidden from family)')
@@ -347,8 +358,9 @@ export function createCalls(ui) {
       who = identity();
     if (callId) {
       const row = calls(p).find((r) => r.callId === callId);
-      if (!checkCall(p, row, who, 'resubmit', val('addition').slice(0, 1000)))
-        return error(t('请填写补充说明。', 'Add a clarification.'));
+      const updates = readSurvey(row.result, val);
+      if (!checkCall(p, row, who, 'resubmit', val('addition').slice(0, 1000), workTime(), updates))
+        return error(t('请补充随访表或填写说明。', 'Update the questionnaire or add a clarification.'));
     } else {
       const key = val('result');
       if (!available(id) || !callResults.some((item) => item[0] === key)) return;
@@ -364,20 +376,28 @@ export function createCalls(ui) {
       const question = refer ? val('question').slice(0, 1000) : '';
       if (refer && !question)
         return error(t('请输入家属想了解的问题。', 'Enter the question.'), form.elements.question);
-      if (!notes && !question && result === 'contacted')
-        return error(t('请填写通话记录。', 'Enter call notes.'), form.elements.notes);
+      const survey = readSurvey(result, val);
+      if (!validSurvey(result, survey))
+        return error(t('请检查随访表选项。', 'Please check the answers.'));
+      if (!survey && !notes && !question && result === 'contacted')
+        return error(
+          t('请填写随访表或补充记录。', 'Fill in the questionnaire or add a note.'),
+          form.elements.notes,
+        );
       const r = {
         callId: recordRef(),
         volunteerRef: who.ref,
         patientId: id,
         result,
+        ...(survey && { survey }),
         notes,
         date: workTime(),
         nextContact,
         operator: who.name,
         question,
-        text:
-          t('志愿者', 'Volunteer') + ' · ' + who.name + ' · ' + resultLabel({ result }) + ' · ' + notes,
+        text: [t('志愿者', 'Volunteer'), who.name, resultLabel({ result }), notes]
+          .filter(Boolean)
+          .join(' · '),
       };
       if (!recordVolunteerCall(state, p, r, who)) return;
       if (refer) {
@@ -387,7 +407,7 @@ export function createCalls(ui) {
           callId: r.callId,
         });
         r.transferId = req.id;
-        const owner = a?.staffRef ? { ref: a.staffRef, name: a.operator } : p.coordinator;
+        const owner = a?.cover || (a?.staffRef ? { ref: a.staffRef, name: a.operator } : p.coordinator);
         if (owner) assignTask(state, req, owner, who, r.date);
       }
       if (demoWorkspace && !CareCloud.active)

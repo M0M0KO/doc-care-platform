@@ -1,3 +1,5 @@
+import { activeDevices } from '../watch/alerts.js';
+import { createCalendar } from './calendar.js';
 import { createTeam } from './team.js';
 import { dueBucket, taskTiming, workTime, scheduledTime } from './schedule.js';
 import { currentRoute } from '../../core/navigation.js';
@@ -189,6 +191,7 @@ export function registerQueues(ui) {
       const scale = state.assessments.find((a) => a.id === id && a.reviewed);
       const alert = state.careAlerts.find((a) => a.id === id && a.status === 'closed');
       const patient = state.patients.find((p) => p.id === patientId);
+      if (patient?.archivedAt) continue;
       const reviewed =
         task.callId &&
         patient?.records.find((r) => r.callId === task.callId && r.review?.status === 'approved');
@@ -375,7 +378,7 @@ export function registerQueues(ui) {
       ],
       'work-watch': [
         ['all', '待核实提醒', 'Open alerts', tasks.length],
-        ['devices', '全部手表', 'All watches', state.devices.length],
+        ['devices', '全部手表', 'All watches', activeDevices(state).length],
       ],
     };
     return `<div class="v-row queue-tabs" role="group" aria-label="${t('筛选列表', 'Filter list')}">
@@ -397,7 +400,7 @@ export function registerQueues(ui) {
     const q = query.trim().toLowerCase();
     const devices = route === 'work-watch' && filter === 'devices';
     const completed = route === 'work-history';
-    const rows = devices ? state.devices : (tasks ?? queue(route).rows);
+    const rows = devices ? activeDevices(state) : (tasks ?? queue(route).rows);
     const matches = rows.filter((task) => {
       if (isLateFilter(filter)) {
         if (!matchesLate(taskDeadline(task, state), filter)) return false;
@@ -520,6 +523,7 @@ export function registerQueues(ui) {
   document.addEventListener('visibilitychange', refreshTimes);
   window.addEventListener('focus', refreshTimes);
 
+  const calendar = createCalendar(ui, () => queue('work-calls').rows);
   function renderQueue(route) {
     lastMinute = workTime();
     const { filter, query, size } = view(route);
@@ -541,7 +545,7 @@ export function registerQueues(ui) {
             pages[route][0],
             route === 'work-calls'
               ? btn('plus', t('安排随访', 'Schedule call'), action('schedule'), 'solid')
-              : route === 'work-watch' && state.devices.length
+              : route === 'work-watch' && activeDevices(state).length
                 ? btn('edit', t('记录佩戴', 'Log wear'), action('simulate'), 'soft')
                 : '',
           );
@@ -581,7 +585,7 @@ export function registerQueues(ui) {
             filter === 'late' ? 'solid' : 'wait-button',
           )
         : '';
-    return `${heading}${ui.staffCoordination(route)}${bar}${filters(route, tasks, filter, nLate)}
+    return `${heading}${ui.staffCoordination(route)}${bar}${route === 'work-calls' ? calendar(tasks) : ''}${filters(route, tasks, filter, nLate)}
       <section class="v-box v-stack">
         <div class="v-between v-tools">
           ${clear}${overdue}${timeFilter}<span role="status" id="v-count">${count}</span>

@@ -1,3 +1,4 @@
+import { surveyText } from '../volunteer/survey.js';
 import { eventName, describeChange } from '../coordination/actions.js';
 import { assessmentTotal } from '../assessments/scoring.js';
 import { scheduledTime, timelineStamp } from './schedule.js';
@@ -70,7 +71,7 @@ export function patientEvents(data, patientId, ui) {
         r.date,
         title,
         [r.volunteerId ? t('志愿者', 'Volunteer') : '', r.operator],
-        r.notes ?? r.text,
+        [r.notes ?? r.text, surveyText(r, t)].filter(Boolean).join(' · '),
       );
     } else if (/^(暂未联系到|已完成资料核对|已联系，资料待补充)/.test(r.text)) {
       add('calls', r.date, t('电话随访', 'Follow-up'), [], r.text);

@@ -1,0 +1,87 @@
+.v-mode #care-checklist {
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.v-mode .care-progress {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  gap: 14px;
+}
+.v-mode .care-progress progress {
+  flex: 1;
+  min-width: 56px;
+  height: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: #e3eeea;
+  overflow: hidden;
+  accent-color: var(--primary);
+}
+.v-mode .care-progress progress::-webkit-progress-bar {
+  background: #e3eeea;
+}
+.v-mode .care-progress progress::-webkit-progress-value {
+  background: var(--primary);
+  border-radius: 12px;
+}
+.v-mode .care-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--line);
+}
+.v-mode .care-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 10px 0;
+}
+.v-mode .care-item-row + .care-item-row {
+  border-top: 1px solid var(--line);
+}
+.v-mode .care-item-text {
+  min-width: 0;
+  flex: 1 1 120px;
+  overflow-wrap: anywhere;
+}
+.v-mode .care-item-text .v-icon {
+  margin-right: 6px;
+  color: var(--primary);
+  vertical-align: -0.15em;
+}
+.v-mode .care-item-text small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.v-mode #care-checklist .v-btn {
+  min-height: 44px;
+  padding: 8px 10px;
+}
+.v-mode #care-checklist .v-row {
+  margin-left: auto;
+  gap: 6px;
+}
+.v-mode .care-day summary {
+  cursor: pointer;
+  padding-block: 10px;
+  font-weight: 650;
+}
+.v-mode .care-day summary .v-tag {
+  margin-left: 10px;
+}
+.v-mode .care-history .care-items {
+  border-bottom: 0;
+}
+@media (max-width: 480px) {
+  .v-mode #care-checklist .v-between {
+    gap: 6px;
+  }
+  .v-mode #care-checklist .v-btn {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+}

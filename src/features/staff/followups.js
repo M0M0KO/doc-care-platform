@@ -15,6 +15,7 @@ import {
   dueBucket,
 } from './schedule.js';
 import { assignTask } from './ownership.js';
+import { recurrenceRule, scheduleNextRound } from './recurrence.js';
 
 export function registerFollowups(ui, { ownerOf, trackHandled }) {
   const {
@@ -83,6 +84,32 @@ export function registerFollowups(ui, { ownerOf, trackHandled }) {
       : planKind(p) === 'retry'
         ? t('内部重试', 'Internal retry')
         : t('下次随访', 'Next follow-up');
+  const frequency = (rule) =>
+    rule
+      ? t(
+          `每 ${rule.days} 天随访，${rule.end ? '至 ' + rule.end : '持续至停止'}`,
+          `Every ${rule.days} days${rule.end ? ' through ' + rule.end : ' until stopped'}`,
+        )
+      : '';
+  function repeatFields(p) {
+    const rule = p.recurrence;
+    const intervals = [1, 3, 7, 14, 30];
+    const selected = rule ? (intervals.includes(rule.days) ? String(rule.days) : 'custom') : '';
+    return `<div class="v-stack repeat-plan">
+      ${field(
+        t('重复安排', 'Repeat'),
+        `<select name="repeat">${opt('', t('仅本次', 'Once'), selected)}
+        ${intervals.map((d) => opt(String(d), t(d === 1 ? '每天' : '每 ' + d + ' 天', d === 1 ? 'Daily' : 'Every ' + d + ' days'), selected)).join('')}
+        ${opt('custom', t('自定义天数', 'Custom interval'), selected)}</select>`,
+      )}
+      <div class="v-stack" data-repeat-options ${rule ? '' : 'hidden'}>
+        <div data-custom-interval ${selected === 'custom' ? '' : 'hidden'}>${field(t('间隔天数（1–365）', 'Interval in days (1–365)'), input('interval', rule?.days || 7, 'type="number" min="1" max="365" step="1" ' + (selected === 'custom' ? 'required' : 'disabled')))}</div>
+        ${field(t('结束日期（选填，含当天）', 'End date (optional, inclusive)'), input('endDate', rule?.end || '', 'type="date" ' + (rule ? '' : 'disabled')))}
+        <small>${t('以本次时间为起点。本轮完成后自动安排下一次常规随访，跳过已错过的日期。', 'Repeat from this time after the current call is completed. Missed dates are skipped.')}</small>
+      </div>
+      ${rule ? `<div class="v-row"><span>${h(frequency(rule))}</span>${btn('', t('停止重复', 'Stop repeating'), action('stop-repeating', p.id), 'plain')}</div>` : ''}
+      </div>`;
+  }
   function scheduleBody(p) {
     if (!eligible(p)) return '';
     if (ui.waitingContact(p)) return ui.reviewSummary(p);
@@ -105,8 +132,9 @@ export function registerFollowups(ui, { ownerOf, trackHandled }) {
       </div>
       <small>${t('仅「已约好回拨」会显示在家属的预约中。未接通时请选择「内部重试」。', 'Only agreed callbacks appear in the family schedule. Choose internal retry after no answer.')}</small>
       ${timeFields(t('下次联系时间', 'Next contact'), validFuture(current?.at) ? current.at : '')}
+      ${repeatFields(p)}
       ${field(t('随访要点（选填）', 'Call agenda (optional)'), area('agenda', current?.note || '', '', 'maxlength="500"'))}
-      ${p.followUp ? btn('', t('取消这次计划', 'Cancel plan'), action('cancel-slot', p.id), 'plain cancel-slot') : ''}`;
+      ${p.followUp ? btn('', p.recurrence ? t('取消本次及后续计划', 'Cancel this and future calls') : t('取消这次计划', 'Cancel plan'), action('cancel-slot', p.id), 'plain cancel-slot') : ''}`;
   }
 
   handlers.schedule = (id = '') => {
@@ -141,6 +169,16 @@ export function registerFollowups(ui, { ownerOf, trackHandled }) {
     const el = event.target;
     if (el.matches('#schedule-form [name="patient"]')) {
       document.getElementById('schedule-details').innerHTML = scheduleBody(patient(el.value));
+      const slot = el.form.elements.nextContact;
+      const day = el.form.dataset.day;
+      if (day && slot) slot.value = day + 'T' + (slot.value.slice(11) || ui.defaultCallback());
+    }
+    if (el.matches('#schedule-form [name="repeat"]')) {
+      el.form.querySelector('[data-repeat-options]').hidden = !el.value;
+      el.form.querySelector('[data-custom-interval]').hidden = el.value !== 'custom';
+      el.form.elements.interval.disabled = el.value !== 'custom';
+      el.form.elements.interval.required = el.value === 'custom';
+      el.form.elements.endDate.disabled = !el.value;
     }
     if (el.matches('#followup-form [name="contact"]')) {
       const done = el.value === 'contacted';
@@ -158,15 +196,42 @@ export function registerFollowups(ui, { ownerOf, trackHandled }) {
     const actor = signedInStaff(),
       p = patient(v('patient'));
     if (!actor || !eligible(p) || ui.held(p) || !validSlot(form, v('nextContact'), true)) return;
+    const repeat = v('repeat'),
+      note = v('agenda').slice(0, 500);
+    const rule =
+      repeat &&
+      recurrenceRule(v('nextContact'), repeat === 'custom' ? v('interval') : repeat, v('endDate'), note);
+    if (repeat && !rule)
+      return error(
+        t(
+          '请填写 1 至 365 的整数间隔，结束日期需包含至少一次重复随访。',
+          'Use 1–365 days and allow at least one repeat before the end date.',
+        ),
+      );
     const id = planCall(p, {
       at: v('nextContact'),
       kind: v('kind'),
-      note: v('agenda').slice(0, 500),
+      note,
       operator: actor.name,
     });
     if (!id) return;
+    if (rule) p.recurrence = rule;
+    else delete p.recurrence;
+    ui.selectCalendarDay?.(v('nextContact').slice(0, 10));
     if (!state.taskAssignments[id]?.staffRef) assignTask(state, { id, patientId: p.id }, actor, actor);
     finish(t('已安排随访 · ', 'Scheduled · ') + scheduledTime(v('nextContact')));
+  };
+  handlers['stop-repeating'] = (id) => {
+    const p = patient(id);
+    if (!signedInStaff() || !eligible(p) || !p.recurrence || ui.held(p)) return;
+    if (
+      !confirm(
+        t('停止后续重复随访？当前计划会保留。', 'Stop repeating? The current call will stay scheduled.'),
+      )
+    )
+      return;
+    delete p.recurrence;
+    finish(t('已停止重复，保留当前计划', 'Repeats stopped. Current plan retained.'));
   };
   handlers['cancel-slot'] = (id) => {
     const p = patient(id),
@@ -175,15 +240,20 @@ export function registerFollowups(ui, { ownerOf, trackHandled }) {
     const pending = p.followUp.original?.status !== 'done';
     if (
       !confirm(
-        pending
+        p.recurrence
           ? t(
-              '取消这次计划？原来未完成的随访会保留在待办中。',
-              'Cancel the appointment? The outstanding call will stay open.',
+              '取消本次和所有后续重复计划？原有通话记录会保留。',
+              'Cancel the current plan and future repeats? Existing calls will be kept.',
             )
-          : t(
-              '取消这次随访计划？已完成的随访记录会保留。',
-              'Cancel the appointment? Completed calls will be kept.',
-            ),
+          : pending
+            ? t(
+                '取消这次计划？原来未完成的随访会保留在待办中。',
+                'Cancel the appointment? The outstanding call will stay open.',
+              )
+            : t(
+                '取消这次随访计划？已完成的随访记录会保留。',
+                'Cancel the appointment? Completed calls will be kept.',
+              ),
       )
     )
       return;
@@ -228,16 +298,22 @@ export function registerFollowups(ui, { ownerOf, trackHandled }) {
       nextNote: at ? v('nextNote').slice(0, 500) : '',
     };
     p.setting = v('setting');
-    const nextId = applyCall(p, record);
+    let nextId = applyCall(p, record);
+    if (done && !at) nextId = scheduleNextRound(p, record.date);
+    if (done && at && p.recurrence) {
+      p.recurrence = { ...p.recurrence, start: at, current: at };
+      if (!recurrenceRule(at, p.recurrence.days, p.recurrence.end)) delete p.recurrence;
+    }
     if (nextId) {
-      const owner = staffMembers().find((m) => m.ref === previousOwner?.ref) || actor;
+      const responsible = (before && state.taskAssignments[before.id]?.cover?.ref) || previousOwner?.ref;
+      const owner = staffMembers().find((m) => m.ref === responsible) || actor;
       if (!previousOwner?.unresolved || done)
         assignTask(state, { id: nextId, patientId: p.id }, owner, actor);
     }
     if (done && !before) trackHandled([{ id: record.taskId, patientId: p.id, category: 'contact' }], []);
     finish(
-      at
-        ? t('已保存，下次联系 · ', 'Saved · Next contact ') + scheduledTime(at)
+      nextId
+        ? t('已保存，下次联系 · ', 'Saved · Next contact ') + scheduledTime(p.followUp.at)
         : t('随访已完成', 'Follow-up completed'),
     );
   };
@@ -253,6 +329,7 @@ export function registerFollowups(ui, { ownerOf, trackHandled }) {
       <div>${ui.icon('calendar', 22)}<div><strong>${caption} · ${slot?.at ? h(scheduledTime(slot.at)) : t('暂未安排', 'Not scheduled')}</strong>
        ${late ? tag(t('已逾期', 'Overdue'), 'warm') : ''}
        ${owner?.name ? `<p>${t('负责人', 'Owner')} · ${h(owner.name)}${owner.unresolved ? t('（待确认）', ' (unconfirmed)') : ''}</p>` : ''}
+       ${p.recurrence ? `<p>${h(frequency(p.recurrence))}</p>` : ''}
        ${slot?.note ? `<p>${h(slot.note)}</p>` : ''}</div></div>
        ${btn('calendar', p.followUp ? t('修改计划', 'Edit plan') : t('安排随访', 'Schedule call'), action('schedule', p.id), 'soft')}
     </section>`;

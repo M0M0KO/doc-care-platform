@@ -1,10 +1,12 @@
 import { assignTask } from '../staff/ownership.js';
+import { scheduleNextRound } from '../staff/recurrence.js';
+import { validSurvey } from '../volunteer/survey.js';
 import { eligible, workTime, followId, validFuture, applyCall } from '../staff/schedule.js';
 
 export const volunteerSample = 'call-xu';
 export const isOpenReview = (r) => ['pending', 'returned'].includes(r.review?.status);
 export const waitingContact = (p) =>
-  p?.records?.findLast((r) => isOpenReview(r) && r.result === 'contacted');
+  p?.archivedAt ? undefined : p?.records?.findLast((r) => isOpenReview(r) && r.result === 'contacted');
 export const reviewKey = (r) => (r.result === 'contacted' ? r.taskId : 'CHECK-' + r.callId);
 export const volunteerRecord = (r, who) =>
   !!who && (r.volunteerRef ? r.volunteerRef === who.ref : !!r.volunteerId && r.volunteerId === who.id);
@@ -33,6 +35,7 @@ export function delegate(data, task, member, actor, at = workTime()) {
   if (
     !mayDispatchCall(data.taskAssignments[task.id], actor) ||
     !eligible(patient) ||
+    patient.archivedAt ||
     task.id !== followId(patient) ||
     patient.status === 'done' ||
     waitingContact(patient)
@@ -84,6 +87,7 @@ export function respond(data, task, actor, decision, reason = '', at = workTime(
 export function volunteerTasks(data) {
   const rows = [];
   for (const p of data.patients) {
+    if (p.archivedAt) continue;
     for (const r of p.records || []) {
       if (!isOpenReview(r)) continue;
       rows.push({
@@ -103,6 +107,7 @@ export function volunteerTasks(data) {
 function authorised(p, who) {
   return !!(
     eligible(p) &&
+    !p.archivedAt &&
     who?.ref &&
     who.assigned?.includes(p.id) &&
     p.volunteerScope?.[who.ref] !== false
@@ -158,6 +163,7 @@ export function recordVolunteerCall(data, p, r, who) {
     return false;
   const a = data.taskAssignments[followId(p)];
   if (!r.callId || !['retry', 'unreachable', 'contacted'].includes(r.result)) return false;
+  if (!validSurvey(r.result, r.survey)) return false;
   if (r.result !== 'contacted' && !validFuture(r.nextContact, r.date)) return false;
   r.review = { status: 'pending', history: [] };
   if (r.result === 'contacted') {
@@ -168,18 +174,26 @@ export function recordVolunteerCall(data, p, r, who) {
     if (a?.staffRef)
       data.taskAssignments[reviewKey(r)] = {
         patientId: p.id,
-        staffRef: a.staffRef,
-        operator: a.operator,
+        staffRef: a.cover?.ref || a.staffRef,
+        operator: a.cover?.name || a.operator,
         updatedAt: r.date,
       };
   }
   return true;
 }
-export function checkCall(p, r, actor, decision, note, at = workTime()) {
-  if (!actor || !p?.records?.includes(r) || !isOpenReview(r)) return false;
+export function checkCall(p, r, actor, decision, note, at = workTime(), survey) {
+  if (!actor || p?.archivedAt || !p?.records?.includes(r) || !isOpenReview(r)) return false;
   if (!['returned', 'approved', 'resubmit'].includes(decision)) return false;
+  if (survey !== undefined && (decision !== 'resubmit' || !validSurvey(r.result, survey))) return false;
   if (decision === 'resubmit') {
-    if (!note || r.review.status !== 'returned' || !volunteerRecord(r, actor)) return false;
+    if (
+      (!note && !survey) ||
+      r.review.status !== 'returned' ||
+      !volunteerRecord(r, actor) ||
+      p.volunteerScope?.[actor.ref] === false ||
+      (actor.assigned && !actor.assigned.includes(p.id))
+    )
+      return false;
   } else if (decision === 'returned' && (!note || r.review.status === 'returned')) return false;
   if (decision === 'approved' && r.result === 'contacted') {
     if (r.taskId !== followId(p)) return false;
@@ -192,6 +206,7 @@ export function checkCall(p, r, actor, decision, note, at = workTime()) {
     }
   }
   r.review.status = decision === 'resubmit' ? 'pending' : decision;
-  r.review.history.push({ at, by: actor.name, status: decision, note });
+  r.review.history.push({ at, by: actor.name, status: decision, note, ...(survey && { survey }) });
+  if (decision === 'approved' && r.result === 'contacted' && eligible(p)) scheduleNextRound(p, at);
   return true;
 }

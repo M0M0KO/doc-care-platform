@@ -180,7 +180,23 @@ function registerShared(ui) {
   function visits(c, patientPick = false) {
     const patientId = c.patient.id;
     return `<div class="v-visit">
-      ${staff() && patientPick ? field(t('患者', 'Patient'), `<select aria-label="${t('患者', 'Patient')}" id="professional-patient">${state.patients.map((p) => opt(p.id, ui.patientOption(p.id), patientId)).join('')}</select>`) : `<span class="v-id">${icon('person', 19)}${h(staff() ? patientId : ui.displayName())}</span>`}
+      ${
+        staff() && patientPick
+          ? field(
+              t('患者', 'Patient'),
+              `<select aria-label="${t('患者', 'Patient')}" id="professional-patient">${state.patients
+                .filter((p) => !p.archivedAt || ui.admin())
+                .map((p) =>
+                  opt(
+                    p.id,
+                    ui.patientOption(p.id) + (p.archivedAt ? ui.t('（已归档）', ' (archived)') : ''),
+                    patientId,
+                  ),
+                )
+                .join('')}</select>`,
+            )
+          : `<span class="v-id">${icon('person', 19)}${h(staff() ? patientId : ui.displayName())}</span>`
+      }
       ${field(
         t('资料日期', 'Visit'),
         `<select aria-label="${t('资料日期', 'Visit')}" id="${staff() ? 'professional-visit' : 'ux-family-visit'}">${state.imaging.visits

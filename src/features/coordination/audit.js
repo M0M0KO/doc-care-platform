@@ -60,6 +60,7 @@ export function registerAudit(ui) {
     ['records', '资料变更', 'Records'],
     ['team', '交接与分工', 'Assignments'],
     ['checks', '审核与接手', 'Reviews'],
+    ['archive', '归档与恢复', 'Archives'],
   ];
   let scope = 'all',
     limit = 20;
@@ -101,9 +102,25 @@ export function registerAudit(ui) {
           Object.hasOwn(labels, row.label) ? t(...labels[row.label]) : row.label,
         );
     }
+    for (const r of state.staffLeaves || []) {
+      const span = scheduledTime(r.start) + ' – ' + scheduledTime(r.end);
+      add('team', '', { ...r, event: 'leave' }, '', describeChange(r, t) + ' · ' + span);
+      if (r.endedAt)
+        add(
+          'team',
+          '',
+          { event: 'stopLeave', at: r.endedAt, by: r.endedBy },
+          '',
+          describeChange({ from: r.from, to: r.to, reason: r.endReason }, t) + ' · ' + span,
+        );
+    }
     for (const p of state.patients) {
       for (const row of p.adminLog || []) {
-        const kind = ['grant', 'revoke'].includes(row.event) ? 'access' : 'team';
+        const kind = ['archive', 'restore'].includes(row.event)
+          ? 'archive'
+          : ['grant', 'revoke'].includes(row.event)
+            ? 'access'
+            : 'team';
         add(kind, p.id, row, '', describeChange(row, t));
       }
       for (const r of p.records || [])

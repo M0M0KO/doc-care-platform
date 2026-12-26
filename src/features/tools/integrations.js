@@ -1,3 +1,4 @@
+import { activeDevices } from '../watch/alerts.js';
 import { imagingKinds } from '../../config/imaging.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { state, selection } from '../../data/store.js';
@@ -43,11 +44,18 @@ function registerTools(ui) {
   } = ui;
   handlers.simulate = (id) => {
     if (!staff()) return;
-    const current = state.devices.some((device) => device.id === id) ? id : '';
+    const current = activeDevices(state).some((device) => device.id === id) ? id : '';
     modal(
       t('记录手表读数', 'Record watch readings'),
       `<form id="simulate-wear-form" class="v-stack">
-      ${field(t('手表和患者', 'Watch and patient'), `<select name="device" required>${opt('', t('请选择手表和患者', 'Select a watch and patient'), current)}${state.devices.map((d) => opt(d.id, `${d.id} · ${ui.patientOption(d.patientId)}`, current)).join('')}</select>`)}
+      ${field(
+        t('手表和患者', 'Watch and patient'),
+        `<select name="device" required>${opt('', t('请选择手表和患者', 'Select a watch and patient'), current)}${activeDevices(
+          state,
+        )
+          .map((d) => opt(d.id, `${d.id} · ${ui.patientOption(d.patientId)}`, current))
+          .join('')}</select>`,
+      )}
       <div class="v-choices">${[
         ['missing', 'thermo', '缺读数', 'Missing data'],
         ['removed', 'watch', '手表摘下', 'Taken off'],

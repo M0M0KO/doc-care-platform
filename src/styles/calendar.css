@@ -1,0 +1,114 @@
+.repeat-plan [hidden] {
+  display: none !important;
+}
+#call-calendar summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 750;
+  cursor: pointer;
+}
+#call-calendar summary::after {
+  content: '+';
+  margin-inline-start: auto;
+  font-size: 1.35em;
+}
+#call-calendar[open] summary::after {
+  content: '−';
+}
+.month-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 14px;
+}
+.month-layout p,
+.month-layout small {
+  line-height: 1.5;
+  margin: 8px 0;
+  color: #486660;
+}
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  text-align: center;
+}
+.month-grid button {
+  background: #f6faf8;
+  color: #134942;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 4px;
+}
+.month-grid button:has(b) {
+  background: #e0f3eb;
+}
+.month-grid button b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  line-height: 1.3;
+  font-size: 0.8em;
+  background: white;
+  border-radius: 24px;
+  color: #106557;
+  min-width: 20px;
+}
+.month-grid button:has(.projection) {
+  background: white;
+  border: 1px dashed #669488;
+}
+.month-grid button[aria-current],
+.month-grid button:hover {
+  border-color: #0d705d;
+}
+.month-grid button[aria-pressed='true'] {
+  color: white;
+  background: #106959;
+  border-color: #106959;
+}
+.day-agenda {
+  min-width: 0;
+  overflow: auto;
+  max-height: 470px;
+  padding: 16px;
+  background: #f6faf8;
+  border-radius: 16px;
+}
+.day-agenda article {
+  border-bottom: 1px solid #cce5dc;
+  margin-bottom: 10px;
+  padding-top: 8px;
+}
+.day-agenda article p {
+  margin-bottom: 0;
+}
+.day-agenda h3 {
+  margin: 0 0 12px;
+}
+@media (max-width: 800px) {
+  .month-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .month-grid {
+    gap: 3px;
+  }
+  .month-grid button {
+    flex-direction: column;
+    gap: 1px;
+    padding: 2px;
+  }
+  .month-layout .v-between .v-btn {
+    padding-inline: 8px;
+  }
+}

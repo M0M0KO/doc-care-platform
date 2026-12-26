@@ -8,6 +8,60 @@
 .v-mode .vol-return-note p {
   white-space: pre-wrap;
 }
+.v-mode .vol-survey {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 16px 16px;
+  border: 1px solid #c5dbd2;
+  border-radius: 16px;
+}
+.v-mode .vol-survey legend {
+  padding: 0 6px;
+  font-weight: 650;
+}
+.v-mode .vol-questions,
+.v-mode .vol-answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 10px 0 0;
+}
+.v-mode .vol-questions .v-field {
+  min-width: 0;
+  justify-content: end;
+}
+.v-mode #vol-note .vol-survey[hidden],
+.v-mode #vol-note .vol-survey [hidden] {
+  display: none;
+}
+.v-mode #vol-note .vol-refer-hint {
+  margin-top: 12px;
+}
+.v-mode .vol-answers {
+  background: #e9f5f0;
+  border-radius: 12px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.v-mode .vol-survey p,
+.v-mode .vol-answers dt {
+  color: #48645e;
+  font-size: 0.93rem;
+}
+.v-mode .vol-answers dd {
+  margin: 4px 0 0;
+  font-weight: 650;
+}
+.v-mode .vol-answers > :only-child {
+  grid-column: 1/-1;
+}
+@media (max-width: 580px) {
+  .v-mode .vol-questions,
+  .v-mode .vol-answers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
 @media (max-width: 680px) {
   .v-mode .vol-patient .vol-round-actions {
     width: 100%;

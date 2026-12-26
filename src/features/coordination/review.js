@@ -4,6 +4,7 @@ import { scheduledTime } from '../staff/schedule.js';
 import { checkCall, isOpenReview, reviewKey, volunteerTasks, waitingContact } from './work.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { taskDeadline, waitLines } from './overdue.js';
+import { surveyDetails, surveyText } from '../volunteer/survey.js';
 
 export function registerReviews(ui) {
   const {
@@ -39,8 +40,10 @@ export function registerReviews(ui) {
           ? t('已转交问题', 'Referred question')
           : r.result === 'contacted'
             ? t('已接通', 'Reached')
-            : t('需回拨', 'Callback needed'),
-        r.notes,
+            : r.result === 'unreachable'
+              ? t('未接通', 'No answer')
+              : t('约好回拨', 'Agreed callback'),
+        r.notes || surveyText(r, t),
       ]
         .filter(Boolean)
         .join(' · '),
@@ -79,14 +82,15 @@ export function registerReviews(ui) {
       `<form id="call-check" class="v-stack" data-ui-form="reviewCall" data-id="${h(id)}" data-call="${h(r.callId)}">
     <div class="v-between"><b>${h(r.operator)} · ${h(scheduledTime(r.date))}</b>${tag(r.result === 'contacted' ? t('已接通', 'Reached') : r.result === 'retry' ? t('约好回拨', 'Callback') : t('未接通', 'No answer'))}</div>
     ${waitLines(taskDeadline(task, state), t)}
+    ${r.survey ? `<section><b>${t('原始随访表', 'Original answers')}</b>${surveyDetails(r, ui)}</section>` : ''}
     <p>${h(r.notes || t('没有补充记录', 'No further notes'))}</p>
-    ${r.nextContact ? `<p>${t('通话时约定回拨', 'Callback booked during this call')} · ${h(scheduledTime(r.nextContact))}</p>` : ''}
+    ${r.nextContact ? `<p>${r.result === 'unreachable' ? t('内部重试（家属不可见）', 'Internal retry (hidden from family)') : t('通话时约定回拨', 'Callback booked during this call')} · ${h(scheduledTime(r.nextContact))}</p>` : ''}
     ${request ? `<section class="v-note"><b>${t('家属问题需单独回复', 'Reply separately to the family')}</b><p>${h(request.notes)}</p>${request.status !== '已完成' ? btn('chat', t('处理问题', 'View request'), action('service', request.id), 'soft') : tag(t('已办结', 'Resolved'))}</section>` : ''}
-    ${r.review.history.map((x) => `<p>${h(scheduledTime(x.at))} · ${h(x.by)} · ${h(x.note)}</p>`).join('')}
+    ${r.review.history.map((x) => `<section><b>${x.status === 'returned' ? t('退回说明', 'Clarification requested') : t('志愿者补充', 'Volunteer update')}</b> · ${h(scheduledTime(x.at))} · ${h(x.by)}${x.survey ? surveyDetails(r, ui, x.survey) : ''}${x.note ? `<p>${h(x.note)}</p>` : ''}</section>`).join('')}
     ${r.review.status === 'returned' ? `<p class="v-note">${t('已退回补充。请核实记录后再通过。', 'Returned for clarification. Check the record before approval.')}</p>` : ''}
     ${field(t('审核结果', 'Decision'), `<select name="decision" required>${opt('', t('请选择', 'Choose'))}${opt('approved', t('审核通过', 'Approve'))}${canReturn ? opt('returned', t('退回补充', 'Return for clarification')) : ''}</select>`)}
     ${field(t('审核说明（退回时必填，志愿者可见）', 'Reason (required and shared with volunteer when returning)'), area('reason', '', '', 'maxlength="500"'))}
-    <small>${r.result === 'contacted' ? t('审核通过后，本轮电话随访将办结。转交的问题仍需工作人员回复。', 'Approval closes this call. Referred questions stay open until answered.') : t('审核此记录不会取消已安排的回拨。', 'Reviewing this note does not cancel the callback.')}</small>
+    <small>${r.result === 'contacted' ? t('审核通过后，本轮电话随访将办结。转交的问题仍需工作人员回复。', 'Approval closes this call. Referred questions stay open until answered.') : t('审核此记录不会取消已安排的下次联系。', 'Reviewing this note keeps the next call scheduled.')}</small>
    </form>`,
       ro ? '' : 'call-check',
       t('保存审核', 'Save review'),
@@ -128,7 +132,7 @@ export function registerReviews(ui) {
     return true;
   }
   ui.reviewSummary = (p) => {
-    const r = p.records?.findLast(isOpenReview);
+    const r = !p.archivedAt && p.records?.findLast(isOpenReview);
     return r
       ? `<div class="v-note v-between"><b>${t('志愿者随访待审核', 'Volunteer review pending')}</b>${btn('notes', t('查看记录', 'Review call'), action('read-volunteer', reviewKey(r)), 'soft')}</div>`
       : '';

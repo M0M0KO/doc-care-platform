@@ -1,3 +1,4 @@
+import { onLeave } from '../coordination/admin-ops.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { currentRoute } from '../../core/navigation.js';
 import { state } from '../../data/store.js';
@@ -6,6 +7,7 @@ import { CareCloud } from '../../services/demo-cloud.js';
 // 捕获阶段先检查当前账号与只读范围，避免旧表单监听器在预览中执行写入。
 export function installAccessGuards({
   getRole,
+  signedInStaff,
   reviewing,
   enabled,
   enter,
@@ -35,6 +37,10 @@ export function installAccessGuards({
     'timeline-reset',
     'timeline-open',
     'journey-group',
+    'calendar-day',
+    'calendar-month',
+    'calendar-view',
+    'checklist-history',
     'family-history',
     'family-prepare',
     'timeline-review',
@@ -107,6 +113,16 @@ export function installAccessGuards({
           return;
         }
         if (event === 'click' && el.id === 'cloud-read' && CareCloud.active) return;
+        if (
+          role === 'staff' &&
+          !['logout', 'language'].includes(op) &&
+          !el.closest('.family-profile summary') &&
+          onLeave(state, signedInStaff()?.ref)
+        ) {
+          block();
+          if (!document.getElementById('staff-away')) legacyHooks.render();
+          return;
+        }
         if (role === 'volunteer') {
           if (event === 'submit') {
             const note = el.id === 'vol-note' && el.dataset.uiForm === 'volNote';
@@ -150,6 +166,10 @@ export function installAccessGuards({
                   'team-transfer',
                   'assign-volunteer',
                   'patient-group',
+                  'admin-batch',
+                  'staff-leave',
+                  'leave-cancel',
+                  'patient-archive',
                   'coord-settings',
                   'admin-search',
                 ].includes(el.id)
@@ -167,6 +187,7 @@ export function installAccessGuards({
               'v-done',
               'v-daily',
               'v-help',
+              'care-item',
               'family-change',
               'family-question',
               'ux-journey-form',
@@ -218,6 +239,12 @@ export function installAccessGuards({
               'team-clear',
               'team-profile',
               'stats-period',
+              'stats-export',
+              'batch-open',
+              'batch-clear',
+              'leave-open',
+              'leave-stop',
+              'patient-archive',
               'audit-scope',
               'audit-more',
               'group-edit',
