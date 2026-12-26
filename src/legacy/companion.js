@@ -1,3 +1,4 @@
+import { workTime } from '../features/staff/schedule.js';
 import { BASE_DATE } from '../core/constants.js';
 import { escapeHtml, dialog } from '../core/dom.js';
 import { legacyHooks } from '../core/hooks.js';
@@ -102,7 +103,7 @@ function patientDailyRecords(patientId, visitId = '') {
 }
 function patientPlans(patientId) {
   return state.personalCarePlans.filter(
-    (plan) => plan.patientId === patientId && plan.date === BASE_DATE,
+    (plan) => plan.patientId === patientId && plan.date === workTime().slice(0, 10),
   );
 }
 function familyMessages(patientId) {

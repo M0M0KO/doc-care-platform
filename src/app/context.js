@@ -90,6 +90,11 @@ function createUI() {
   const { admin, reviewButton, displayName, accountName, patientOption, patientMatches } = access;
   return Object.assign(ui, {
     admin,
+    adminActor: access.adminActor,
+    accountHistory: access.accountHistory,
+    volunteers: access.volunteers,
+    role: access.getRole,
+    familyId: access.familyId,
     staffMembers: access.staffMembers,
     signedInStaff: access.signedInStaff,
     reviewButton,

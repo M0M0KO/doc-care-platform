@@ -1,6 +1,6 @@
 import { createTimeline } from './timeline.js';
 import { registerFollowups } from './followups.js';
-import { eligible, followStatus, scheduledTime } from './schedule.js';
+import { eligible, followStatus, scheduledTime, workTime } from './schedule.js';
 import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { listTools } from './lists.js';
@@ -222,7 +222,10 @@ function registerStaff(ui) {
       ${state.careAlerts
         .filter((a) => a.patientId === p.id)
         .flatMap((a) => a.contactRecords)
-        .map((r) => `<p>${h(scheduledTime(r.date) || r.date)} · ${h(label(r.reason))} · ${h(r.operator)} · ${h(r.notes)}</p>`)
+        .map(
+          (r) =>
+            `<p>${h(scheduledTime(r.date) || r.date)} · ${h(label(r.reason))} · ${h(r.operator)} · ${h(r.notes)}</p>`,
+        )
         .join('')}`,
       false,
       'phone',
@@ -305,7 +308,7 @@ function registerStaff(ui) {
       t('安排照护', 'Add a care task'),
       `<form id="personal-care-plan-form" class="v-stack">
       ${field(t('要做什么？', 'What needs doing?'), input('title'))}
-      <div class="v-two">${field(t('日期', 'Date'), date())}${field(t('时间', 'Time'), input('time', '', 'type="time" required'))}</div>
+      <div class="v-two">${field(t('日期', 'Date'), date('date', workTime().slice(0, 10)))}${field(t('时间', 'Time'), input('time', '', 'type="time" required'))}</div>
       ${field(t('个人计划来源', 'Plan source'), input('source'))}${field(t('登记人', 'Recorded by'), input('operator'))}
       ${hint(t('当天安排会显示在关联家属首页。', 'The linked family sees tasks on the day they are due.'))}</form>`,
       'personal-care-plan-form',

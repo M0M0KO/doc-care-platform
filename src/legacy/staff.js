@@ -1,3 +1,4 @@
+import { volunteerTasks, waitingContact } from '../features/coordination/work.js';
 import { eligible, followId, followStatus } from '../features/staff/schedule.js';
 import { imagingKinds } from '../config/imaging.js';
 import { BASE_DATE } from '../core/constants.js';
@@ -42,7 +43,7 @@ legacyHooks.staffNavHtml = function () {
 };
 
 function staffTasks() {
-  const tasks = [];
+  const tasks = volunteerTasks(state);
   const add = (task) => tasks.push(task);
   for (const alert of activeCareAlerts()) {
     add({
@@ -63,7 +64,7 @@ function staffTasks() {
     });
   }
   for (const patient of pendingPatients()) {
-    if (!eligible(patient)) continue;
+    if (!eligible(patient) || waitingContact(patient)) continue;
     const overdue = followStatus(patient) === 'overdue';
     add({
       id: followId(patient),

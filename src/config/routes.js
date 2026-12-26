@@ -12,9 +12,12 @@ export const staffSections = [
 
 export const adminSections = [
   ['manage', '账号管理', 'Account management', 'family', 'lilac'],
+  ['team', '团队管理', 'Team', 'team', 'aqua'],
   ['patients', '全部患者', 'All patients', 'folder', 'mint'],
   ['staff', '工作台', 'Staff workspace', 'staff', 'sky'],
   ['reports', '全部报告', 'Reports', 'report', 'butter'],
+  ['stats', '数据统计', 'Statistics', 'chart', 'aqua'],
+  ['log', '操作记录', 'Activity log', 'notes', 'peach'],
   ['assistants', '智能体', 'Assistants', 'assistant', 'aqua'],
   ['settings', '系统设置', 'System settings', 'settings', 'peach'],
 ];
@@ -41,6 +44,10 @@ const titles = {
   'work-patient': ['患者档案', 'Patient file'],
   'work-database': ['导入资料', 'Import records'],
   'work-integrations': ['分析工具', 'Analysis tools'],
+  'admin-team': ['团队管理', 'Team'],
+  'admin-patients': ['全部患者', 'All patients'],
+  'admin-stats': ['数据统计', 'Statistics'],
+  'admin-log': ['操作记录', 'Activity log'],
   'admin-assistants': ['智能体', 'Assistants'],
   'admin-settings': ['系统设置', 'System settings'],
   budget: ['经费估算', 'Budget'],

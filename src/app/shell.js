@@ -59,6 +59,7 @@ function mountShell(ui, access, navigation, seedRecords) {
   handlers['staff-menu'] = (_, button) => {
     button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
   };
+  handlers['admin-menu'] = handlers['staff-menu'];
   function placeAccount() {
     const account = head.querySelector('.account-bar'),
       right = head.querySelector('.v-right');
@@ -106,9 +107,11 @@ function mountShell(ui, access, navigation, seedRecords) {
     seedRecords();
   }
   if (demoWorkspace) sessionStorage.setItem(CareCloud.records, JSON.stringify(state));
+  ui.resetAudit();
   let previousTasks = staffTasks();
   legacyHooks.save = function () {
     if (admin()) return;
+    ui.auditSave();
     const next = staffTasks();
     ui.trackHandled(previousTasks, next);
     previousTasks = next;

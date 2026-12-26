@@ -36,6 +36,7 @@ export function registerQueues(ui) {
     service: ['家属求助', 'Requests', 'family', 'peach'],
   };
   function taskModel(task) {
+    if (task.callId) return ui.reviewModel(task);
     const p = state.patients.find((p) => p.id === task.patientId);
     const alert = state.careAlerts.find((a) => a.id === task.id);
     const scale = state.assessments.find((a) => a.id === task.id);
@@ -50,8 +51,22 @@ export function registerQueues(ui) {
       };
     if (request)
       return {
-        title: label(request.quickTopic || request.type),
-        why: [label(request.status), request.quickTopic ? ui.requestDetails(request) : request.notes]
+        title: ui.requestTitle(request),
+        why: [
+          request.needsReply
+            ? t('追问待回复', 'Follow-up pending')
+            : request.acceptedAt && !request.history?.length
+              ? t('已接手', 'Accepted')
+              : label(request.status),
+          request.needsReply
+            ? request.questions?.at(-1)?.notes
+            : request.quickTopic
+              ? ui.requestDetails(request)
+              : request.notes,
+          (request.change || request.preferred) && !request.decision
+            ? t('期望回拨 ', 'Requested ') + scheduledTime(request.change?.desired || request.preferred)
+            : '',
+        ]
           .filter(Boolean)
           .join(' · '),
         art: 'family',
@@ -106,6 +121,7 @@ export function registerQueues(ui) {
     const primary = task.priority === 0 ? 'solid' : 'soft';
     const symbol = task.category === 'contact' ? 'phone' : task.category === 'review' ? 'notes' : 'chat';
     const quick = {
+      'read-volunteer': ['审核记录', 'Review call'],
       follow: ['记录随访', 'Log call'],
       service: ['回复家属', 'Reply'],
       contact: ['核实提醒', 'Check alert'],
@@ -114,7 +130,7 @@ export function registerQueues(ui) {
     if (['work-calls', 'work-requests', 'work-watch'].includes(currentRoute()) && quick[model.do])
       return `<div class="v-row task-actions">
         ${btn(symbol, t(...quick[model.do]), action(model.do, model.id), primary)}
-        ${btn('', t('查看详情', 'Details'), action('task', task.id), 'plain')}
+        ${btn('', t('查看详情', 'Details'), action('task', task.id), 'plain')}${ui.volunteerAction(task)}
       </div>`;
     const open = btn(symbol, t('去处理', 'Open'), action('task', task.id), primary);
     return !ownerOf(task.id).ref && ui.signedInStaff()
@@ -141,7 +157,7 @@ export function registerQueues(ui) {
         const m = taskModel(task);
         return `<article class="v-task v-line" data-task-id="${h(task.id)}">${pic(m.art)}
         <div class="v-task-main"><div class="v-row"><strong>${h(ui.patientOption(task.patientId))}</strong>${task.priority === 0 ? tag(t('优先', 'Priority'), 'warm') : ''}
-          ${ownerTag(task.id, members)}</div>
+          ${ownerTag(task.id, members)}${ui.workTags(task)}</div>
           <h3>${h(m.title)}</h3>${timingLine(task)}<p class="v-muted">${h(m.why)}</p></div>
         ${taskActions(task, m)}</article>`;
       })
@@ -158,20 +174,27 @@ export function registerQueues(ui) {
       const scale = state.assessments.find((a) => a.id === id && a.reviewed);
       const alert = state.careAlerts.find((a) => a.id === id && a.status === 'closed');
       const patient = state.patients.find((p) => p.id === patientId);
+      const reviewed =
+        task.callId &&
+        patient?.records.find((r) => r.callId === task.callId && r.review?.status === 'approved');
       const call = id.startsWith('FOLLOW-')
         ? patient?.records.findLast((r) => r.taskId === id && r.result === 'contacted')
         : null;
       const outcome =
         id === 'OUTCOME-' + patientId &&
         state.outcomeRecords.findLast((o) => o.patientId === patientId && o.verified);
-      if (!request && !scale && !alert && !call && !outcome) continue;
+      if (!request && !scale && !alert && !call && !outcome && !reviewed) continue;
+      if (state.handledTasks?.some((r) => r.id === id)) continue;
       const last = request?.history?.at(-1) || alert?.contactRecords?.at(-1) || outcome;
       const entry = {
         id,
         patientId,
-        category,
+        category: reviewed && call ? 'contact' : category,
+        volunteerReview: !!reviewed,
+        actedBy: ui.signedInStaff()?.ref || '',
         at: companionNow(),
         operator:
+          reviewed?.review?.history.at(-1)?.by ||
           scale?.reviewer ||
           last?.operator ||
           call?.operator ||
@@ -183,8 +206,9 @@ export function registerQueues(ui) {
         scaleDate: scale?.date || '',
         topic: request?.quickTopic || request?.type || '',
         question: request?.details || request?.notes || '',
+        questions: request?.questions?.map(({ date, notes }) => ({ date, notes })),
         replies: request?.history?.map(({ date, status, notes }) => ({ date, status, notes })),
-        note: call?.text || last?.notes || '',
+        note: reviewed?.text || call?.text || last?.notes || '',
         reason: last?.reason || '',
         watch: !!alert,
       };
@@ -192,15 +216,17 @@ export function registerQueues(ui) {
     }
   }
   function doneModel(r) {
-    const title = r.topic
-      ? label(r.topic)
-      : r.type
-        ? t('已核对 ', 'Reviewed ') + r.type
-        : r.watch
-          ? t('手表情况已核实', 'Watch checked')
-          : r.category === 'review'
-            ? t('结局已核实', 'Outcome verified')
-            : t('电话随访已完成', 'Follow-up completed');
+    const title = r.volunteerReview
+      ? t('已审核志愿者随访', 'Volunteer call approved')
+      : r.topic
+        ? label(r.topic)
+        : r.type
+          ? t('已核对 ', 'Reviewed ') + r.type
+          : r.watch
+            ? t('手表情况已核实', 'Watch checked')
+            : r.category === 'review'
+              ? t('结局已核实', 'Outcome verified')
+              : t('电话随访已完成', 'Follow-up completed');
     const detail = [
       r.scaleDate ? t('评估日期 ', 'Assessment date ') + r.scaleDate : '',
       r.question,
@@ -226,6 +252,12 @@ export function registerQueues(ui) {
           ? more(
               t('查看问题和回复', 'Question and replies'),
               `<p>${h(r.question)}</p>` +
+                (r.questions || [])
+                  .map(
+                    (x) =>
+                      `<p>${h(scheduledTime(x.date))} · ${t('家属追问', 'Follow-up')} · ${h(x.notes)}</p>`,
+                  )
+                  .join('') +
                 r.replies
                   .map((x) => `<p>${h(x.date)} · ${h(label(x.status))}</p><p>${h(x.notes)}</p>`)
                   .join(''),
@@ -261,7 +293,7 @@ export function registerQueues(ui) {
     const alerts = new Set(state.careAlerts.map((a) => a.id));
     const upcoming = [];
     const tasks = staffTasks().filter((task) => {
-      if (route === 'work-calls') return task.category === 'contact';
+      if (route === 'work-calls') return task.category === 'contact' || !!task.callId;
       if (route === 'work-requests') return task.category === 'service';
       if (route === 'work-watch') return alerts.has(task.id);
       if (dueBucket(taskTiming(task, state)?.at, now) !== 'later') return true;
@@ -279,10 +311,12 @@ export function registerQueues(ui) {
     return team(tasks, route, upcoming);
   }
   function bucket(route, task) {
-    if (route === 'work-calls') return task.id.startsWith('FOLLOW-') ? 'regular' : 'watch';
+    if (route === 'work-calls')
+      return task.callId ? 'checks' : task.id.startsWith('FOLLOW-') ? 'regular' : 'watch';
     if (route === 'work-requests') {
       const request = state.serviceRequests.find((r) => r.id === task.id);
-      return !request?.history?.length && ['待处理', '待工作人员处理'].includes(request?.status)
+      return request?.needsReply ||
+        (!request?.history?.length && ['待处理', '待工作人员处理'].includes(request?.status))
         ? 'pending'
         : 'progress';
     }
@@ -310,6 +344,7 @@ export function registerQueues(ui) {
         ['all', '全部电话', 'All calls', tasks.length],
         ['regular', '常规随访', 'Routine calls', count('regular')],
         ['watch', '手表核实', 'Watch checks', count('watch')],
+        ['checks', '志愿者审核', 'Call reviews', count('checks')],
       ],
       'work-requests': [
         ['all', '全部求助', 'All open', tasks.length],
@@ -492,7 +527,7 @@ export function registerQueues(ui) {
             .map(([k, cn, en]) => opt(k, t(cn, en), view(route).when))
             .join('')}</select></label>`
         : '';
-    return `${heading}${bar}${filters(route, tasks, filter)}
+    return `${heading}${ui.staffCoordination(route)}${bar}${filters(route, tasks, filter)}
       <section class="v-box v-stack">
         <div class="v-between v-tools">
           ${clear}${timeFilter}<span role="status" id="v-count">${count}</span>
@@ -504,6 +539,17 @@ export function registerQueues(ui) {
   }
   for (const route of Object.keys(pages)) register(route, () => renderQueue(route));
 
+  ui.openReviews = () => {
+    Object.assign(view('work-calls'), {
+      scope: 'team',
+      filter: 'checks',
+      when: 'all',
+      query: '',
+      page: 1,
+    });
+    if (currentRoute() === 'work-calls') legacyHooks.render();
+    else ui.show('work-calls');
+  };
   function updateTasks() {
     const el = document.getElementById('v-results');
     if (!el) return;
@@ -564,7 +610,7 @@ export function registerQueues(ui) {
       <section class="v-task-lead">${pic(m.art)}<div><h2>${h(m.title)}</h2>${timingLine(task)}<p>${h(m.why)}</p></div></section>
       <div class="v-row">${btn(task.category === 'contact' ? 'phone' : 'notes', title, action(m.do, m.id), 'solid')}${btn('folder', t('看档案', 'Open file'), action('patient', task.patientId))}${btn('time', t('时间轴', 'Timeline'), action('timeline-open', task.patientId), 'soft')}</div>
       ${m.do === 'follow' ? btn('calendar', t('安排或修改随访', 'Schedule or reschedule'), action('schedule', task.patientId), 'soft') : ''}
-      ${assignmentPanel(task)}</div>`,
+      ${ui.taskTools(task)}${assignmentPanel(task)}</div>`,
     );
     dialog.querySelector('.dialog-header button').setAttribute('aria-label', t('关闭', 'Close'));
   };

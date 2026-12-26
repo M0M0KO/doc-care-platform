@@ -8,7 +8,16 @@ const staffRoutes = new Set([
 ]);
 
 export function isManagementRoute(route) {
-  return ['accounts', 'account-settings', 'admin-assistants', 'admin-settings'].includes(route);
+  return [
+    'accounts',
+    'account-settings',
+    'admin-assistants',
+    'admin-settings',
+    'admin-team',
+    'admin-stats',
+    'admin-log',
+    'admin-patients',
+  ].includes(route);
 }
 
 const startRoutes = {

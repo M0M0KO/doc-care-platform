@@ -1,0 +1,407 @@
+/* Shared scheduling, coordination and role-specific summaries. */
+@media (max-width: 1099.98px) {
+  .v-mode #v-top .staff-menu-toggle[aria-expanded='true'] ~ .family-rail:has(.management-nav) {
+    display: block;
+    max-height: 55dvh;
+    overflow-y: auto;
+  }
+  .v-mode #v-top .family-nav.management-nav {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    margin-top: 10px;
+    align-items: stretch;
+  }
+  .v-mode #v-top .family-nav.management-nav button {
+    display: flex;
+    grid-row: auto;
+    flex-direction: column;
+    gap: 5px;
+    --size: 25px;
+    padding: 8px 3px;
+    font-size: clamp(0.86rem, 2.8vw, 1rem);
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 540px) {
+  .v-mode #v-top .family-nav.management-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .v-mode #v-top .family-nav.management-nav button {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding-left: 10px;
+    gap: 7px;
+    min-height: 44px;
+  }
+  .v-mode .family-today .v-box {
+    padding-block: 14px;
+    gap: 10px;
+  }
+  .v-mode .family-today .v-btn {
+    min-height: 42px;
+  }
+}
+.v-mode .coord-metrics,
+.v-mode .vol-nav,
+.v-mode .family-today {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.v-mode .coord-metrics .metric,
+.v-mode .vol-nav button,
+.v-mode .coord-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: start;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid #ccdfda;
+  border-radius: 18px;
+  color: #15463f;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.v-mode button.metric,
+.v-mode .vol-nav button {
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.v-mode button.metric:hover,
+.v-mode .vol-nav button:hover {
+  border-color: #458e80;
+  box-shadow: 0 3px 12px #163f3310;
+}
+.v-mode .coord-metrics .metric-late {
+  background: #fff6e8;
+  border-color: #edd6b0;
+  color: #8a4509;
+}
+.v-mode .coord-metrics .metric-handover {
+  background: #f1f6ff;
+  border-color: #d6e5f8;
+}
+.v-mode .coord-metrics .metric-reply {
+  background: #e9f7f2;
+  border-color: #c2e7d7;
+}
+.v-mode .coord-metrics .metric strong {
+  font-size: 1.7rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
+}
+.v-mode .coord-metrics article.metric,
+.v-mode .coord-box {
+  align-items: stretch;
+  flex-direction: column;
+}
+.v-mode .coord-metrics article.metric > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px;
+  align-items: baseline;
+}
+.v-mode .coord-metrics article.metric strong {
+  margin: 0;
+}
+.v-mode .coord-metrics article.metric small {
+  color: #536f68;
+}
+.v-mode .coord-metrics progress {
+  accent-color: #117060;
+  width: 100%;
+  height: 10px;
+  margin-top: auto;
+}
+.v-mode .work-stats summary {
+  cursor: pointer;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #105f52;
+}
+.v-mode .work-stats[open] summary {
+  margin-bottom: 16px;
+}
+.v-mode .coord-table {
+  overflow-x: auto;
+  max-width: 100%;
+  border-radius: 14px;
+  border: 1px solid #d9e7e3;
+}
+.v-mode .coord-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 1rem;
+  white-space: normal;
+}
+.v-mode .coord-table th,
+.v-mode .coord-table td {
+  padding: 12px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.v-mode .coord-table tr + tr {
+  border-top: 1px solid #e1ece8;
+}
+.v-mode .coord-table thead th {
+  background: #eef6f3;
+  color: #195d51;
+}
+.v-mode .coord-table tr th:first-child {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.v-mode .coord-search {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.v-mode .coord-search > .v-field {
+  flex: 1 1 108px;
+  min-width: 0;
+}
+.v-mode .coord-search > .v-field:first-child {
+  flex: 2 1 188px;
+}
+.v-mode .coord-search .v-field:has([name='size']) {
+  flex: 0 1 84px;
+}
+.v-mode .coord-checks {
+  min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid #bedbd3;
+  border-radius: 16px;
+  max-height: 36vh;
+  overflow: auto;
+}
+.v-mode .coord-checks legend {
+  font-weight: 700;
+}
+.v-mode .coord-checks label {
+  padding-block: 9px;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+.v-mode .coord-checks label + label {
+  border-top: 1px solid #deebe5;
+}
+.v-mode .coord-pending {
+  border-color: #e4c88b;
+  background: #fffbf4;
+}
+.v-mode .coord-bar,
+.v-mode .coord-trend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.v-mode .coord-bar .v-btn {
+  min-height: 42px;
+  font-size: 0.95rem;
+}
+.v-mode .vol-nav {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.v-mode .vol-nav button {
+  justify-content: center;
+}
+.v-mode .vol-nav button[aria-pressed='true'] {
+  background: #def2eb;
+  border-color: #117464;
+  box-shadow: inset 0 0 0 1px #117464;
+}
+.v-mode .vol-nav b {
+  display: grid;
+  place-items: center;
+  padding-inline: 6px;
+  border-radius: 24px;
+  min-width: 1.9em;
+  line-height: 1.9em;
+  background: #f0f6f3;
+  color: #10594e;
+  text-align: center;
+}
+.v-mode .vol-nav button[aria-pressed='true'] b {
+  background: #126958;
+  color: white;
+}
+.v-mode .vol-entry {
+  padding: 14px 16px;
+  background: #f4f8f7;
+  border-radius: 15px;
+  overflow-wrap: anywhere;
+}
+.v-mode .vol-entry p,
+.v-mode .family-question p {
+  white-space: pre-wrap;
+}
+.v-mode .vol-patient > .v-between {
+  gap: 16px;
+}
+.v-mode .family-today {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.v-mode .family-today .v-box {
+  align-content: start;
+  min-width: 0;
+}
+.v-mode .family-today .v-box > .v-btn,
+.v-mode .family-callback > .v-btn,
+.v-mode [data-ui='family-history'] {
+  justify-self: start;
+  align-self: flex-start;
+}
+.v-mode .family-today h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.v-mode .coord-trend b {
+  min-width: 5em;
+  color: #135d50;
+}
+.v-mode .coord-trend span {
+  font-variant-numeric: tabular-nums;
+}
+.v-mode .coord-trend strong {
+  white-space: nowrap;
+}
+.v-mode .family-question {
+  background: #f5f8fc;
+  padding: 14px;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.v-mode #family-history {
+  scroll-margin-top: 120px;
+}
+.v-mode .family-events {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0 7px;
+}
+.v-mode .family-events li {
+  display: grid;
+  grid-template-columns: 11em minmax(0, 1fr);
+  padding: 0 0 22px 24px;
+  position: relative;
+  border-left: 2px solid #c7e3db;
+  gap: 14px;
+}
+.v-mode .family-events li::before {
+  content: '';
+  position: absolute;
+  background: #147563;
+  border: 3px solid #e8f5ee;
+  top: 5px;
+  left: -9px;
+  width: 10px;
+  height: 10px;
+  box-sizing: content-box;
+  border-radius: 50%;
+}
+.v-mode .family-events li:last-child {
+  border-left-color: transparent;
+  padding-bottom: 3px;
+}
+.v-mode .family-events time {
+  font-size: 0.94rem;
+  color: #48685f;
+}
+.v-mode .family-events p {
+  margin-top: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 1100px) {
+  .v-mode #v-top .family-rail .management-nav {
+    gap: clamp(5px, 1vh, 13px);
+  }
+  .v-mode #v-top .family-rail .management-nav button {
+    min-height: clamp(45px, calc(9vh - 16px), 64px);
+    padding-block: 5px;
+  }
+  .v-mode .v-area .admin-links .v-tile {
+    min-height: 130px;
+    gap: 14px;
+  }
+  .v-mode .v-area .admin-links .v-tile .v-pair strong {
+    font-size: 1.37rem;
+  }
+}
+@media (max-width: 1000px), (min-width: 1100px) and (max-width: 1250px) {
+  .v-mode .coord-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .v-mode .family-today {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .v-mode .coord-metrics,
+  .v-mode .vol-nav {
+    gap: 8px;
+  }
+  .v-mode .coord-metrics .metric {
+    padding: 13px;
+    gap: 6px;
+    font-size: 0.96rem;
+    flex-wrap: wrap;
+  }
+  .v-mode .coord-metrics .metric strong {
+    font-size: 1.35rem;
+  }
+  .v-mode .coord-metrics .metric .v-icon {
+    display: none;
+  }
+  .v-mode .coord-table th,
+  .v-mode .coord-table td {
+    padding: 10px 5px;
+    font-size: 0.9rem;
+  }
+  .v-mode .coord-search {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .v-mode .coord-search > .v-field:first-child {
+    grid-column: 1/-1;
+  }
+  .v-mode .coord-search > .v-btn {
+    align-self: end;
+  }
+  .v-mode .vol-nav button {
+    padding: 10px 5px;
+    gap: 5px;
+    flex-direction: column;
+    text-align: center;
+    font-size: 0.94rem;
+  }
+  .v-mode .vol-nav button .v-icon {
+    display: none;
+  }
+  .v-mode .family-events li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .v-mode .coord-trend {
+    gap: 6px;
+  }
+  .v-mode .coord-trend strong {
+    white-space: normal;
+  }
+  .v-mode .coord-trend span {
+    font-size: 0.94rem;
+  }
+}

@@ -34,6 +34,11 @@ export function installAccessGuards({
     'timeline-more',
     'timeline-reset',
     'timeline-open',
+    'journey-group',
+    'family-history',
+    'family-prepare',
+    'timeline-review',
+    'read-volunteer',
     'patient',
     'patients-page',
     'all-patients',
@@ -104,10 +109,17 @@ export function installAccessGuards({
         if (event === 'click' && el.id === 'cloud-read' && CareCloud.active) return;
         if (role === 'volunteer') {
           if (event === 'submit') {
-            if (el.id !== 'vol-note' || el.dataset.uiForm !== 'volNote' || !canCall(el.dataset.id))
+            if (
+              el.id !== 'vol-note' ||
+              el.dataset.uiForm !== 'volNote' ||
+              !canCall(el.dataset.id, el.dataset.call)
+            )
               block();
           } else if (op) {
-            if (!['logout', 'language', 'vol-call', 'vol-note'].includes(op)) block();
+            if (
+              !['logout', 'language', 'vol-call', 'vol-note', 'vol-section', 'vol-transfer'].includes(op)
+            )
+              block();
           } else if (
             !el.closest(
               '.family-profile summary,#vol-note,[form="vol-note"],[data-action="close-dialog"]',
@@ -123,7 +135,19 @@ export function installAccessGuards({
         if (event === 'submit') {
           if (
             (!role && el.id !== 'account-login') ||
-            (role === 'admin' && !(canIssue() && ['new-account', 'assignment'].includes(el.id)))
+            (role === 'admin' &&
+              !(canIssue() && ['new-account', 'assignment'].includes(el.id)) &&
+              !(
+                !reviewing() &&
+                [
+                  'assignment',
+                  'team-transfer',
+                  'assign-volunteer',
+                  'patient-group',
+                  'coord-settings',
+                  'admin-search',
+                ].includes(el.id)
+              ))
           ) {
             block();
             return;
@@ -137,6 +161,8 @@ export function installAccessGuards({
               'v-done',
               'v-daily',
               'v-help',
+              'family-change',
+              'family-question',
               'ux-journey-form',
               'multimodal-upload-form',
               'assessment-record-form',
@@ -163,6 +189,8 @@ export function installAccessGuards({
         }
         if (!role || role === 'admin') {
           if (el.closest('.family-profile summary') && admin()) return;
+          if (admin() && !reviewing() && el.closest('#coord-settings,#admin-search,.coord-inputs'))
+            return;
           if (
             !el.closest('#account-login') &&
             ![
@@ -175,6 +203,19 @@ export function installAccessGuards({
               'volAssign',
               'account-filter',
               'admin-view',
+              'admin-menu',
+              'team-open',
+              'team-filter',
+              'team-hand',
+              'team-page',
+              'team-assign-vol',
+              'team-clear',
+              'team-profile',
+              'stats-period',
+              'audit-scope',
+              'audit-more',
+              'group-edit',
+              'group-clear',
               'try-role',
             ].includes(op) &&
             !el.closest('dialog')

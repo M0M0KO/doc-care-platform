@@ -37,14 +37,15 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
   const timeFields = (title, at = '', required = true) => `<div class="slot-fields">
     ${field(title, input('nextContact', at, `type="datetime-local" min="${workTime(Date.now() + 60000)}" ${required ? 'required' : ''}`))}
     <div class="v-row quick-time">${btn('', t('1 小时后', 'In 1 hour'), action('quick-slot', 'hour'), 'soft')}
-    ${btn('', t('明天 10:00', 'Tomorrow 10:00'), action('quick-slot', 'tomorrow'), 'soft')}
+    ${btn('', t('明天 ', 'Tomorrow ') + ui.defaultCallback(), action('quick-slot', 'tomorrow'), 'soft')}
     <small>${t('北京时间', 'UTC+8')}</small></div></div>`;
 
   handlers['quick-slot'] = (key, button) => {
     if (!signedInStaff()) return;
     const slot = button.closest('form')?.elements.nextContact;
     if (!slot) return;
-    slot.value = quickTime(key);
+    slot.value =
+      key === 'tomorrow' ? quickTime(key).slice(0, 11) + ui.defaultCallback() : quickTime(key);
     slot.dispatchEvent(new Event('input', { bubbles: true }));
   };
   document.addEventListener('input', (event) => {
@@ -67,6 +68,7 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
   }
   function scheduleBody(p) {
     if (!eligible(p)) return '';
+    if (ui.waitingContact(p)) return ui.reviewSummary(p);
     const current = appointment(p);
     const owner = current && ownerOf(current.id);
     const chosen = owner?.unresolved ? '' : owner?.ref || signedInStaff()?.ref;
@@ -130,7 +132,8 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
     const actor = signedInStaff(),
       p = patient(v('patient'));
     const member = staffMembers().find((m) => m.ref === v('staffRef'));
-    if (!actor || !eligible(p) || !member || !validSlot(form, v('nextContact'), true)) return;
+    if (!actor || !eligible(p) || ui.held(p) || !member || !validSlot(form, v('nextContact'), true))
+      return;
     const id = planCall(p, {
       at: v('nextContact'),
       kind: v('kind'),
@@ -144,7 +147,7 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
   handlers['cancel-slot'] = (id) => {
     const p = patient(id),
       actor = signedInStaff();
-    if (!actor || !p?.followUp) return;
+    if (!actor || !p?.followUp || ui.held(p)) return;
     const pending = p.followUp.original?.status !== 'done';
     if (
       !confirm(
@@ -169,7 +172,13 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
       p = patient(form.dataset.id);
     const result = v('contact'),
       at = v('nextContact');
-    if (!actor || !eligible(p) || !['contacted', 'unreachable', 'incomplete'].includes(result)) return;
+    if (
+      !actor ||
+      !eligible(p) ||
+      ui.held(p) ||
+      !['contacted', 'unreachable', 'incomplete'].includes(result)
+    )
+      return;
     const done = result === 'contacted';
     if (!validSlot(form, at, !done || !!v('nextNote'))) return;
     const notes = v('notes');
@@ -184,6 +193,7 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
     const record = {
       date: workTime(),
       operator: actor.name,
+      staffRef: actor.ref,
       result,
       notes,
       text: outcome + '。' + notes,
@@ -207,6 +217,7 @@ export function registerFollowups(ui, { ownerOf, memberOptions, trackHandled }) 
 
   function scheduleSummary(p) {
     if (!eligible(p)) return '';
+    if (ui.waitingContact(p)) return ui.reviewSummary(p);
     const slot = appointment(p);
     const owner = slot && ownerOf(slot.id);
     const late = slot?.at && dueBucket(slot.at) === 'late';

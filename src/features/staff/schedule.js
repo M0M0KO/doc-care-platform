@@ -90,7 +90,14 @@ function logPlan(p, action, prior, owner, now) {
 // A callback keeps its task and owner. A completed call followed by a new appointment
 // gets a separate identity so the finished cycle stays in history.
 export function planCall(p, { at, kind = 'routine', note = '', operator, now = workTime() }) {
-  if (!eligible(p) || !validFuture(at, now) || !['routine', 'callback', 'records'].includes(kind))
+  if (
+    !eligible(p) ||
+    p.records?.some(
+      (r) => r.result === 'contacted' && ['pending', 'returned'].includes(r.review?.status),
+    ) ||
+    !validFuture(at, now) ||
+    !['routine', 'callback', 'records'].includes(kind)
+  )
     return null;
   const prior = p.followUp;
   const original = prior?.original || { status: p.status, due: p.due };

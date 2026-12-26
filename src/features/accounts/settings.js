@@ -11,6 +11,36 @@ const fields = [
 
 export function registerSettings(ui) {
   const { register, forms, t, field, input, intro, submit, hint, error, admin, reviewButton } = ui;
+  ui.defaultCallback = () =>
+    /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(state.preferences?.callback)
+      ? state.preferences.callback
+      : '10:00';
+  ui.controlSettings = (
+    assistant,
+  ) => `<form id="coord-settings" data-ui-form="coordSettings" class="v-box v-stack">
+    <h2>${assistant ? t('家属端快捷提问', 'Family question shortcuts') : t('随访快捷时间', 'Quick callback time')}</h2>
+    ${assistant ? field(t('在「问助手」展示常用问题', 'Show common questions in Ask the assistant'), `<select name="shortcuts">${ui.opt('yes', t('显示', 'Show'), state.preferences?.shortcuts === false ? '' : 'yes')}${ui.opt('no', t('隐藏', 'Hide'), state.preferences?.shortcuts === false ? 'no' : '')}</select>`) : field(t('明天回拨的默认时间（北京时间）', 'Default time for tomorrow (UTC+8)'), input('callback', ui.defaultCallback(), 'type="time" required'))}
+    <p class="v-muted">${assistant ? t('仅影响当前工作区的快捷入口。家属仍可直接输入问题。', 'Only affects shortcuts here. Families can still enter questions.') : t('用于工作人员安排回拨时的快捷按钮，已有预约不变。设置保存在当前工作区。', 'Changes the local quick button for staff. Existing bookings stay the same.')}</p>
+    <div class="v-row">${submit('coord-settings', t('保存偏好', 'Save preference'), 'save')}<span role="status"></span></div>
+  </form>`;
+  forms.coordSettings = (form, val) => {
+    if (!ui.adminActor() || form.id !== 'coord-settings') return;
+    const route = currentRoute();
+    const updates =
+      route === 'admin-settings' && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(val('callback'))
+        ? { callback: val('callback') }
+        : route === 'admin-assistants' && ['yes', 'no'].includes(val('shortcuts'))
+          ? { shortcuts: val('shortcuts') === 'yes' }
+          : null;
+    if (!updates) return;
+    state.preferences = { ...state.preferences, ...updates };
+    let failed = false;
+    persistState((message) => {
+      failed = true;
+      error(message);
+    });
+    if (!failed) form.querySelector('[role="status"]').textContent = t('偏好已保存', 'Preference saved');
+  };
   register(
     'admin-settings',
     () =>
@@ -28,7 +58,7 @@ export function registerSettings(ui) {
       ${hint(t('提醒时间适用于当前工作区的所有手表，仅保存在本地。连续佩戴不代表有人全天值守。', 'These settings are saved locally and apply to all watches in this workspace. Continuous wear does not mean 24-hour staffing.'))}
       <p class="v-error" data-error role="alert"></p>
       <div class="v-row">${submit('admin-rules', t('保存设置', 'Save settings'), 'save')}<span role="status"></span></div>
-    </form>${demoWorkspace ? CareCloud.settings(t) : ''}`,
+    </form>${ui.controlSettings(false)}${demoWorkspace ? CareCloud.settings(t) : ''}`,
   );
   document.addEventListener('input', (event) => {
     const form = event.target.closest('#admin-rules');

@@ -458,6 +458,14 @@ function registerReports(ui) {
     openProfessionalWorkspace(r.patientId, r.visitId);
     requestAnimationFrame(() => document.querySelector('#v-report-result')?.scrollIntoView());
   };
-  Object.assign(ui, { reportPanel, version, success, available, assessmentLabel, outcomeName });
+  Object.assign(ui, {
+    familyGuide,
+    reportPanel,
+    version,
+    success,
+    available,
+    assessmentLabel,
+    outcomeName,
+  });
 }
 export { registerReports };

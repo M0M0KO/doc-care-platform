@@ -1,0 +1,38 @@
+export function eventName(event, t) {
+  const names = {
+    delegate: ['志愿者派单', 'Volunteer assignment'],
+    offer: ['发起交接', 'Handover offered'],
+    accept: ['确认接手', 'Handover accepted'],
+    withdraw: ['撤回交接', 'Handover withdrawn'],
+    decline: ['退回交接', 'Handover declined'],
+    reassign: ['管理改派', 'Reassignment'],
+    disable: ['负责人停用', 'Owner disabled'],
+    coordinator: ['档案负责人', 'Care coordinator'],
+    group: ['调整患者分组', 'Group change'],
+    grant: ['新增随访权限', 'Call access granted'],
+    revoke: ['移除随访权限', 'Call access removed'],
+    add: ['新增资料', 'Record added'],
+    update: ['修改资料', 'Record changed'],
+    remove: ['移除资料', 'Record removed'],
+    approved: ['审核通过', 'Call approved'],
+    returned: ['退回补充', 'Clarification requested'],
+    resubmit: ['补充重交', 'Call resubmitted'],
+    create: ['创建账号', 'Account created'],
+    enable: ['恢复账号', 'Account enabled'],
+    assign: ['调整分配', 'Patient assignment'],
+    accountOff: ['停用账号', 'Account disabled'],
+    claim: ['接手求助', 'Request accepted'],
+    assignStaff: ['任务分配', 'Task assigned'],
+  };
+  return t(...(Object.hasOwn(names, event) ? names[event] : names.assignStaff));
+}
+export function describeChange(row, t) {
+  const fallback = row.event === 'group' ? t('未分组', 'Ungrouped') : t('待分配', 'Unassigned');
+  const hideBlank = ['grant', 'revoke'].includes(row.event);
+  return [
+    hideBlank ? row.to : row.from || row.to ? (row.from || fallback) + ' → ' + (row.to || fallback) : '',
+    row.reason,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}

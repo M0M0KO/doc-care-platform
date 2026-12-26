@@ -40,6 +40,10 @@ export function createReview(
       manage: 'account-settings',
       assistants: 'admin-assistants',
       settings: 'admin-settings',
+      team: 'admin-team',
+      stats: 'admin-stats',
+      patients: 'admin-patients',
+      log: 'admin-log',
     };
     if (Object.hasOwn(destination, view)) {
       show(destination[view]);
@@ -56,7 +60,7 @@ export function createReview(
         family: 'care-home',
         file: 'work-patient',
         staff: 'work-today',
-        patients: 'work-patients',
+        patientPreview: 'work-patients',
         reports: 'work-reports',
         analysis: 'work-integrations',
       }[view] || 'accounts',
@@ -83,7 +87,10 @@ export function createReview(
       if (e.target.id !== 'admin-patient') return;
       e.stopImmediatePropagation();
       selectForReview(e.target.value);
-      if (staff() && !['work-records', 'work-reports', 'work-integrations', 'work-database'].includes(currentRoute()))
+      if (
+        staff() &&
+        !['work-records', 'work-reports', 'work-integrations', 'work-database'].includes(currentRoute())
+      )
         show('work-patient');
       else legacyHooks.render();
     },

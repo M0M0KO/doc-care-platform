@@ -292,7 +292,7 @@ function registerAssistant(ui) {
       messages = familyMessages(c.patient.id).filter((m) => !m.visitId || m.visitId === c.visit.id);
     if (guide?.id === c.patient.id) return intro('care-assistant', 'assistant') + recordGuide();
     return `${intro('care-assistant', 'assistant')}${ui.careShelf()}
-      <div class="v-asks">${questions.map(([art, cn, en], i) => `<button type="button" ${action('ask', i)}>${pic(art)}<strong>${t(cn, en)}</strong></button>`).join('')}</div>
+      ${state.preferences?.shortcuts === false ? '' : `<div class="v-asks">${questions.map(([art, cn, en], i) => `<button type="button" ${action('ask', i)}>${pic(art)}<strong>${t(cn, en)}</strong></button>`).join('')}</div>`}
       <section class="v-box v-stack">
         ${
           messages.length

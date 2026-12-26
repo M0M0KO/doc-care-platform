@@ -47,6 +47,10 @@ const accessible = {
     ...work,
     'admin-settings',
     'admin-assistants',
+    'admin-team',
+    'admin-patients',
+    'admin-stats',
+    'admin-log',
   ],
 };
 

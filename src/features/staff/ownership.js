@@ -13,18 +13,36 @@ export function taskOwner(assignments, id, members) {
   };
 }
 
-export function assignTask(data, task, member, actor, at = workTime()) {
+export function assignTask(data, task, member, actor, at = workTime(), detail = {}) {
   const previous = data.taskAssignments[task.id];
   const ref = member?.ref || '';
   if (!previous && !ref) return false;
   if (previous?.staffRef === ref && (!previous.operator || ref)) return false;
-  const event = { at, by: actor.name, from: previous?.operator || '', to: member?.name || '' };
+  const event = {
+    at,
+    by: actor.name,
+    from: previous?.operator || '',
+    to: member?.name || '',
+    ...detail,
+  };
+  const history = [...(previous?.history || [])];
+  if (previous?.handoff)
+    history.push({
+      event: 'withdraw',
+      at,
+      by: actor.name,
+      from: previous.operator,
+      to: previous.handoff.to,
+    });
+  history.push(event);
   data.taskAssignments[task.id] = {
     patientId: task.patientId,
     operator: member?.name || '',
     staffRef: ref,
     updatedAt: at,
-    history: [...(previous?.history || []), event],
+    history,
+    ...(previous?.volunteer ? { volunteer: previous.volunteer } : {}),
+    ...(previous?.staffOnly ? { staffOnly: true } : {}),
   };
   return true;
 }

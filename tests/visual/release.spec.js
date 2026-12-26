@@ -40,7 +40,16 @@ const workspaces = {
     'architecture',
     'scope',
   ],
-  900001: ['accounts', 'account-settings', 'admin-assistants', 'admin-settings'],
+  900001: [
+    'accounts',
+    'account-settings',
+    'admin-team',
+    'admin-patients',
+    'admin-stats',
+    'admin-log',
+    'admin-assistants',
+    'admin-settings',
+  ],
   volunteer: ['volunteer-calls'],
   trial: [],
 };
@@ -141,6 +150,24 @@ for (const width of [1440, 390]) {
               await both((page) => page.locator('[data-ui="quick-slot"][data-val="tomorrow"]').click());
               await compare('随访计划');
               await both((page) => page.keyboard.press('Escape'));
+            }
+            if (route === 'work-history') {
+              await both((page) => page.locator('.work-stats > summary').click());
+              await compare('工作统计');
+            }
+            if (route === 'care-home') {
+              await both((page) => page.locator('[data-ui="family-prepare"]').click());
+              await compare('复诊准备');
+              await both((page) => page.keyboard.press('Escape'));
+            }
+            if (route === 'volunteer-calls') {
+              await both((page) => page.locator('[data-ui="vol-section"][data-val="people"]').click());
+              await compare('分配给我的患者');
+              await both((page) => page.locator('[data-ui="vol-transfer"]').first().click());
+              await compare('转交工作人员');
+              await both((page) => page.keyboard.press('Escape'));
+              await both((page) => page.locator('[data-ui="vol-section"][data-val="history"]').click());
+              await compare('随访记录');
             }
             if (route === 'my-info') {
               for (const scale of ['CRS-R', 'SECONDs']) {

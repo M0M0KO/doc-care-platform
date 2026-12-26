@@ -1,3 +1,4 @@
+import { eventName, describeChange } from '../coordination/actions.js';
 import { assessmentTotal } from '../assessments/scoring.js';
 import { scheduledTime, timelineStamp } from './schedule.js';
 
@@ -46,6 +47,8 @@ export function patientEvents(data, patientId, ui) {
     ]);
   }
   for (const r of p.records || []) {
+    for (const x of r.review?.history || [])
+      add('team', x.at, eventName(x.status, t), [x.by, r.operator], x.note);
     if (r.type === 'appointment') {
       const before = r.previousAt ? scheduledTime(r.previousAt) + ' → ' : '';
       add(
@@ -182,6 +185,10 @@ export function patientEvents(data, patientId, ui) {
       question,
       request.status !== '已完成' ? { action: 'service', id: request.id } : null,
     );
+    if (request.acceptedAt)
+      add('requests', request.acceptedAt, t('接手求助', 'Request accepted'), [request.acceptedBy]);
+    for (const entry of request.questions || [])
+      add('requests', entry.date, t('家属追问', 'Family follow-up'), [], entry.notes);
     for (const entry of request.history || []) {
       add(
         'requests',
@@ -202,6 +209,7 @@ export function patientEvents(data, patientId, ui) {
   };
   const logged = new Set();
   for (const event of data.careEvents || []) {
+    if (event.type === 'record-change') continue;
     // Old entries contain only the watch ID. Omit them if ownership is ambiguous.
     if (!event.deviceId) {
       if (event.patientId === patientId)
@@ -266,14 +274,12 @@ export function patientEvents(data, patientId, ui) {
           ? t('家属求助', 'Family request')
           : t('资料核对', 'Record review');
     for (const change of assignment.history || []) {
-      const before = change.from || t('待分配', 'Unassigned');
-      const after = change.to || t('待分配', 'Unassigned');
       add(
         'team',
         change.at,
-        t('任务分配', 'Task assigned'),
+        eventName(change.event, t),
         [category, change.by],
-        before + ' → ' + after,
+        describeChange(change, t),
       );
     }
   }

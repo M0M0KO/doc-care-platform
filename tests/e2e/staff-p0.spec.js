@@ -190,6 +190,7 @@ test('管理员预览可以筛选时间轴，不能写入随访或认领待办',
   await login(page, '900001');
   const before = await demoState(page);
   await page.locator('#main [data-ui="admin-view"][data-val="patients"]').click();
+  await page.locator('#main [data-ui="admin-view"][data-val="patientPreview"]').click();
   await action(page, 'timeline-open', 'DOC-0001').click();
   await action(page, 'timeline-filter', 'requests').click();
   await page.locator('#timeline-search').fill('报告');

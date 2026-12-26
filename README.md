@@ -2,7 +2,7 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-第 52 版 · 中文 / English
+第 53 版 · 中文 / English
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
@@ -28,9 +28,19 @@ The `docs/` directory contains the static GitHub Pages release.
 - 在「患者管理」或任务详情打开「时间轴」，可按类型、日期和关键词查看这位患者不同资料日期的随访、检查报告、量表、家属求助与回复、手表、照护和分工。旧记录缺少日期时单独列在最后，筛选日期后不显示。
 - 新开的本地演示会话有林晓和周岚两名工作人员。可以在同一标签页切换两个演示账号体验交接。旧记录中只有姓名或原账号不可用的分工会提示确认。分工筛选不改变工作人员原本的访问范围。
 
-管理员在「智能体」查看各助手的职责，在「系统设置」调整本地提醒时间或连接模拟库。提醒时间适用于当前工作区，不在两站间同步。管理员预览工作台时只读。志愿者仅看到分配给自己的患者编号、随访时间和本人的通话记录，可以约回拨。
+### 四个角色如何协作
 
-连接同一模拟库后，随访计划、任务分工和通话记录随现有演示快照同步。新建账号与密码仍留在当前标签页。跨站体验交接请使用两边都有的演示工作人员账号。时间轴按当前可用记录生成，本地文件登记、原文件和本地账号不会随时间轴上传。
+1. 管理员从首页的「账号管理」开户或停用账号。在「团队管理」为志愿者分配可随访的患者，按需直接改派工作。在「全部患者」管理分组和负责人。首页的未分配、逾期、待接手和待回复数字可以点开查看。「操作记录」可查权限、资料变更和任务交接。进入工作台预览时为只读。
+2. 工作人员可将一轮随访交给已获该患者授权的志愿者，自己仍负责跟进。换班时可选一项或多项工作提交交接并说明原因。接班人确认后责任才转移。交接前可撤回，接班人也可说明原因退回。
+3. 志愿者在「今日随访」「我的患者」「随访记录」查看分配范围内的患者编号、计划和本人记录。接通后由工作人员审核，退回后可补充重交。未接通时先约下次回拨，审核与回拨分别处理。选择「转交工作人员」时，单独填写家属可见的问题，内部通话备注不会展示给家属。
+4. 家属从首页查看当天安排、预约和新回复，可在「联系工作人员」提交期望时间、申请改约和继续追问。改约确认前原预约有效，办结后的追问会关联原记录。首页还提供近期变化、待补资料、复诊准备和照护历程。
+5. 管理员在「智能体」调整家属快捷提问，在「系统设置」调整提醒和回拨快捷时间或连接模拟库。偏好保存在本地。
+
+### 统计与数据边界
+
+工作人员在「已处理记录」查看工作统计，管理员打开「数据统计」。完成率按所选期间的办结数除以该数与当前到期、未定时待办之和计算。随访覆盖率按期间内成功随访的不同患者数除以当前可随访人数计算，含档案已有的随访日期。志愿者接通记录须审核通过才计入完成。逾期数反映当前状态，平均求助用时只纳入有明确提交和办结时间的记录。详情见页面的「这些数字怎么算？」。
+
+连接同一模拟库后，随访计划、分工、审核、求助和回复随演示快照同步。新建账号与密码留在当前标签页，跨站体验请使用两站都有的演示账号。原文件和本地文件登记不会随时间轴上传。角色限制用于界面演示，正式使用需要独立的身份验证、服务端授权和审计。
 
 ## 本地开发
 
@@ -51,6 +61,7 @@ npm run dev
 | 顶栏、侧栏、语音、切换页面 | [src/app/](src/app/)、[src/config/routes.js](src/config/routes.js) |
 | 登录、账号、权限、管理员只读预览 | [src/features/accounts/](src/features/accounts/) |
 | 家属、工作人员、志愿者工作区 | [family/](src/features/family/)、[staff/](src/features/staff/)、[volunteer/](src/features/volunteer/) |
+| 团队分工、交接、随访审核与统计 | [src/features/coordination/](src/features/coordination/) |
 | 资料录入、量表与折线图、报告 | [records/](src/features/records/)、[assessments/](src/features/assessments/)、[reports/](src/features/reports/) |
 | 照护助手、手表提醒、其他工具 | [assistant/](src/features/assistant/)、[watch/](src/features/watch/)、[tools/](src/features/tools/) |
 | 按钮、表单控件、插图、样式 | [src/ui/](src/ui/)、[src/assets/](src/assets/)、[src/styles/index.css](src/styles/index.css) |
@@ -84,6 +95,8 @@ npm run dev
 
 ## Development
 
-Staff can claim or hand over individual tasks, schedule calls in China Standard Time (UTC+8), and filter a patient’s timeline across visits. Use the built-in staff profiles for cross-site demo assignments. Newly issued accounts exist only in the current tab.
+Admins assign patients and monitor workload, handovers, overdue tasks and unanswered requests. Staff can delegate calls, review submissions, and hand over one or more tasks. The current owner remains responsible until the recipient accepts. Volunteers see assigned IDs and their own calls. Questions referred to staff are separate from internal notes. Families can request a callback or a new time, read replies, ask follow-up questions and view their care history.
+
+Times use China Standard Time (UTC+8). Completion counts closures in the selected period against those closures plus currently due or undated work. Coverage counts distinct patients reached among eligible patients. Volunteer contacts count after approval. Use the built-in profiles for cross-site simulation. New accounts exist only in the current tab. Client-side role views are for demonstration only.
 
 Run `npm ci` and `npm run dev` with Node.js 20.19+ (20.x) or 22.12+. The two entries are `index.html` and `try.html`. Edit modules in `src/`. Use `npm run check` to validate both builds and `npm run test:visual` to compare the UI with the current release. The web build goes to `dist/` and the self-contained pages to `offline/`. Neither command modifies the published files in `docs/`.

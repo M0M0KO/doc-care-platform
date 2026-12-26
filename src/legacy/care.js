@@ -553,7 +553,8 @@ document.addEventListener('change', (event) => {
 
 document.addEventListener('submit', (event) => {
   const form = event.target;
-  if (!(form instanceof HTMLFormElement)) return;
+  if (!(form instanceof HTMLFormElement) || (form.id === 'service-request-form' && form.dataset.uiForm))
+    return;
   const ids = [
     'care-rules-form',
     'simulate-wear-form',
@@ -624,7 +625,9 @@ document.addEventListener('submit', (event) => {
     if (!alert || alert.status === 'closed') return;
     if (value('reason') === 'unreachable' && !validFuture(value('nextContact'))) {
       form.elements.nextContact.setCustomValidity(
-        document.documentElement.lang === 'en' ? 'Choose a time in the future.' : '请选择晚于当前时间的回拨时间。',
+        document.documentElement.lang === 'en'
+          ? 'Choose a time in the future.'
+          : '请选择晚于当前时间的回拨时间。',
       );
       form.elements.nextContact.reportValidity();
       return;

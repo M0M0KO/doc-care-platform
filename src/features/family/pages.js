@@ -1,3 +1,5 @@
+import { requestDate } from '../coordination/requests.js';
+import { workTime, scheduledTime } from '../staff/schedule.js';
 import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { newCareId, companionNow } from '../../core/records.js';
@@ -63,25 +65,31 @@ function registerFamily(ui) {
   function requests(id) {
     const list = repliesFor(id).reverse();
     if (!list.length) return '';
-    const time = (r) => r.history?.at(-1)?.date || r.createdAt || '';
-    list.sort((a, b) => time(b).localeCompare(time(a), 'en', { numeric: true }));
+    list.sort((a, b) => requestDate(b).localeCompare(requestDate(a)));
     const progress = (r) => {
       const history = r.history || [];
-      const status = r.status === '待工作人员处理' ? t('待处理', 'Pending') : label(r.status);
-      const title = r.quickTopic ? label(r.quickTopic) : label(r.type);
+      const status = r.needsReply
+        ? t('追问待回复', 'Awaiting reply')
+        : r.status === '待工作人员处理'
+          ? r.acceptedAt
+            ? t('已接手', 'Accepted')
+            : t('待处理', 'Pending')
+          : label(r.status);
+      const title = ui.requestTitle(r);
       const question = r.quickTopic ? ui.requestDetails(r) : r.notes;
       return `<article class="v-line v-stack">
         <div class="v-between"><h3>${h(title)}</h3>${tag(status, r.status === '已完成' ? '' : 'warm')}</div>
         ${question ? `<p>${h(question)}</p>` : ''}
+        ${ui.publicUpdates(r)}
         ${history
           .slice()
           .reverse()
           .map(
             (x) =>
-              `<div class="family-reply"><div class="v-between"><strong>${t('工作人员回复', 'Staff reply')} · ${h(label(x.status))}</strong><small>${h(x.date)}</small></div><p>${h(x.notes)}</p></div>`,
+              `<div class="family-reply"><div class="v-between"><strong>${t('工作人员回复', 'Staff reply')} · ${h(label(x.status))}</strong><small>${h(scheduledTime(x.date) || x.date)}</small></div><p>${h(x.notes)}</p></div>`,
           )
           .join('')}
-        ${r.createdAt ? `<small class="v-muted">${t('提交时间', 'Submitted')} · ${h(r.createdAt)}</small>` : ''}
+        <div class="v-between">${r.createdAt ? `<small class="v-muted">${t('提交时间', 'Submitted')} · ${h(scheduledTime(r.createdAt) || r.createdAt)}</small>` : ''}${btn('chat', t('继续追问', 'Ask a follow-up'), action('family-question', r.id), 'soft')}</div>
       </article>`;
     };
     return more(
@@ -112,6 +120,8 @@ function registerFamily(ui) {
       </div></section>
       ${alertBlock(c)}
       ${unread > 0 ? `<div class="v-box v-between"><b>${t('工作人员有 ' + unread + ' 条新回复', unread + ' new staff replies')}</b>${btn('chat', t('查看回复', 'Read replies'), go('care-help'), 'soft')}</div>` : ''}
+      <div class="family-today">${plans(c.patient.id) || ui.noPlans()}${ui.familyScheduling(c.patient)}</div>
+      ${!unread && open ? `<div class="v-box v-between"><b>${t('还有 ' + open + ' 条求助在处理中', open + ' open requests')}</b>${ui.progressLink()}</div>` : ''}
       <section class="v-tiles" aria-label="${t('照护服务', 'Care actions')}">
         ${ui.familyActions
           .map(([route, art, tone]) => {
@@ -128,10 +138,10 @@ function registerFamily(ui) {
           })
           .join('')}
       </section>
+      ${ui.familyRecent(c)}
       ${ui.careShelf()}
-      ${plans(c.patient.id)}
       ${j.contact || j.stage === 'discharge' ? `<div class="v-box v-between"><div><h2>${icon('family')}${t('出院交接', 'Going home')}</h2><p>${j.contact ? `${t('联系人', 'Contact')} · ${h(j.contact)}` : t('和团队确认照护计划、手表和下次联系。', 'Check your plan, watch and next call with the team.')}</p></div>${btn('phone', t('找工作人员', 'Get help'), go('care-help'), 'soft')}</div>` : ''}
-      ${requests(c.patient.id)}`;
+      ${ui.familyJourney(c)}`;
   });
   const observations = [
     ['眼睛睁开过', 'eye'],
@@ -350,6 +360,13 @@ function registerFamily(ui) {
   handlers['help-topic'] = (value) => {
     helpTopic = value;
     show('care-help');
+    if (value === '希望工作人员联系我') {
+      const el = document.querySelector('#v-help [name="preferred"]');
+      if (el) {
+        el.scrollIntoView({ block: 'center' });
+        el.focus({ preventScroll: true });
+      }
+    }
   };
   const helpNotes = new Map();
   register('care-help', () => {
@@ -362,11 +379,12 @@ function registerFamily(ui) {
       ui.pendingHelp = null;
     }
     if (!ui.admin()) sessionStorage.setItem(seenKey(c.patient.id), String(replyCount(c.patient.id)));
-    return `${intro('care-help', 'call')}${requests(c.patient.id)}<section class="callback-info">${pic('call')}<div><h2>${t('提交非紧急问题', 'Submit a non-urgent question')}</h2><p>${t('选择需要的帮助，提交后可在本页查看进度和回复。', 'Choose a topic and check back here for progress and replies.')}</p></div></section>
+    return `${intro('care-help', 'call')}${ui.familyScheduling(c.patient)}${requests(c.patient.id)}<section class="callback-info">${pic('call')}<div><h2>${t('提交非紧急问题', 'Submit a non-urgent question')}</h2><p>${t('选择需要的帮助，提交后可在本页查看进度和回复。', 'Choose a topic and check back here for progress and replies.')}</p></div></section>
       ${hint(t('如遇紧急情况，请立即联系现场医护人员或当地急救服务，不要等待回复。', 'In an emergency, contact on-site medical staff or local emergency services immediately. Do not wait for a reply.'), true)}
       <form class="v-box v-stack" id="v-help" data-ui-form="help"><h2>${t('需要什么帮助？', 'How can we help?')}</h2>
       <div class="v-choices v-four">${helpOptions.map(([word, art]) => choice('topic', word, art, label(word), (helpTopic || d.topic) === word ? 'checked' : '')).join('')}</div>
       ${field(t('具体问题（选填）', 'Your question (optional)'), area('details', d.details, '', 'maxlength="1000"'))}
+      ${ui.preferredField(c.patient.id, d.preferred)}
       ${tick('includeContext', t('附上本次最近 6 条对话和报告编号', 'Include up to 6 messages from this visit and the report ID'), d.attach ? 'checked' : '')}
       <p class="v-error" role="alert" data-error></p><div class="v-end">${submit('v-help', t('提交问题', 'Submit question'), 'chat')}</div></form>`;
   });
@@ -378,11 +396,12 @@ function registerFamily(ui) {
     helpNotes.set(noteKey(familyContext()), {
       topic: d.get('topic'),
       details: d.get('details'),
+      preferred: d.get('preferred'),
       attach: d.has('includeContext'),
     });
   });
   forms.help = (f, v, d) => {
-    if (staff()) return;
+    if (ui.role() !== 'family' || !ui.checkPreferred(ui.familyId(), v('preferred'))) return;
     if (!v('topic') && !v('details')) {
       error(t('选一张图，或写下问题。', 'Choose a picture or enter a question.'));
       return;
@@ -395,6 +414,7 @@ function registerFamily(ui) {
       c.patient.id,
       c.visit.id,
       text,
+      ...(v('preferred') ? [v('preferred')] : []),
       attach,
       attach ? messages.filter((m) => m.intent !== 'help').at(-1)?.id : '',
     ]);
@@ -411,7 +431,8 @@ function registerFamily(ui) {
       patientId: c.patient.id,
       type: '照护助手转人工',
       localCallback: true,
-      createdAt: companionNow(),
+      createdAt: workTime(),
+      preferred: v('preferred'),
       notes: text,
       quickTopic: v('topic'),
       details: v('details'),
@@ -429,6 +450,7 @@ function registerFamily(ui) {
           }
         : null,
     });
+    ui.routeRequest(state.serviceRequests.at(-1));
     addCompanionMessage(
       c.patient.id,
       'assistant',

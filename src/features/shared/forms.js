@@ -39,7 +39,7 @@ function registerForms(ui) {
   const statusCheck = (text) => hint(t(text, 'Record the outcome after the call.'));
   handlers.follow = (id) => {
     const p = state.patients.find((p) => p.id === id);
-    if (!staff() || !eligible(p)) return;
+    if (!staff() || !eligible(p) || ui.held(p)) return;
     modal(
       `${staff() ? ui.patientOption(id) : id} · ${t('电话随访', 'Follow-up')}`,
       `<form id="followup-form" data-ui-form="staffFollow" data-id="${h(id)}" class="v-stack">
@@ -155,8 +155,9 @@ function registerForms(ui) {
     const snapshot = r.contextSnapshot;
     modal(
       `${staff() ? ui.patientOption(r.patientId) : r.patientId} · ${t('家属求助', 'Family request')}`,
-      `<form id="service-request-form" data-id="${h(id)}" class="v-stack">
-      <section class="v-task-lead">${pic('family')}<div><b>${h(label(r.type))}</b><p>${h(r.quickTopic ? [label(r.quickTopic), ui.requestDetails(r)].filter(Boolean).join(' · ') : r.notes)}</p></div></section>
+      `<form id="service-request-form" data-ui-form="replyRequest" data-id="${h(id)}" class="v-stack">
+      <section class="v-task-lead">${pic('family')}<div><b>${h(ui.requestTitle(r))}</b><p>${h(r.quickTopic ? [label(r.quickTopic), ui.requestDetails(r)].filter(Boolean).join(' · ') : r.notes)}</p></div></section>
+      ${ui.requestExtras(r)}
       ${snapshot ? more(t('家属同意附带的资料', 'Shared by the family'), `<p>${h(snapshot.visitId)} · ${h(snapshot.reportId || '—')}</p>` + snapshot.messages.map((m) => `<p>${h(m.date)} · ${m.role === 'user' ? t('家属', 'Family') : t('助手', 'Assistant')} · ${h(m.text)}</p>`).join(''), false, 'chat') : ''}
       ${r.history?.length ? more(t('已办记录', 'Earlier replies'), r.history.map((item) => `<p>${h(item.date)} · ${h(item.operator)} · ${h(item.notes)}</p>`).join(''), false, 'time') : ''}
       ${field(t('办理进度', 'Status'), `<select name="status">${options(statuses, r.status)}</select>`)}

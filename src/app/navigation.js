@@ -24,10 +24,21 @@ function createNavigation({ t, h, staff, home, action, btn, go }, { reviewing, a
         'work-patient': 'patients',
         'admin-assistants': 'assistants',
         'admin-settings': 'settings',
+        'admin-team': 'team',
+        'admin-log': 'log',
+        'admin-stats': 'stats',
+        'admin-patients': 'patients',
       }[currentRoute()] || 'staff';
     const links = [['home', '管理首页', 'Home', 'home', ''], ...adminSections];
-    return railFrame(
-      `<nav class="v-navigation family-nav management-nav" aria-label="${t('管理功能', 'Administration')}">${links.map(([id, cn, en, art, tone]) => `<button type="button" class="bg-${tone}" ${action('admin-view', id)} ${active === id ? 'aria-current="page"' : ''}>${['home', 'staff', 'settings'].includes(art) ? icon(art) : pic(art)}<span>${t(cn, en)}</span></button>`).join('')}</nav>`,
+    const [, cn, en] = links.find(([id]) => id === active);
+    const toggle = reviewing()
+      ? ''
+      : `<button type="button" class="staff-menu-toggle v-width" ${action('admin-menu')} aria-expanded="false" aria-controls="family-menu">${icon('menu')}${t('管理菜单', 'Admin menu')}<span>${t(cn, en)}</span>${icon('down', 18)}</button>`;
+    return (
+      toggle +
+      railFrame(
+        `<nav class="v-width v-navigation family-nav management-nav" aria-label="${t('管理功能', 'Administration')}">${links.map(([id, cn, en, art, tone]) => `<button type="button" class="bg-${tone}" ${action('admin-view', id)} ${active === id ? 'aria-current="page"' : ''}>${['home', 'staff', 'team', 'chart', 'notes', 'settings'].includes(art) ? icon(art) : pic(art)}<span>${t(cn, en)}</span></button>`).join('')}</nav>`,
+      )
     );
   }
   function staffNav(route) {

@@ -1,0 +1,97 @@
+import { state } from '../../data/store.js';
+import { staffTasks } from '../../legacy/staff.js';
+import { metrics } from './statistics.js';
+import { currentRoute } from '../../core/navigation.js';
+
+export function registerStats(ui) {
+  const { t, h, tag, btn, action, handlers, register, intro, more, adminActor, signedInStaff } = ui;
+  let period = '7',
+    expanded = false;
+  const allowed = () =>
+    (adminActor() && currentRoute() === 'admin-stats') ||
+    (signedInStaff() && currentRoute() === 'work-history');
+  const periods = [
+    ['all', '全部', 'All'],
+    ['1', '今天', 'Today'],
+    ['7', '近 7 天', '7 days'],
+    ['30', '近 30 天', '30 days'],
+  ];
+  const percent = (value) => (value == null ? '—' : value + '%');
+  function contents() {
+    const x = metrics(state, staffTasks(), period);
+    const members = [...ui.staffMembers(), ...ui.volunteers()];
+    const label = (row) => {
+      if (row.id === 'unassigned') return t('待分配', 'Unassigned');
+      const name = members.find((m) => m.ref === row.id)?.name || row.name;
+      if (!name) return t('未记录', 'Unknown');
+      return (
+        name +
+        (x.workload.filter((w) => w.name === name).length > 1 && !row.id.startsWith('legacy:')
+          ? ' · ' + row.id.slice(-6)
+          : '')
+      );
+    };
+    const ratio = (title, n, d, rate) =>
+      `<article class="metric"><span>${title}</span><div><strong>${percent(rate)}</strong><small>${n} / ${d}</small></div>${d ? `<progress value="${n}" max="${d}" aria-label="${title}"></progress>` : ''}</article>`;
+    const average =
+      x.meanMinutes == null
+        ? '—'
+        : x.meanMinutes < 60
+          ? x.meanMinutes + ' min'
+          : (x.meanMinutes / 60).toFixed(1) + ' h';
+    return `<div class="v-between"><div class="v-row">${periods.map(([k, cn, en]) => btn('', t(cn, en), action('stats-period', k) + ` aria-pressed="${period === k}"`, period === k ? 'solid' : '')).join('')}</div>
+    <span class="v-muted">${x.start ? x.start + ' – ' : t('截至 ', 'Through ')}${x.day} · UTC+8</span></div>
+    <div class="coord-metrics">
+    ${ratio(t('任务完成率', 'Task completion'), x.done, x.total, x.rate)}
+    ${ratio(t('随访完成率', 'Follow-up completion'), x.closedCalls, x.callTotal, x.callRate)}
+    ${ratio(t('随访覆盖率', 'Patients reached'), x.covered, x.eligible, x.coverage)}
+    <article class="metric"><span>${t('求助平均办结用时', 'Mean resolution time')}</span><div><strong>${average}</strong><small>${x.timed} ${t('条可计时', 'timed')}</small></div></article></div>
+    <p class="v-muted">${t('完成率按办结任务计算。覆盖率按联系过的患者去重，含档案中的既往随访。后续预约不计入已到期任务。', 'Completion counts closed tasks. Coverage counts distinct patients reached, including prior follow-up dates. Future appointments are excluded from due work.')}</p>
+    <div class="v-row">${tag(t('当前待办 ', 'Open now ') + x.open)}${tag(t('其中逾期 ', 'Overdue ') + x.overdue, 'warm')}${tag(t('待接手 ', 'Handover ') + x.handoffs)}${tag(t('期间通话 ', 'Calls ') + x.calls)}</div>
+    <h3>${t('团队工作量', 'Team workload')}</h3>
+    <div class="coord-table"><table><thead><tr>${[
+      ['成员', 'Member'],
+      ['待办', 'Open'],
+      ['逾期', 'Late'],
+      ['办结', 'Closed'],
+      ['通话', 'Calls'],
+      ['受派电话', 'Delegated calls'],
+    ]
+      .map((x) => `<th scope="col">${t(...x)}</th>`)
+      .join('')}</tr></thead>
+    <tbody>${x.workload.map((r) => `<tr><th scope="row">${h(label(r))}</th><td>${r.open}</td><td>${r.overdue}</td><td>${r.done}</td><td>${r.calls}</td><td>${r.delegated}</td></tr>`).join('')}</tbody></table></div>
+    ${!x.workload.length ? `<p>${t('暂无工作记录', 'No activity')}</p>` : ''}
+    ${more(
+      t('这些数字怎么算？', 'How are these calculated?'),
+      `<p>${t('待办、逾期和交接显示当前数量。逾期按已有的随访或手表回拨时间判断，没有期限的不算逾期。日期筛选只限制办结、通话、接通和求助用时的统计。', 'Open, overdue and handovers are current. Only timed or dated calls can be overdue. Dates filter closures, call attempts, successful contacts and resolution times.')}</p>
+    <p>${t('完成率 = 期间办结数 ÷（期间办结数 + 当前已到期或未定时的待办）。随访完成率只看常规电话和回拨，不含手表核实和独立审核。', 'Completion = closures in range divided by those closures plus open tasks already due or undated. Follow-up excludes watch calls and separate review tasks.')}</p>
+    <p>${t('覆盖率按期间内成功随访的不同患者数除以当前可随访人数。含档案上已有的随访日期。通话次数包含未接通，志愿者接通记录须审核通过才计入完成。', 'Coverage counts distinct patients reached in range, including dated historical follow-ups, over eligible patients. Calls include missed attempts. Volunteer calls need approval to count as completed.')}</p>
+    <p>${t('受派电话指当前指定给志愿者的未完成电话，待办仍由工作人员负责。', 'Delegated calls are open calls assigned to a volunteer. The staff member retains ownership.')}</p>
+    <p>${t('求助用时从提交算到办结，只统计起止时间均明确的请求。没有可用分母或时间时显示横线。', 'Resolution time uses submission and completion timestamps only. A dash means no denominator or no valid pair of times.')}</p>`,
+      false,
+      'info',
+    )}`;
+  }
+  ui.expandStats = () => {
+    expanded = true;
+  };
+  ui.statsBlock = () =>
+    allowed()
+      ? `<details class="v-box v-stack work-stats" ${expanded ? 'open' : ''}><summary>${t('工作统计', 'Work statistics')}</summary><div class="v-stack" id="work-stats">${contents()}</div></details>`
+      : '';
+  handlers['stats-period'] = (value) => {
+    if (!allowed() || !periods.some((x) => x[0] === value)) return;
+    period = value;
+    const el = document.getElementById('work-stats');
+    if (el) {
+      el.innerHTML = contents();
+      el.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
+  };
+  register('admin-stats', () =>
+    adminActor()
+      ? intro('admin-stats', 'chart') +
+        `<section class="v-box v-stack" id="work-stats">${contents()}</section>`
+      : '',
+  );
+}

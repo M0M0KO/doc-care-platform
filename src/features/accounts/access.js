@@ -1,3 +1,4 @@
+import { volunteerSample } from '../coordination/work.js';
 import { recordRef } from '../../core/records.js';
 import { defaultStaffRef, secondStaffRef } from '../staff/ownership.js';
 import { installAccessGuards } from './guards.js';
@@ -199,7 +200,13 @@ function createAccess(ui) {
       .slice(1)
       .map((e, i) => ({ id: 'family0' + (i + 2), role: 'family', patient: e.patient })),
     { id: 'staff02', role: 'staff', patient: '', staffRef: secondStaffRef },
-    { id: 'volunteer', role: 'volunteer', patient: '', assigned: ['DOC-0001', 'DOC-0002'] },
+    {
+      id: 'volunteer',
+      role: 'volunteer',
+      staffRef: volunteerSample,
+      patient: '',
+      assigned: ['DOC-0001', 'DOC-0002'],
+    },
   ].map((a) => ({ ...a, code: '123456', on: true, demo: true, sample: true }));
   const issued = () => {
     const rows = JSON.parse(sessionStorage.getItem(issuedKey) || '[]');
@@ -289,20 +296,47 @@ function createAccess(ui) {
       JSON.stringify(rows.filter((a) => !a.sample || !a.on || volunteer(a))),
     );
   const demoNumber = () => String(10000000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 90000000));
-  const assignedIds = (a) =>
-    volunteer(a) && Array.isArray(a.assigned) ? a.assigned.filter(patientExists) : [];
+  const assignedIds = (a) => {
+    if (!volunteer(a)) return [];
+    const ref = staffRef(a);
+    return state.patients
+      .filter((p) => p.volunteerScope?.[ref] ?? !!a.assigned?.includes(p.id))
+      .map((p) => p.id);
+  };
+  const volunteerProfile = (a) => ({
+    ref: staffRef(a),
+    name: a.sample ? sampleName(a) : a.alias,
+    assigned: assignedIds(a),
+  });
+  const volunteers = () =>
+    ['admin', 'staff'].includes(role)
+      ? myAccounts()
+          .filter((a) => volunteer(a) && a.on)
+          .map(volunteerProfile)
+      : [];
+  const adminActor = () =>
+    admin() && !reviewing() ? { ref: 'admin', name: accountName('admin') } : null;
+  const accountHistory = () =>
+    adminActor()
+      ? [
+          ...JSON.parse(sessionStorage.getItem(issuedKey + '.log.' + demoWorkspace) || '[]'),
+          ...(policy().log || []),
+        ].sort((a, b) => b.at - a.at)
+      : [];
+
   function assignmentFields(selected = []) {
     return `<fieldset class="assign-list"><legend>${t('分配随访患者（可多选）', 'Assign patients for calls')}</legend>
       <div>${state.patients.map((p) => `<label class="v-tick"><input type="checkbox" name="assigned" value="${h(p.id)}" ${selected.includes(p.id) ? 'checked' : ''}><span>${h(patientOption(p.id))}</span></label>`).join('')}</div></fieldset>`;
   }
   const readAssigned = (f) => [...new Set(new FormData(f).getAll('assigned').filter(patientExists))];
+  const canAssign = () => canIssue() || !!(adminActor() && currentRoute() === 'admin-team');
   handlers.volAssign = (id) => {
-    if (!canIssue()) return;
-    const a = myAccounts().find((r) => r.id === id && volunteer(r));
+    if (!canAssign()) return;
+    const a = myAccounts().find((r) => volunteer(r) && (r.id === id || staffRef(r) === id));
     if (!a) return;
     modal(
       t('分配随访患者', 'Assign patients') + ' · ' + (a.sample ? sampleName(a) : a.alias),
-      `<form id="assignment" data-ui-form="volAssign" data-id="${h(id)}" class="v-stack">
+      `<form id="assignment" data-ui-form="volAssign" data-id="${h(a.id)}" class="v-stack">
         <p>${t('勾选后志愿者可随访这些患者。取消勾选即可移除，全部取消后将看不到任何患者。', 'Select patients for this volunteer. Clear all selections to remove access to all patients.')}</p>
         ${assignmentFields(assignedIds(a))}</form>`,
       'assignment',
@@ -310,13 +344,16 @@ function createAccess(ui) {
     );
   };
   forms.volAssign = (f) => {
-    if (!canIssue() || f.id !== 'assignment') return;
+    if (!canAssign() || f.id !== 'assignment') return;
     const rows = issued(),
       a = rows.find((r) => r.demo === demoWorkspace && r.id === f.dataset.id && volunteer(r));
     if (!a) return;
+    const before = assignedIds(a);
     a.assigned = readAssigned(f);
+    ui.syncVolunteerScope(volunteerProfile(a), before, a.assigned);
     saveIssued(rows);
     logIssued(a, 'assign');
+    if (dialog.open) dialog.close();
     legacyHooks.render();
   };
 
@@ -336,6 +373,7 @@ function createAccess(ui) {
     enabled,
     assignedIds,
     currentIssued,
+    volunteerProfile,
     sampleName,
     patientOption,
   });
@@ -344,7 +382,7 @@ function createAccess(ui) {
       <div class="v-row"><h2>${a.sample ? sampleName(a) : h(a.alias)} · ${volunteer(a) ? t('志愿者', 'Volunteer') : roleName(a.role)}</h2>${tag(a.on ? t('使用中', 'Active') : t('已停用', 'Disabled'), a.on ? '' : 'warm')}</div>
       <p>${a.patient ? h(a.patient) + ' · ' : ''}${a.sample && a.patient ? t(...exampleFor(a.patient).summary) : scope(a.role)}</p>
         ${volunteer(a) ? `<p>${t('已分配', 'Assigned')} · ${assignedIds(a).map(h).join('、') || t('暂无患者', 'None')}</p>` : ''}</div>
-      <div class="v-row">${volunteer(a) ? btn('family', t('分配患者', 'Assign patients'), action('volAssign', a.id), 'soft') : a.sample ? (a.patient ? reviewButton('family', a.patient, '只读查看家属端', 'Preview family view') : reviewButton('staff', '', '只读查看工作台', 'Preview workspace')) : ''}${btn('', a.on ? t('停用账号', 'Disable account') : t('恢复账号', 'Enable account'), action('toggle-issued', a.id))}</div>
+      <div class="v-row">${volunteer(a) ? btn('family', t('分配患者', 'Assign patients'), action('volAssign', a.id), 'soft') : a.sample ? (a.patient ? reviewButton('family', a.patient, '只读查看家属端', 'Preview family view') : reviewButton('staff', '', '只读查看工作台', 'Preview workspace')) : ''}${btn('', a.on ? t('停用账号', 'Disable account') : t('恢复账号', 'Enable account'), action('toggle-issued', a.id))}${a.on && a.role === 'staff' ? ui.handoverLink(staffRef(a)) : ''}</div>
       <div class="demo-profile"><div><span>${t('演示账号', 'Demo ID')} <b>${h(a.id)}</b></span><span>${t('演示密码', 'Demo password')} <b>${h(a.code)}</b></span></div>${trySample(a)}</div></article>`;
   }
   handlers['add-account'] = () => {
@@ -397,7 +435,7 @@ function createAccess(ui) {
       id,
       code: demoNumber(),
       role: kind,
-      ...(kind === 'staff' ? { staffRef: recordRef() } : {}),
+      ...(kind === 'staff' || kind === 'volunteer' ? { staffRef: recordRef() } : {}),
       assigned: kind === 'volunteer' ? readAssigned(f) : [],
       patient,
       alias,
@@ -406,6 +444,8 @@ function createAccess(ui) {
     };
     accountFilter = 'all';
     saveIssued([a, ...rows]);
+    if (kind === 'volunteer' && a.assigned.length)
+      ui.syncVolunteerScope(volunteerProfile(a), [], a.assigned);
     logIssued(a, 'create');
     legacyHooks.render();
     legacyHooks.openDialog(
@@ -428,7 +468,8 @@ function createAccess(ui) {
     if (!canIssue()) return;
     const rows = issued(),
       a = rows.find((row) => row.demo === demoWorkspace && row.id === id);
-    if (!a || (a.on && !confirm(t('确定停用账号 ', 'Disable account ') + a.id + '?'))) return;
+    if (!a || (a.on && !confirm(ui.disableMessage(a.id, a.role)))) return;
+    if (a.on && (volunteer(a) || a.role === 'staff')) ui.beforeDisable(staffRef(a), a.role);
     a.on = !a.on;
     saveIssued(rows);
     logIssued(a, a.on ? 'enable' : 'disable');
@@ -437,8 +478,8 @@ function createAccess(ui) {
   function adminView() {
     const p = policy();
     if (currentRoute() === 'accounts')
-      return `<section class="v-area v-stack"><h1>${t('管理首页', 'Administration')}</h1>${adminLinks()}</section>`;
-    if (['admin-settings', 'admin-assistants'].includes(currentRoute()))
+      return `<section class="v-area v-stack"><h1>${t('管理首页', 'Administration')}</h1>${ui.overview()}${adminLinks()}</section>`;
+    if (currentRoute().startsWith('admin-') && routes[currentRoute()])
       return `<section class="v-area v-stack v-${currentRoute()}">${routes[currentRoute()]()}</section>`;
     return `<section class="v-area v-stack"><div class="v-between account-title"><h1>${t('账号管理', 'Account management')}</h1><div class="v-row">${reviewButton('home', '', '管理首页', 'Admin home', 'home')}${btn('plus', t('新增账号', 'New account'), action('add-account'), 'solid')}</div></div>
       ${demoWorkspace ? accountFilters() : ''}
@@ -454,7 +495,7 @@ function createAccess(ui) {
                 .filter((a) => a.sample && volunteer(a))
                 .map(issuedCard)
                 .join('')
-            : `<div class="v-box v-between"><div class="v-stack"><div class="v-row"><h2>${accountName(id)} · ${roleName(id)}</h2>${tag(enabled(id) ? t('使用中', 'Active') : t('已停用', 'Disabled'), enabled(id) ? '' : 'warm')}</div><p>${demoWorkspace && id === 'family' ? 'DOC-0001 · ' + t(...examples[0].summary) : scope(id)}</p></div><div class="v-row">${demoWorkspace ? (id === 'family' ? reviewButton('family', 'DOC-0001', '只读查看家属端', 'Preview family view') : reviewButton('staff', '', '只读查看工作台', 'Preview workspace')) : ''}${btn('', enabled(id) ? t('停用账号', 'Disable account') : t('恢复账号', 'Enable account'), action('toggle', id))}</div>${demoEntry(id)}</div>${myAccounts()
+            : `<div class="v-box v-between"><div class="v-stack"><div class="v-row"><h2>${accountName(id)} · ${roleName(id)}</h2>${tag(enabled(id) ? t('使用中', 'Active') : t('已停用', 'Disabled'), enabled(id) ? '' : 'warm')}</div><p>${demoWorkspace && id === 'family' ? 'DOC-0001 · ' + t(...examples[0].summary) : scope(id)}</p></div><div class="v-row">${demoWorkspace ? (id === 'family' ? reviewButton('family', 'DOC-0001', '只读查看家属端', 'Preview family view') : reviewButton('staff', '', '只读查看工作台', 'Preview workspace')) : ''}${btn('', enabled(id) ? t('停用账号', 'Disable account') : t('恢复账号', 'Enable account'), action('toggle', id))}${id === 'staff' && enabled(id) ? ui.handoverLink(defaultStaffRef) : ''}</div>${demoEntry(id)}</div>${myAccounts()
                 .filter((a) => a.sample && a.role === id)
                 .map(issuedCard)
                 .join('')}`,
@@ -480,7 +521,8 @@ function createAccess(ui) {
     if (role !== 'admin' || !['family', 'staff'].includes(id)) return;
     const p = policy(),
       on = !enabled(id);
-    if (!on && !confirm(t('确定停用', 'Disable ') + accountName(id) + t('的账号吗？', '?'))) return;
+    if (!on && !confirm(ui.disableMessage(accountName(id), id))) return;
+    if (!on && id === 'staff') ui.beforeDisable(defaultStaffRef, 'staff');
     p[id] = on;
     p.log = [{ at: Date.now(), date: new Date().toLocaleString(), id, on }, ...(p.log || [])].slice(
       0,
@@ -605,6 +647,9 @@ function createAccess(ui) {
     currentIssued,
     staffMembers,
     signedInStaff,
+    adminActor,
+    accountHistory,
+    volunteers,
     familyId,
     demoCalls,
     appendCall,
