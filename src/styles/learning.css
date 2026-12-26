@@ -1,0 +1,70 @@
+.observation-film {
+  display: block;
+  width: 100%;
+  aspect-ratio: 96/65;
+  object-fit: contain;
+  border-radius: 1rem;
+  margin-bottom: 1rem;
+  background: #edf8f4;
+}
+.lesson-grid {
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+}
+.lesson-grid article,
+.observation-option,
+.coach {
+  border-radius: 1rem;
+  background: #eef8f4;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+.lesson-grid article:nth-child(2) {
+  background: #fff5dc;
+}
+.lesson-grid article:nth-child(3) {
+  background: #eef5ff;
+}
+.lesson-grid article {
+  display: grid;
+  gap: 0.45rem;
+  align-content: start;
+}
+.lesson-grid article > :first-child {
+  width: 4rem;
+  height: 4rem;
+  object-fit: contain;
+}
+.lesson p,
+.coach p {
+  margin: 0;
+  line-height: 1.6;
+}
+.lesson-try summary {
+  font-weight: 700;
+  color: #075e55;
+  cursor: pointer;
+}
+.lesson-try .v-row {
+  margin: 0.75rem 0;
+}
+.lesson-try [aria-pressed='true'] {
+  background: #d9f0e7;
+  color: #064a42;
+  border-color: currentColor;
+}
+.lesson-try .v-btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  min-height: 2.85rem;
+  text-align: left;
+}
+.observation-option {
+  display: grid;
+  gap: 0.65rem;
+}
+.observation-option small {
+  color: #425e58;
+}

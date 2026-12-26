@@ -291,7 +291,7 @@ function registerAssistant(ui) {
     const c = familyContext(),
       messages = familyMessages(c.patient.id).filter((m) => !m.visitId || m.visitId === c.visit.id);
     if (guide?.id === c.patient.id) return intro('care-assistant', 'assistant') + recordGuide();
-    return `${intro('care-assistant', 'assistant')}${ui.careShelf()}
+    return `${intro('care-assistant', 'assistant')}${ui.careCoach(c)}${ui.careShelf()}
       ${state.preferences?.shortcuts === false ? '' : `<div class="v-asks">${questions.map(([art, cn, en], i) => `<button type="button" ${action('ask', i)}>${pic(art)}<strong>${t(cn, en)}</strong></button>`).join('')}</div>`}
       <section class="v-box v-stack">
         ${
@@ -348,7 +348,7 @@ function registerAssistant(ui) {
   };
   register(
     'care-learning',
-    () => `${intro('care-learning', 'book', btn('chat', t('回到助手', 'Assistant'), go('care-assistant')))}
+    () => `${intro('care-learning', 'book', btn('chat', t('回到助手', 'Assistant'), go('care-assistant')))}${ui.observationLesson()}
     <div class="v-tiles">${topics.map(([id, art, cn, en], i) => tile(art, cn, en, action('topic', id), ['mint', 'butter', 'sky', 'peach', 'aqua', 'lilac'][i])).join('')}</div>
     ${hint(t('点开图片看照护提示。具体操作请按医护人员为您家人制定的计划进行。', 'Choose a picture for a tip. Follow your family member’s care plan.'))}`,
   );

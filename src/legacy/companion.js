@@ -136,7 +136,9 @@ legacyHooks.informationSources = function (patientId, visitId, draft) {
 const informationSignatureBeforeCompanion = legacyHooks.informationInputSignature;
 legacyHooks.informationInputSignature = function (patientId, visitId, draft) {
   const original = informationSignatureBeforeCompanion(patientId, visitId, draft);
-  const dailyCare = patientDailyRecords(patientId, visitId);
+  const dailyCare = patientDailyRecords(patientId, visitId).map(
+    ({ behaviorReview, ...record }) => record,
+  );
   return dailyCare.length ? JSON.stringify({ original, dailyCare }) : original;
 };
 

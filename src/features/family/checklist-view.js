@@ -69,6 +69,7 @@ export function createChecklist(ui) {
         : '';
     return `<li class="care-item-row"><div class="care-item-text">
       <b>${row.done ? icon('ok', 18) : ''}${h(title)}</b>${detail ? `<small>${h(detail)}</small>` : ''}
+      ${plan?.reviews?.at(-1)?.basis?.kind === 'assessment' ? `<small>${t('依据已复核评估', 'Based on a reviewed assessment')} · ${h(plan.reviews.at(-1).basis.type)} · ${h(plan.reviews.at(-1).basis.date)}</small>` : ''}
       </div><div class="v-row">${feedback}${note}${remove}${control}</div>${plan ? careThread(plan, ui) : ''}</li>`;
   }
 

@@ -118,6 +118,8 @@ function registerFamily(ui) {
     const d = new FormData(f);
     return {
       selections: d.getAll('seen'),
+      time: d.get('time'),
+      requestReview: d.has('requestReview'),
       detail: d.get('detail'),
       temperature: d.get('temperature'),
       date: d.get('date'),
@@ -154,6 +156,9 @@ function registerFamily(ui) {
             <span class="reading">${input('temperature', d.temperature, `type="number" min="20" max="50" step="0.1" inputmode="decimal" placeholder="${t('例如 36.5', 'e.g. 36.5')}"`)}<b>°C</b></span>
           </label>
         </div>
+        <div class="observation-option"><div class="v-between">${field(t('观察时间（选填）', 'Time observed (optional)'), input('time', d.time, 'type="time"'), 'inline')}${btn('book', t('学习记录行为', 'Learn to observe'), go('care-learning'), 'plain')}</div>
+        ${tick('requestReview', t('请工作人员复核这次观察', 'Request a professional review of this observation'), d.requestReview ? 'checked' : '')}
+        <small>${t('仅记录日常看到的变化。此处不进行量表评分。', 'Share everyday observations here. This does not score a scale.')}</small></div>
         <p class="v-error" role="alert" data-error></p>
         <div class="v-end">${submit('v-daily', t('保存记录', 'Save note'))}</div>
       </form>`;
@@ -170,7 +175,7 @@ function registerFamily(ui) {
             !r.detail && r.selections?.length === 1 && r.selections[0] === '测量了体温'
               ? ''
               : ui.noteText(r);
-        return `<article class="v-line daily-history"><div class="v-between"><b>${h(r.date)}</b>${temp ? `<span>${pic('thermo')}${h(r.temperature)} °C</span>` : ''}</div>${words ? `<p>${h(words)}</p>` : ''}</article>`;
+        return `<article class="v-line daily-history"><div class="v-between"><b>${h([r.date, r.time].filter(Boolean).join(' '))}</b>${temp ? `<span>${pic('thermo')}${h(r.temperature)} °C</span>` : ''}</div>${words ? `<p>${h(words)}</p>` : ''}${ui.observationProgress(r)}</article>`;
       })
       .join('');
     legacyHooks.openDialog(
@@ -210,6 +215,18 @@ function registerFamily(ui) {
       return;
     }
     if (!val('date') || (temp !== null && (!Number.isFinite(temp) || temp < 20 || temp > 50))) return;
+    const time = val('time'),
+      requestReview = d.has('requestReview');
+    if (
+      requestReview &&
+      ((!selections.length && !detail) || val('date') + (time ? 'T' + time : '') > workTime())
+    )
+      return error(
+        t(
+          '请记录已发生的行为和正确日期，或取消复核。',
+          'Include an observation that has already occurred or uncheck review.',
+        ),
+      );
     const observation = [selections.join('、'), detail].filter(Boolean).join(' · ') || '测量了体温';
     const id = newCareId('DAILY', state.dailyCareRecords);
     state.dailyCareRecords.push({
@@ -217,6 +234,8 @@ function registerFamily(ui) {
       patientId: c.patient.id,
       visitId: c.visit.id,
       date: val('date'),
+      ...(time && { time }),
+      ...(requestReview && { requestReview: true }),
       observation,
       selections: selections.length || detail ? selections : ['测量了体温'],
       detail,

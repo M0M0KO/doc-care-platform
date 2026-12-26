@@ -28,6 +28,7 @@ import { legacyHooks } from '../../core/hooks.js';
 import { state, demoWorkspace } from '../../data/store.js';
 import { CareCloud } from '../../services/demo-cloud.js';
 import { pic } from '../../ui/illustrations.js';
+import { mountCallGuide, callReviewFields, callReviewTag } from '../guidance/review-call.js';
 import { readSurvey, showQuestions, surveyDetails, surveyForm, validSurvey } from './survey.js';
 
 export function createCalls(ui) {
@@ -126,7 +127,7 @@ export function createCalls(ui) {
           ? t('请补充', 'More details needed')
           : t('待审核', 'Awaiting review');
     return `<div class="vol-entry v-stack"><div class="v-between"><strong>${h(scheduledTime(r.date))} · ${resultLabel(r)}</strong>${review ? tag(reviewTag, review === 'approved' ? '' : 'warm') : ''}</div>
-  ${surveyDetails(r, ui)}
+  ${surveyDetails(r, ui)}${callReviewTag(r, ui)}
   ${r.notes ? `<p>${h(r.notes)}</p>` : ''}
   ${r.nextContact ? `<p>${r.result === 'unreachable' ? t('内部重试', 'Internal retry') : t('约好回拨', 'Agreed callback')} · ${h(scheduledTime(r.nextContact))}</p>` : ''}
   ${question ? `<div class="v-row">${tag(t('转交进度', 'Referral') + ' · ' + transfer)}${h(r.question || '')}</div>` : ''}
@@ -327,6 +328,7 @@ export function createCalls(ui) {
       r ? t('重新提交', 'Resubmit') : t('提交记录', 'Submit call'),
     );
     showQuestions(dialog.querySelector('#vol-note'), r ? r.result : transfer ? 'transfer' : '');
+    mountCallGuide(dialog.querySelector('#vol-note'), ui, calls(patient(id))[0]);
   }
   handlers['vol-note'] = (id, b) => note(id, b?.dataset.call);
   handlers['vol-transfer'] = (id) => note(id, '', true);
@@ -377,15 +379,18 @@ export function createCalls(ui) {
       if (refer && !question)
         return error(t('请输入家属想了解的问题。', 'Enter the question.'), form.elements.question);
       const survey = readSurvey(result, val);
+      const referral = callReviewFields(form, val);
+      if (!referral) return error(t('请核对行为描述和时间。', 'Check behavior and time.'));
       if (!validSurvey(result, survey))
         return error(t('请检查随访表选项。', 'Please check the answers.'));
-      if (!survey && !notes && !question && result === 'contacted')
+      if (!survey && !notes && !question && !referral.requestReview && result === 'contacted')
         return error(
           t('请填写随访表或补充记录。', 'Fill in the questionnaire or add a note.'),
           form.elements.notes,
         );
       const r = {
         callId: recordRef(),
+        ...referral,
         volunteerRef: who.ref,
         patientId: id,
         result,

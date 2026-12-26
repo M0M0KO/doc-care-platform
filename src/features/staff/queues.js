@@ -587,7 +587,7 @@ export function registerQueues(ui) {
           )
         : '';
     return `${heading}${ui.staffCoordination(route)}${bar}${route === 'work-calls' ? calendar(tasks) : ''}${filters(route, tasks, filter, nLate)}
-      ${route === 'work-today' ? ui.collectionRequests(view(route).scope) : ''}
+      ${route === 'work-today' ? ui.collectionRequests(view(route).scope) + ui.behaviorQueue('', view(route).scope) : ''}
       <section class="v-box v-stack">
         <div class="v-between v-tools">
           ${clear}${overdue}${timeFilter}<span role="status" id="v-count">${count}</span>

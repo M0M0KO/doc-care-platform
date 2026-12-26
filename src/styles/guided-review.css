@@ -1,0 +1,62 @@
+.guide-box,
+.guided-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guide-box {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  background: #edf7f4;
+  color: #154742;
+}
+.guide-box p,
+.guided-item p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.guide-box small,
+.guided-item small {
+  line-height: 1.6;
+  color: #41635d;
+}
+.guide-box [data-guide-prompt]:empty {
+  display: none;
+}
+.guided-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.55rem;
+}
+#behavior-review .v-btn,
+#behavior-queue .v-btn,
+#behavior-review select,
+#vol-note [data-ask-detail] input {
+  white-space: normal;
+  min-width: 0;
+  max-width: 100%;
+}
+#behavior-review .v-field,
+#vol-note [data-ask-detail],
+#vol-note [data-ask-detail] label {
+  min-width: 0;
+}
+#vol-note [data-ask-review][hidden],
+#vol-note [data-ask-detail][hidden],
+#vol-note .guide-box[hidden],
+#behavior-review [data-behavior-match][hidden] {
+  display: none;
+}
+@media (max-width: 540px) {
+  #behavior-review select {
+    width: 100%;
+  }
+  #behavior-queue .guided-item .v-row {
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+  #vol-note [data-ask-detail] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

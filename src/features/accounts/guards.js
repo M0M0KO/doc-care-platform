@@ -19,6 +19,8 @@ export function installAccessGuards({
 }) {
   const canBrowse = new Set([
     'rail-toggle',
+    'lesson-video',
+    'lesson-try',
     'guide-choice',
     'record-guide',
     'note-history',
