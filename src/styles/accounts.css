@@ -330,34 +330,7 @@ body:not(.care-ready) .app-shell {
   font-size: 0.94rem;
   padding: 8px 12px;
 }
-.v-mode .admin-links .v-tile {
-  gap: 10px;
-  padding: 16px;
-  min-height: 136px;
-  flex-wrap: wrap;
-}
-.admin-links .v-art {
-  width: 76px;
-  height: 76px;
-  flex: 0 0 76px;
-}
-.v-mode .admin-links .v-tag {
-  margin-left: auto;
-}
 @media (max-width: 700px) {
-  .admin-links.v-tiles {
-    grid-template-columns: 1fr;
-  }
-  .v-mode .admin-links .v-tile {
-    min-height: 86px;
-    flex-direction: row;
-    padding: 9px 14px;
-  }
-  .admin-links .v-art {
-    width: 60px;
-    height: 60px;
-    flex-basis: 60px;
-  }
   .v-review .v-row {
     gap: 7px;
     font-size: 0.88rem;
@@ -376,8 +349,11 @@ body:not(.care-ready) .app-shell {
   }
 }
 
-.v-mode .v-area .admin-links .v-tile {
-  justify-content: flex-start;
+.account-title h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  --size: clamp(38px, 5vw, 58px);
 }
 
 #account-login .demo-access {

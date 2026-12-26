@@ -58,7 +58,7 @@
     font-size: 1.05rem;
     text-align: left;
   }
-  .v-mode #v-top .family-rail .family-nav button:first-child svg {
+  .v-mode #v-top .family-rail .family-nav button:first-child > .v-icon {
     width: 36px;
     padding: 0 5px;
     height: 26px;

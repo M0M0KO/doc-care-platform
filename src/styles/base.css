@@ -273,6 +273,9 @@ body.v-mode :is(button, select, input, textarea, summary, a):focus-visible,
   background-repeat: no-repeat;
   background-position: var(--col) var(--row);
 }
+.v-art > svg {
+  display: block;
+}
 .v-art-a {
   background-image: url('../assets/actions.webp');
 }

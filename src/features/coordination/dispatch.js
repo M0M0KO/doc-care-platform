@@ -388,7 +388,7 @@ export function registerDispatch(ui) {
     if (!me) return '';
     if (route === 'work-history') return ui.statsBlock();
     if (route !== 'work-today') return '';
-    return `<div class="v-between coord-bar"><div class="v-row">${ui.reviewLink()}${transferLink(me.ref)}</div>${btn('calendar', t('工作统计', 'Work statistics'), action('work-stats'), 'plain')}</div>${handovers()}`;
+    return `<div class="v-between coord-bar"><div class="v-row">${ui.reviewLink()}${transferLink(me.ref)}</div>${btn('chart', t('工作统计', 'Work statistics'), action('work-stats'), 'plain')}</div>${handovers()}`;
   };
   handlers['work-stats'] = () => {
     if (signedInStaff()) {

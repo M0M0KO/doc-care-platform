@@ -1,0 +1,285 @@
+/* Mobile reading preferences are minimum sizes. Keep a larger browser default. */
+.v-mode #v-top :is(.reading-size, .short-lang, .family-menu-toggle) {
+  display: none;
+}
+@media (max-width: 1099.98px) {
+  :root[data-reading-size='medium'] {
+    font-size: max(100%, 18px);
+  }
+  :root[data-reading-size='large'] {
+    font-size: max(100%, 20px);
+  }
+  body.v-mode {
+    container: care-screen / inline-size;
+  }
+  .v-mode #v-top .reading-size {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    min-height: 46px;
+    align-items: center;
+    padding: 5px 9px;
+    color: var(--primary);
+    border-radius: 30px;
+    border: 1px solid #c5d9d4;
+    background: white;
+    font-weight: 650;
+    font-size: 0.95rem;
+  }
+  .v-mode #v-top .reading-size span {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    pointer-events: none;
+  }
+  .v-mode #v-top .reading-size select {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    font-size: max(1rem, 16px);
+    padding: 0;
+  }
+  .v-mode #v-top .reading-size:focus-within {
+    outline: 3px solid var(--v-ring);
+    outline-offset: 3px;
+  }
+  .v-mode #v-top .v-right {
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .v-mode #v-top .v-listen {
+    justify-content: center;
+  }
+  .v-mode #v-top .v-brand,
+  .v-mode #v-top .account-bar {
+    overflow-wrap: anywhere;
+  }
+  .v-mode #v-top .v-lang {
+    min-width: 44px;
+    justify-content: center;
+  }
+  .v-mode .v-hero h1,
+  .v-mode #v-daily .v-choice b {
+    text-wrap: balance;
+  }
+  .v-mode .v-area .v-pair :is(strong, span) {
+    overflow-wrap: anywhere;
+  }
+  .v-mode #v-daily .daily-text textarea {
+    min-height: max(72px, 4.4em);
+  }
+  .v-mode #v-daily .reading input {
+    min-height: max(54px, 2em);
+    padding-right: max(34px, 1.5em);
+  }
+  .v-mode #v-daily .daily-fields small {
+    white-space: normal;
+  }
+}
+@media (max-width: 1099.98px) and (max-height: 560px) {
+  .v-mode #dialog :is(.dialog-header, .dialog-actions) {
+    position: static;
+  }
+}
+
+/* Switch layouts using the available width in scaled text, including browser overrides. */
+@container care-screen (width < 39rem) {
+  .v-mode #v-top .v-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding-block: 8px;
+  }
+  .v-mode #v-top .v-right {
+    gap: 5px;
+  }
+  .v-mode #v-top .account-bar {
+    grid-area: 2/1/3/-1;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .v-mode #v-top .account-bar strong {
+    margin-right: auto;
+    flex: 1;
+  }
+  .v-mode #v-top .v-lang > :not(.short-lang) {
+    display: none;
+  }
+  .v-mode #v-top .v-lang .short-lang {
+    display: block;
+  }
+  .v-mode #v-top .v-lang {
+    padding-inline: 9px;
+  }
+  .v-mode #v-top .v-brand:lang(en) {
+    font-size: 0.86rem;
+  }
+  .v-mode #v-daily > .v-between .v-field.inline input {
+    min-height: 46px;
+    font-size: 1rem;
+    width: max(142px, 9.6em);
+  }
+}
+@container care-screen (width < 23rem) {
+  .v-mode #v-top .v-brand {
+    font-size: 0.88rem;
+    gap: 5px;
+    letter-spacing: 0;
+    text-wrap: balance;
+  }
+  .v-mode #v-daily > .v-between .v-field.inline,
+  .v-mode #v-daily > .v-between .v-field.inline input {
+    width: 100%;
+  }
+  .v-mode #v-daily > .v-between h2 {
+    flex: 1 1 100%;
+  }
+  .v-mode #v-daily .daily-fields .daily-temp {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v-mode #v-daily .daily-temp > span:first-child {
+    display: flex;
+  }
+  .v-mode #v-daily .daily-fields label > span:first-child {
+    flex-wrap: wrap;
+  }
+  .v-mode #v-top .family-nav.staff-nav,
+  .v-mode #v-top .family-nav.management-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .v-mode #dialog :is(.dialog-header, .dialog-actions) {
+    position: static;
+  }
+}
+@container care-screen (width < 18.5rem) {
+  .v-mode #v-top .family-nav:has(.family-menu-toggle) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .v-mode #v-top .family-nav:has(.family-menu-toggle) button {
+    flex-direction: row;
+    grid-row: auto;
+    padding-block: 8px;
+    font-size: 0.92rem;
+    gap: 5px;
+    --size: 28px;
+  }
+  .v-mode #v-top .family-nav .family-menu-toggle {
+    display: flex;
+  }
+  .v-mode #v-top .family-menu-toggle[aria-expanded='false'] ~ button {
+    display: none;
+  }
+  .family-menu-toggle[aria-expanded='true'] svg:last-child {
+    transform: rotate(180deg);
+  }
+  .v-mode #main :is(.v-area, #v-chat) .v-btn,
+  .v-mode #dialog .v-btn {
+    max-width: 100%;
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .v-mode #v-chat textarea {
+    flex: 1 1 100%;
+  }
+  .v-mode #v-chat .v-btn {
+    width: 100%;
+  }
+  .v-mode .assistant-conversation .v-thread {
+    max-height: 50dvh;
+  }
+  .v-mode .v-bubble > div {
+    max-width: 100%;
+  }
+  .v-mode .v-area .care-links,
+  .v-mode #main .v-tiles.family-actions,
+  .v-mode #main .v-tiles.admin-links {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  }
+  .v-mode .vol-nav button,
+  .v-mode #main .v-asks button {
+    padding-inline: 4px;
+    text-wrap: balance;
+  }
+  .v-mode #main .vol-patient .vol-round-actions {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  }
+}
+@container care-screen (width < 17rem) {
+  .v-mode #v-top .v-brand svg {
+    display: inline-block;
+    width: 38px;
+    height: 38px;
+  }
+  .v-mode #v-top .v-brand span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+@container care-screen (width < 15rem) {
+  .v-mode .v-hero-text {
+    width: 100%;
+  }
+  .v-mode .v-hero:before {
+    background-size: auto 100%;
+    opacity: 0.18;
+    mask-image: linear-gradient(90deg, transparent 20%, #000);
+  }
+  .v-mode .sign-panel .v-hero h1 {
+    max-width: 100%;
+  }
+  .v-mode #v-top .staff-menu-toggle span {
+    display: none;
+  }
+  .v-mode .vol-hub > .v-intro {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .v-mode #main .v-intro h1 {
+    font-size: 1.18rem;
+    text-wrap: balance;
+  }
+  .v-mode .v-care-assistant > .v-intro,
+  .v-mode .v-care-assistant > .family-ai,
+  .v-mode .v-care-assistant > .assistant-conversation {
+    order: -1;
+  }
+  .v-mode #v-top .account-bar > .v-icon {
+    display: none;
+  }
+  .v-mode #v-top .account-bar button {
+    padding-inline: 6px;
+  }
+  .v-mode #main :is(.v-choices.v-four, .vol-nav, .coord-metrics, .v-exams),
+  .v-mode #dialog .v-popup .v-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v-mode #main :is(.v-choice > span, .family-actions .v-tile, .admin-links .v-tile, .vol-nav button) {
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: start;
+    gap: 9px;
+    padding: 10px;
+    min-height: 52px;
+    --size: 42px;
+  }
+  .v-mode #main .vol-nav button {
+    justify-content: space-between;
+  }
+  .v-mode #main .v-asks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v-mode #main .v-asks button {
+    flex-direction: row;
+    padding: 7px;
+  }
+  .v-mode #main .v-box,
+  .v-mode #dialog .dialog-body {
+    padding: 12px;
+  }
+}

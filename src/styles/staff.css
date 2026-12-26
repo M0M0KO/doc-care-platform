@@ -7,12 +7,12 @@
   gap: 7px;
 }
 .v-mode .v-area .v-filters .v-tile {
-  min-height: 136px;
-  padding: 16px 5%;
+  min-height: 112px;
+  padding: 12px 5%;
   gap: 5%;
 }
 .v-filters .v-tile .v-art {
-  --size: 30%;
+  --size: min(26%, 84px);
 }
 .v-filters .v-pair strong {
   font-size: 1.25rem;
@@ -132,13 +132,14 @@
 @media (max-width: 900px) {
   .v-mode .v-area .v-filters .v-tile {
     flex-direction: column;
-    gap: 7px;
+    min-height: 104px;
+    gap: 5px;
     text-align: center;
     justify-content: center;
-    padding: 13px 7px;
+    padding: 9px 7px;
   }
   .v-filters .v-tile .v-art {
-    --size: 74px;
+    --size: 60px;
   }
   .v-mode .v-filters .v-total {
     position: absolute;
@@ -155,11 +156,12 @@
     gap: 8px;
   }
   .v-mode .v-area .v-filters .v-tile {
+    min-height: 96px;
     border-radius: 16px;
-    padding: 15px 4px 10px;
+    padding: 10px 4px 8px;
   }
   .v-filters .v-tile .v-art {
-    --size: 63px;
+    --size: clamp(40px, 13vw, 56px);
   }
   .v-filters .v-pair strong {
     font-size: 1rem;
@@ -229,6 +231,9 @@
   }
 }
 @media (max-width: 390px) {
+  .v-filters .v-tile .v-art {
+    margin-inline-end: 12px;
+  }
   .v-mode .v-area .v-tabs > .v-btn .v-icon {
     display: none;
   }

@@ -510,7 +510,9 @@ export function registerQueues(ui) {
         (devices ? watchRows(visible, ui) : (completed ? doneRows : taskRows)(visible)) +
         pageBar(page, matches.length, 'tasks-page', size);
     }
-    return { html, count: t(`共 ${matches.length} 条`, `${matches.length} results`) };
+    const count = t(`共 ${matches.length} 条`, `${matches.length} results`);
+    const group = route === 'work-today' || completed ? groups[filter] : null;
+    return { html, count: group ? `${t(group[0], group[1])} · ${count}` : count };
   }
   // Only redraw when a date crosses a queue boundary. Leave an open dialog or
   // an active search field alone, including when coming back from another tab.

@@ -132,6 +132,7 @@ export function registerAgentSettings(ui) {
         `<div class="v-row">${ui.tag(name, usable ? '' : 'warm')}<strong>${h(target)}</strong></div>
         ${details ? `<p>${h(details)}</p>` : ''}
         ${state && !usable && !paused && (!hosted || grant) ? `<p>${h(t(state.issue || '请重新生成授权。', 'Check the settings or create a new grant.'))}</p>` : ''}`;
+      if (hosted) find('actions').hidden = paused;
       find('refresh').disabled = busy;
       find('configure').disabled = busy || !state?.manageTicket;
       find('revoke').disabled = busy || paused || !state?.manageTicket || (!grant && !state?.ready);
@@ -355,7 +356,7 @@ export function registerAgentSettings(ui) {
       </div>
       <div class="agent-target">
         <div id="agent-current" aria-live="polite"></div>
-        <div class="v-row">
+        <div id="agent-actions" class="v-row">
           ${btn('check', t('测试连接', 'Test connection'), 'id="agent-ping" disabled')}
           ${btn('chat', t('体验家属助手', 'Try family AI'), 'id="agent-family" disabled' + (!demoWorkspace || CareCloud.active ? ' hidden' : ''), 'soft')}
           ${btn('', hosted ? t('查看余量', 'Check quota') : t('刷新状态', 'Refresh'), 'id="agent-refresh" disabled')}

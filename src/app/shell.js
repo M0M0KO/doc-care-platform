@@ -10,6 +10,7 @@ import { renderWorkspace, saveWorkspace } from '../legacy/index.js';
 import { staffTasks } from '../legacy/staff.js';
 import { CareCloud } from '../services/demo-cloud.js';
 import { icon } from '../ui/illustrations.js';
+import { installTextSize } from '../ui/header-tools.js';
 
 function mountShell(ui, access, navigation, seedRecords) {
   const { t, h, focusMain, handlers, forms, staff, home, stopVoice } = ui;
@@ -63,6 +64,7 @@ function mountShell(ui, access, navigation, seedRecords) {
     button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
   };
   handlers['admin-menu'] = handlers['staff-menu'];
+  handlers['family-menu'] = handlers['staff-menu'];
   function placeAccount() {
     const account = head.querySelector('.account-bar'),
       right = head.querySelector('.v-right');
@@ -93,6 +95,7 @@ function mountShell(ui, access, navigation, seedRecords) {
   });
   wideFamily.addEventListener('change', placeAccount);
   head.id = 'v-top';
+  installTextSize(head);
   document.querySelector('.app-shell').before(head);
   document.body.classList.add('v-mode');
   if (demoWorkspace) {

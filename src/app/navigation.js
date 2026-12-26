@@ -1,5 +1,6 @@
-import { adminSections, staffSections, staffSection, titles } from '../config/routes.js';
+import { adminPreview, adminSections, staffSections, staffSection, titles } from '../config/routes.js';
 import { currentRoute } from '../core/navigation.js';
+import { headerTools } from '../ui/header-tools.js';
 import { icon, pic, logo } from '../ui/illustrations.js';
 
 function createNavigation({ t, h, staff, home, action, btn, go }, { reviewing, accountBar }) {
@@ -38,7 +39,7 @@ function createNavigation({ t, h, staff, home, action, btn, go }, { reviewing, a
     return (
       toggle +
       railFrame(
-        `<nav class="v-width v-navigation family-nav management-nav" aria-label="${t('管理功能', 'Administration')}">${links.map(([id, cn, en, art, tone]) => `<button type="button" class="bg-${tone}" ${action('admin-view', id)} ${active === id ? 'aria-current="page"' : ''}>${['home', 'staff', 'team', 'chart', 'database', 'notes', 'settings'].includes(art) ? icon(art) : pic(art)}<span>${t(cn, en)}</span></button>`).join('')}</nav>`,
+        `<nav class="v-width v-navigation family-nav management-nav" aria-label="${t('管理功能', 'Administration')}">${links.map(([id, cn, en, art, tone]) => `<button type="button" class="bg-${tone}" ${action('admin-view', id)} ${active === id ? 'aria-current="page"' : ''}>${art === 'home' ? icon(art) : pic(art)}<span>${t(cn, en)}${adminPreview(id) ? `<small class="nav-readonly">${t('只读', 'Read only')}</small>` : ''}</span></button>`).join('')}</nav>`,
       )
     );
   }
@@ -48,7 +49,7 @@ function createNavigation({ t, h, staff, home, action, btn, go }, { reviewing, a
     const buttons = staffSections
       .map(
         ([key, cn, en, art, tone]) =>
-          `<button type="button" class="bg-${tone}" ${go(key)} ${key === selected ? 'aria-current="page"' : ''}>${art === 'notes' ? icon(art) : pic(art)}<span>${t(cn, en)}</span></button>`,
+          `<button type="button" class="bg-${tone}" ${go(key)} ${key === selected ? 'aria-current="page"' : ''}>${pic(art)}<span>${t(cn, en)}</span></button>`,
       )
       .join('');
     const menu = `<nav class="v-width v-navigation family-nav staff-nav" aria-label="${t('工作导航', 'Staff navigation')}">${buttons}</nav>`;
@@ -57,6 +58,7 @@ function createNavigation({ t, h, staff, home, action, btn, go }, { reviewing, a
   function familyNav(selected) {
     return `<div class="v-width v-navigation family-nav" role="navigation" aria-label="${t('主要功能', 'Main menu')}">
       ${link('care-home', 'home', '首页', 'Home', selected === 'care-home')}
+      <button type="button" class="family-menu-toggle" ${action('family-menu')} aria-expanded="false">${icon('menu')}<span>${t('菜单', 'Menu')}</span>${icon('down', 18)}</button>
       ${familyActions.map(([route, art, tone]) => `<button type="button" class="bg-${tone}" ${go(route)} ${selected === route ? 'aria-current="page"' : ''}>${pic(art)}<span>${t(...titles[route])}</span></button>`).join('')}
     </div>`;
   }
@@ -73,7 +75,7 @@ function createNavigation({ t, h, staff, home, action, btn, go }, { reviewing, a
       <button type="button" class="v-brand" ${go(home())} aria-label="${t('意识障碍照护平台首页', 'Disorders of Consciousness Care Platform home')}">${logo}<span>${t('意识障碍照护平台', 'Disorders of Consciousness Care Platform')}</span></button>
       ${accountBar()}
       <div class="v-right">${btn('speaker', t('听提示', 'Listen'), `${action('listen')} aria-pressed="false"`, 'plain v-listen')}
-        <button class="v-lang" type="button" ${action('language')} lang="${t('en', 'zh-CN')}">${icon('globe', 20)}${t('English', '中文')}</button>
+        ${headerTools(t)}
       </div>
     </div></div>
     ${isStaff ? staffNav(selected) : isHome ? '' : railFrame(familyNav(selected))}`;

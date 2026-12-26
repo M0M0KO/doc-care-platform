@@ -10,7 +10,7 @@ function createComponents({ h, t }) {
   const action = (name, val = '') => `data-ui="${name}" data-val="${h(val)}"`;
   const go = (route) => action('go', route);
   function tile(art, cn, en, attr, tone = 'mint', extra = '') {
-    return `<button type="button" class="v-tile bg-${tone}" ${attr}>${pic(art)}${pair(cn, en)}${extra}</button>`;
+    return `<button type="button" class="v-tile bg-${tone}" ${attr}>${pic(art)}<span class="v-pair"><strong>${h(t(cn, en))}</strong></span>${extra}</button>`;
   }
   const btn = (symbol, title, attr, style = '') =>
     `<button type="button" class="v-btn ${style}" ${attr}>${symbol ? icon(symbol) : ''}<span>${h(title)}</span></button>`;

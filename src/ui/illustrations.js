@@ -1,3 +1,5 @@
+import { spotIcon } from './spot-icons.js';
+
 const paths = {
   team: 'M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M16 4a3.5 3.5 0 0 1 0 7m1 4a5 5 0 0 1 4 5',
   arrow: 'M4 12h15m-6-6 6 6-6 6',
@@ -69,7 +71,8 @@ const sprites = [
 ];
 function pic(name) {
   const i = sprites.indexOf(name);
-  if (i < 0) return `<span class="v-graphic" aria-hidden="true">${icon(name, 38)}</span>`;
+  if (i < 0)
+    return spotIcon(name) || `<span class="v-graphic" aria-hidden="true">${icon(name, 38)}</span>`;
   return `<span aria-hidden="true" class="v-art ${i < 9 ? 'v-art-a' : 'v-art-b'} art-${name}" style="--col:${[1.2, 49.1, 97.8][i % 3]}%;--row:${[1.9, 50, 99][Math.floor((i % 9) / 3)]}%"></span>`;
 }
 const logo = `<svg width="44" height="44" aria-hidden="true" viewBox="0 0 46 46"><rect width="46" height="46" rx="15" fill="#116b5c"/><path d="M31 14a12 12 0 1 0 0 18" fill="none" stroke="white" stroke-width="4.7" stroke-linecap="round"/><path fill="#ffdc85" d="M30 28c-1-1-6-4-6-7 0-4 4-5 6-2 2-3 6-2 6 2 0 3-5 6-6 7"/></svg>`;

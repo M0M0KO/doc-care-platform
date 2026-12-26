@@ -4,7 +4,7 @@ import { defaultStaffRef, secondStaffRef } from '../staff/ownership.js';
 import { installAccessGuards } from './guards.js';
 import { createReview } from './review.js';
 import { startRoute, canAccessRoute, isFamilyRoute, isManagementRoute } from './routes.js';
-import { adminSections } from '../../config/routes.js';
+import { adminPreview, adminSections } from '../../config/routes.js';
 import { dialog, main } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { currentRoute } from '../../core/navigation.js';
@@ -13,6 +13,7 @@ import { demoNames, examples, exampleFor } from '../../demo/patients.js';
 import { createCalls } from '../volunteer/calls.js';
 import { CareCloud } from '../../services/demo-cloud.js';
 import { clearHostedGrant, isCareDomain } from '../../services/hosted-agent.js';
+import { headerTools } from '../../ui/header-tools.js';
 import { icon, logo } from '../../ui/illustrations.js';
 
 function createAccess(ui) {
@@ -119,18 +120,23 @@ function createAccess(ui) {
   const patientExists = (id) => state.patients.some((p) => p.id === id);
   const canEnroll = (id) => state.patients.some((p) => p.id === id && !p.archivedAt);
   function adminLinks() {
-    return `<div class="v-tiles admin-links">${adminSections
-      .map(([id, cn, en, art, tone]) =>
-        tile(
-          art,
-          cn,
-          en,
-          action('admin-view', id),
-          tone,
-          id === 'patients' ? tag(String(state.patients.filter((p) => !p.archivedAt).length)) : '',
-        ),
-      )
-      .join('')}</div>`;
+    const group = (title, links, cls = '') => `<section class="admin-group">
+      <h2>${title}</h2><div class="v-tiles admin-links ${cls}">${links
+        .map(([id, cn, en, art, tone]) => {
+          const extra =
+            id === 'patients'
+              ? tag(String(state.patients.filter((p) => !p.archivedAt).length))
+              : adminPreview(id)
+                ? tag(t('只读', 'Read only'), 'quiet')
+                : '';
+          return tile(art, cn, en, action('admin-view', id), tone, extra);
+        })
+        .join('')}</div></section>`;
+    const split = adminSections.findIndex(([id]) => id === 'research');
+    return (
+      group(t('人员与工作', 'People and work'), adminSections.slice(0, split)) +
+      group(t('研究与系统', 'Research and settings'), adminSections.slice(split), 'system-links')
+    );
   }
   const allowed = (route) => canAccessRoute(role, route, routes);
   function enter(id, issuedId = '') {
@@ -174,7 +180,7 @@ function createAccess(ui) {
       ? `<div class="v-roles account-bar">${icon(role === 'family' ? 'family' : 'staff')}<strong>${volunteer(currentIssued()) ? t('志愿者', 'Volunteer') : roleName(role)}</strong>${btn('', t('退出', 'Sign out'), action('logout'), 'plain')}</div>`
       : '<span class="empty-role"></span>';
   const plainHead = () =>
-    `<div class="v-topbar family-top"><div class="v-width v-head"><div class="v-brand">${logo}${t('意识障碍照护平台', 'Disorders of Consciousness Care Platform')}</div>${role ? accountBar() : ''}<div class="v-right"><button class="v-lang" ${action('language')}>${icon('globe')}${t('English', '中文')}</button></div></div></div>`;
+    `<div class="v-topbar family-top"><div class="v-width v-head"><div class="v-brand">${logo}<span>${t('意识障碍照护平台', 'Disorders of Consciousness Care Platform')}</span></div>${role ? accountBar() : ''}<div class="v-right">${headerTools(t)}</div></div></div>`;
   const scope = (id) =>
     id === 'volunteer'
       ? t('仅可查看分配给自己的患者、电话随访并记录结果', 'Assigned patients and call notes only')
@@ -501,7 +507,7 @@ function createAccess(ui) {
       return `<section class="v-area v-stack"><h1>${t('管理首页', 'Administration')}</h1>${ui.overview()}${adminLinks()}</section>`;
     if (currentRoute().startsWith('admin-') && routes[currentRoute()])
       return `<section class="v-area v-stack v-${currentRoute()}">${routes[currentRoute()]()}</section>`;
-    return `<section class="v-area v-stack"><div class="v-between account-title"><h1>${t('账号管理', 'Account management')}</h1><div class="v-row">${reviewButton('home', '', '管理首页', 'Admin home', 'home')}${btn('plus', t('新增账号', 'New account'), action('add-account'), 'solid')}</div></div>
+    return `<section class="v-area v-stack"><div class="v-between account-title"><h1>${ui.pic('account')}${t('账号管理', 'Account management')}</h1><div class="v-row">${reviewButton('home', '', '管理首页', 'Admin home', 'home')}${btn('plus', t('新增账号', 'New account'), action('add-account'), 'solid')}</div></div>
       ${demoWorkspace ? accountFilters() : ''}
       ${myAccounts()
         .filter((a) => !a.sample && (accountFilter === 'all' || a.role === accountFilter))

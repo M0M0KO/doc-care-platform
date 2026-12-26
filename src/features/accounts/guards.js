@@ -19,6 +19,7 @@ export function installAccessGuards({
 }) {
   const canBrowse = new Set([
     'rail-toggle',
+    'family-menu',
     'wearable-view',
     'lesson-video',
     'lesson-try',
@@ -82,7 +83,7 @@ export function installAccessGuards({
     'help-topic',
   ]);
   const browseFields =
-    '.patient-filters select,#wearable-patient,#wearable-visit,#wearable-date,#timeline-search,#trajectory-start,#trajectory-end,#timeline-start,#timeline-end,#call-when,#review-section,#task-size,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit';
+    '#v-top .v-right #reading-size,.patient-filters select,#wearable-patient,#wearable-visit,#wearable-date,#timeline-search,#trajectory-start,#trajectory-end,#timeline-start,#timeline-end,#call-when,#review-section,#task-size,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit';
   function lockView(root) {
     if (!reviewing()) return;
     root.querySelectorAll('input,textarea,select,button').forEach((el) => {
@@ -113,6 +114,7 @@ export function installAccessGuards({
           legacyHooks.render();
           return;
         }
+        if (event !== 'submit' && el.matches('#v-top .v-right select#reading-size')) return;
         // 旧版的提醒设置表单和技术配置操作不再是工作人员的操作入口。
         if (
           el.closest('#care-rules-form, [data-care-action="care-rules"]') ||

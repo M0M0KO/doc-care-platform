@@ -70,9 +70,9 @@ function registerAssistant(ui) {
     ],
   };
   const questions = [
-    ['report', '我的报告有什么？', 'What is in my report?'],
-    ['watch', '手表怎么了？', 'How is my watch?'],
-    ['calendar', '今天的照护计划是什么？', 'What is the care plan today?'],
+    ['report', '我的报告有什么？', 'What is in my report?', '报告要点', 'My report'],
+    ['watch', '手表怎么了？', 'How is my watch?', '手表情况', 'My watch'],
+    ['calendar', '今天的照护计划是什么？', 'What is the care plan today?', '今日计划', 'Today’s plan'],
   ];
   function chatText(message, c) {
     if (message.intent === 'family-model')
@@ -301,10 +301,10 @@ function registerAssistant(ui) {
       messages = familyMessages(c.patient.id).filter((m) => !m.visitId || m.visitId === c.visit.id);
     if (guide?.id === c.patient.id) return intro('care-assistant', 'assistant') + recordGuide();
     if (import.meta.env.CARE_LOCAL_TRIAL || hostedAgentEnabled()) model ??= createFamilyModel(ui);
-    return `${intro('care-assistant', 'assistant')}${ui.careCoach(c)}${ui.careShelf()}
+    return `${intro('care-assistant', 'assistant')}
       ${model?.panel(c) || ''}
-      ${state.preferences?.shortcuts === false ? '' : `<div class="v-asks">${questions.map(([art, cn, en], i) => `<button type="button" ${action('ask', i)}>${pic(art)}<strong>${t(cn, en)}</strong></button>`).join('')}</div>`}
-      <section class="v-box v-stack">
+      ${state.preferences?.shortcuts === false ? '' : `<div class="v-asks">${questions.map(([art, cn, en, short, shortEn], i) => `<button type="button" title="${t(cn, en)}" ${action('ask', i)}>${pic(art)}<strong>${t(short, shortEn)}</strong></button>`).join('')}</div>`}
+      <section class="v-box v-stack assistant-conversation">
         ${
           messages.length
             ? `<div class="v-thread" role="log" aria-live="polite">${messages
@@ -315,7 +315,8 @@ function registerAssistant(ui) {
         }
         <form id="v-chat" class="v-row" data-ui-form="chat">${area('question', draft.get(c.patient.id), t('想问什么？', 'What would you like to ask?'), `aria-label="${t('输入问题', 'Question')}" required maxlength="1000"`)}${submit('v-chat', t('发送', 'Send'), 'chat')}</form>
         <div class="v-end">${btn('phone', t('联系工作人员', 'Contact staff'), go('care-help'), 'plain')}</div>
-      </section>${ui.requests(c.patient.id)}`;
+      </section>${ui.requests(c.patient.id)}
+      ${ui.careCoach(c)}${ui.careShelf()}`;
   });
   function ask(question) {
     if (ui.staff() || !question) return;

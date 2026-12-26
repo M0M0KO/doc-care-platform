@@ -75,7 +75,7 @@ export function createFamilyModel(ui) {
       if (!usable) {
         if (hosted && !grant)
           return t(
-            '当前使用本地回答。如需 AI，请用演示管理员在本标签页生成临时授权，再点「体验家属助手」。',
+            '请用演示管理员在本标签页生成临时授权，再点「体验家属助手」。',
             'Using local replies. To enable AI, create access as demo administrator in this tab and select “Try family AI”.',
           );
         return grant
@@ -107,6 +107,9 @@ export function createFamilyModel(ui) {
     function update(note = '') {
       const grant = connection?.grant;
       const usable = connection?.ready && grant && Date.parse(grant.expiresAt) > Date.now();
+      const localOnly = hosted && connection?.source === 'paused' && !note;
+      panel.classList.toggle('local-only', localOnly);
+      panel.querySelector('.local-mode').hidden = !localOnly;
       if (!usable) toggle.checked = false;
       toggle.disabled = busy || !usable;
       refresh.disabled = busy;
@@ -127,6 +130,9 @@ export function createFamilyModel(ui) {
           ? t('问 AI', 'Ask AI')
           : t('发送', 'Send');
       status.textContent = note || accessMessage(usable, grant);
+      const local = panel.querySelector('.local-mode');
+      if (localOnly) local.append(status);
+      else if (local.contains(status)) panel.querySelector('#family-ai-context').before(status);
     }
     async function load(restore = false) {
       refresh.disabled = true;
@@ -282,6 +288,7 @@ export function createFamilyModel(ui) {
       const original = state;
       queueMicrotask(() => mount(c, context, original, asOf));
       return `<section class="v-box family-ai" id="family-ai">
+        <details class="local-mode" hidden><summary>${t('当前使用本地回答 · 如何启用 AI？', 'Local replies · How do I enable AI?')}</summary></details>
         <div class="v-between">
           <label class="v-tick"><input type="checkbox" id="family-ai-enabled" disabled><strong>${t('用 AI 解读记录', 'Ask AI about these records')}</strong>${ui.tag(t('模拟患者', 'Sample patient'))}</label>
           <span class="v-muted" id="family-ai-target"></span>

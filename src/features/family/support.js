@@ -71,12 +71,23 @@ export function registerSupport(ui) {
     }
     return true;
   };
-  ui.familyScheduling = (p) => {
+  ui.familyScheduling = (p, openRequests = 0) => {
     const plan = activePlan(p),
       change = pending(p.id);
+    const progress = openRequests
+      ? `<div class="v-between callback-progress"><b>${t('还有 ' + openRequests + ' 条求助在处理中', openRequests + ' open requests')}</b>${ui.progressLink()}</div>`
+      : '';
+    if (!plan && !change) {
+      return `<section class="v-box v-stack family-callback">
+        <div class="v-between"><h2>${ui.icon('phone')}${t('联系工作人员', 'Contact staff')}</h2>
+        ${btn('phone', t('预约回拨', 'Request a call'), action('help-topic', '希望工作人员联系我'), 'soft')}</div>
+        ${progress || `<p class="v-muted">${t('提交问题时，可以选择方便接听的时间。', 'Choose a time for a call when submitting your question.')}</p>`}
+      </section>`;
+    }
     return `<section class="v-box v-stack family-callback"><div class="v-between"><h2>${ui.icon('phone')}${t('预约回拨', 'Callback')}</h2>${change ? tag(t('等待确认', 'Awaiting confirmation'), 'warm') : plan ? tag(t('已确认', 'Confirmed')) : ''}</div>
     ${plan ? `<p>${t('当前安排', 'Scheduled for')} · <strong>${h(timeText(plan.at))}</strong></p>` : ''}
-    ${change ? `<p>${t('申请时间', 'Requested time')} · ${h(timeText(change.change?.desired || change.preferred))}</p>${plan ? `<small>${t('工作人员确认前，原预约仍有效。', 'Your current slot stays in place until staff confirm.')}</small>` : ''}` : plan ? btn('calendar', t('申请改约', 'Request a change'), action('family-change', p.id), 'soft') : `<p class="v-muted">${t('暂无预约。可在提交问题时选择方便接听的时间。', 'No call scheduled. You can request a time when submitting a question.')}</p>${btn('phone', t('预约回拨', 'Request a call'), action('help-topic', '希望工作人员联系我'), 'soft')}`}
+    ${change ? `<p>${t('申请时间', 'Requested time')} · ${h(timeText(change.change?.desired || change.preferred))}</p>${plan ? `<small>${t('工作人员确认前，原预约仍有效。', 'Your current slot stays in place until staff confirm.')}</small>` : ''}` : btn('calendar', t('申请改约', 'Request a change'), action('family-change', p.id), 'soft')}
+    ${progress}
    </section>`;
   };
   const finish = (message) => {

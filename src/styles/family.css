@@ -466,7 +466,7 @@
     padding: 10px;
   }
   .v-mode .care-links button {
-    font-size: 15px;
+    font-size: 0.9375rem;
   }
   .v-mode .callback-info {
     padding: 14px;
@@ -480,5 +480,41 @@
 @media (max-width: 420px) {
   html[lang^='en'] .v-mode .care-links {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.v-mode .v-area .family-actions .v-tile {
+  min-height: 120px;
+  padding: 12px 6%;
+  gap: 6%;
+}
+.v-mode .v-area .family-actions .v-tile .v-art {
+  width: clamp(68px, 7vw, 92px);
+  height: auto;
+}
+.v-mode .family-actions .v-pair strong {
+  font-size: clamp(1.06rem, 1.65vw, 1.45rem);
+}
+@media (max-width: 700px) {
+  .v-mode .v-area .family-actions .v-tile {
+    min-height: 110px;
+    gap: 6px;
+  }
+  .v-mode .v-area .family-actions .v-tile .v-art {
+    width: 57px;
+  }
+}
+
+@media (min-width: 1021px) and (max-height: 880px) {
+  .v-mode #main .v-hero:has(.v-hero-profile) {
+    min-height: 160px;
+    padding-block: 18px;
+  }
+  .v-mode .v-area .family-actions .v-tile {
+    min-height: 100px;
+    padding-block: 10px;
+  }
+  .v-mode .v-area .family-actions .v-tile .v-art {
+    width: 78px;
   }
 }

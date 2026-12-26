@@ -79,7 +79,7 @@ export function createCalls(ui) {
     ['contacted', 'ok', '已接通', 'Reached'],
     ['unreachable', 'phone', '未接通', 'No answer'],
     ['retry', 'calendar', '约好回拨', 'Call back'],
-    ['transfer', 'staff', '转交工作人员', 'Refer to staff'],
+    ['transfer', 'staff', '转交家属问题', 'Refer family question'],
   ];
   const callKey = 'care.volunteer.calls.v1';
   const demoCalls = () => JSON.parse(sessionStorage.getItem(callKey) || '[]');
@@ -188,8 +188,8 @@ export function createCalls(ui) {
         ? `<div class="v-row vol-round-actions">
          ${btn('phone', t('模拟拨打', 'Simulate call'), callAction('vol-call', p.id), 'soft')}
          ${btn('notes', t('记录随访', 'Log call'), callAction('vol-note', p.id), 'solid')}
-         ${btn('staff', t('转交工作人员', 'Refer to staff'), callAction('vol-transfer', p.id), 'plain')}
-         ${btn('', t('退回任务', 'Return task'), callAction('vol-return', p.id), 'plain')}
+         ${btn('staff', t('转交家属问题', 'Refer family question'), callAction('vol-transfer', p.id), 'plain')}
+         ${btn('arrow', t('退回任务', 'Return task'), callAction('vol-return', p.id), 'plain')}
        </div>`
         : '';
     return `<article class="v-box v-stack vol-patient" data-vol-patient="${h(p.id)}">
@@ -228,6 +228,10 @@ export function createCalls(ui) {
       people: people.length,
       history: records.length,
     };
+    const claimHint =
+      availableRounds.length && section !== 'history'
+        ? t('先认领，再随访。', 'Claim a task before calling. ')
+        : '';
     const nothing = (text) => `<p class="v-box v-muted">${h(text)}</p>`;
     const list =
       section === 'history'
@@ -261,7 +265,7 @@ export function createCalls(ui) {
               : '');
     return `<section class="v-area v-stack vol-hub"><header class="v-intro">${pic('call')}<div><h1>${t('我的电话随访', 'My follow-up calls')}</h1><p>${h(who.name)} · ${t('仅显示分配给您的患者编号', 'Only your assigned patient IDs')}</p></div></header>
   <nav class="vol-nav" aria-label="${t('随访导航', 'Call navigation')}">${sections.map(([key, ic, cn, en]) => `<button ${action('vol-section', key)} aria-pressed="${key === section}">${icon(ic)}<span>${t(cn, en)}</span><b>${count[key]}</b></button>`).join('')}</nav>
-  ${people.length ? `<p class="v-note">${t('请先认领未分派的随访。无法完成时请退回任务，专业问题可转交工作人员。模拟拨打不会接通真实电话。', 'Claim an available round before calling. Return tasks you cannot complete and refer professional questions to staff. No real calls are placed.')}</p>${list}` : nothing(t('暂未分配患者，请等待管理人员安排。', 'No patients assigned yet.'))}</section>`;
+  ${people.length ? `<p class="v-note">${claimHint}${t('模拟拨打不会接通真实电话。', 'Simulation only. No real calls are placed.')}</p>${list}` : nothing(t('暂未分配患者，请等待管理人员安排。', 'No patients assigned yet.'))}</section>`;
   }
 
   const available = (id) => canCall(id) && !waitingContact(patient(id)) && CareCloud.callsReady;
@@ -331,7 +335,7 @@ export function createCalls(ui) {
     <div class="v-choices v-four">${callResults.map(([key, art, cn, en]) => choice('result', key, art, t(cn, en), key === 'transfer' && transfer ? 'checked required' : 'required')).join('')}</div>
     ${surveyForm(ui)}
     <div id="vol-slot" hidden>${field('<span id="vol-time-label"></span>', input('nextContact', '', `type="datetime-local" disabled min="${workTime(Date.now() + 60000)}"`))}</div>
-    <div id="vol-referral" ${transfer ? '' : 'hidden'}>${field(t('家属的问题（家属可见）', 'Question visible to the family'), area('question', '', '', transfer ? 'required maxlength="1000"' : 'disabled maxlength="1000"'))}</div>
+    <div id="vol-referral" ${transfer ? '' : 'hidden'}>${field(t('转交给工作人员的问题（家属可见）', 'Question for staff (visible to the family)'), area('question', '', '', transfer ? 'required maxlength="1000"' : 'disabled maxlength="1000"'))}</div>
     ${field(t('补充记录（供工作人员审核）', 'Additional notes for staff review'), area('notes', '', '', 'maxlength="2000"'))}`;
     modal(
       t('记录随访', 'Log call') + ' · ' + id,

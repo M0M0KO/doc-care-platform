@@ -22,67 +22,96 @@
 .v-mode .family-finding li + li {
   margin-top: 6px;
 }
-.v-mode .v-area .admin-links.v-tiles {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+.admin-group h2 {
+  margin-bottom: 12px;
+}
+.v-mode .v-area .admin-links {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.v-mode .v-area .admin-links.system-links {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .v-mode .v-area .admin-links .v-tile {
-  min-height: 180px;
-  padding: 26px;
-  gap: 20px;
+  justify-content: flex-start;
+  flex-direction: row;
+  min-height: 102px;
+  gap: 14px;
+  padding: 14px 18px;
+  text-align: left;
+  border-radius: 19px;
 }
 .v-mode .admin-links .v-art {
-  width: 105px;
-  height: 105px;
-  flex-basis: 105px;
+  width: 64px;
+  height: 64px;
 }
-@media (min-width: 1000px) {
-  .v-mode .v-area .admin-links.v-tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .v-mode .v-area .admin-links .v-tile {
-    min-height: 158px;
-    gap: 12px;
-    padding: 18px;
-  }
-  .v-mode .admin-links .v-art,
-  .v-mode .admin-links .v-graphic {
-    width: 78px;
-    height: 78px;
-    flex-basis: 78px;
-  }
-  .v-mode .admin-links .v-graphic {
-    background: #ffffffb8;
+.v-mode .admin-links .v-pair strong {
+  font-size: clamp(1.06rem, 1.6vw, 1.35rem);
+}
+.v-mode .admin-links .v-tag {
+  margin-left: auto;
+  flex: none;
+}
+.v-mode .v-area .system-links .v-tile {
+  min-height: 82px;
+  background: white;
+  border-color: var(--line);
+}
+.v-mode .system-links .v-art {
+  width: 50px;
+  height: 50px;
+}
+.v-mode .system-links .v-pair strong {
+  font-size: 1.08rem;
+}
+.management-nav .nav-readonly {
+  display: block;
+  font-size: 0.8rem;
+  color: #466460;
+  font-weight: 500;
+}
+@media (max-width: 1000px) {
+  .v-mode .v-area .admin-links,
+  .v-mode .v-area .admin-links.system-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 }
-@media (max-width: 760px) {
-  .v-mode .v-area .admin-links.v-tiles {
-    gap: 12px;
-  }
+@media (max-width: 640px) {
   .v-mode .v-area .admin-links .v-tile {
-    min-height: 155px;
-    padding: 12px 6px;
-    gap: 8px;
     flex-direction: column;
-    flex-wrap: nowrap;
+    min-height: 112px;
+    gap: 6px;
     text-align: center;
-    position: relative;
+    justify-content: center;
+    padding: 12px 6px;
+    border-radius: 16px;
   }
   .v-mode .admin-links .v-art {
-    width: 66px;
-    height: 66px;
-    flex-basis: 66px;
+    width: 52px;
+    height: 52px;
   }
   .v-mode .admin-links .v-tag {
     position: absolute;
-    right: 6px;
-    top: 6px;
+    right: 5px;
+    top: 5px;
+    padding: 3px 6px;
+    font-size: 0.8rem;
+  }
+  .v-mode .admin-links .v-tile:has(.v-tag):lang(en) .v-art {
+    margin-inline-end: clamp(38px, 380px - 100vw, 60px);
   }
   .v-mode .admin-links .v-pair strong {
-    font-size: 1.05rem;
+    font-size: 1rem;
   }
-  .v-mode .admin-links .v-pair span {
-    font-size: 0.84rem;
+  .v-mode .v-area .system-links .v-tile {
+    min-height: 72px;
+    flex-direction: row;
+    text-align: left;
+  }
+  .v-mode .system-links .v-art {
+    width: 36px;
+    height: 36px;
   }
 }
 
@@ -98,7 +127,11 @@
   .v-mode #v-top:has(.management-nav) .v-review {
     margin-top: 18px;
   }
-  .v-mode #v-top:has(.management-nav:not(.hidden)) .family-rail:not(.is-closed) ~ .v-review [data-val='home'],
+  .v-mode
+    #v-top:has(.management-nav:not(.hidden))
+    .family-rail:not(.is-closed)
+    ~ .v-review
+    [data-val='home'],
   .v-mode
     #v-top:has(.family-rail:not(.is-closed) .management-nav)
     + .app-shell
@@ -121,12 +154,19 @@
   .v-mode #v-top .family-rail :is(.staff-nav, .management-nav) button:lang(en) {
     font-size: 0.96rem;
   }
-  .v-mode #v-top .management-nav .v-icon {
-    flex: 0 0 36px;
+  .v-mode #v-top .management-nav button > .v-icon {
+    flex: 0 0 var(--size);
     height: 25px;
   }
-  .v-mode #v-top:has(.family-rail:not(.is-closed) .management-nav)
-    + .app-shell :is(.v-admin-assistants, .v-admin-settings) [data-val='home'] {
+  .management-nav:lang(zh) .nav-readonly {
+    display: inline;
+    margin-left: 0.5em;
+  }
+  .v-mode
+    #v-top:has(.family-rail:not(.is-closed) .management-nav)
+    + .app-shell
+    :is(.v-admin-assistants, .v-admin-settings)
+    [data-val='home'] {
     display: none;
   }
 }

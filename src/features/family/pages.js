@@ -46,10 +46,10 @@ function registerFamily(ui) {
   const topics = (ui.careTopics = [
     ['temperature', 'thermo', '量体温', 'Temperature', 'temperature'],
     ['turning', 'family', '翻身照护', 'Positioning', 'plan'],
-    ['oral', 'heart', '口腔护理', 'Oral care', 'plan'],
-    ['feeding', 'staff', '营养和管路', 'Feeding and tubes', 'help'],
+    ['oral', 'oral', '口腔护理', 'Oral care', 'plan'],
+    ['feeding', 'nutrition', '营养和管路', 'Feeding and tubes', 'help'],
     ['complications', 'inpatient', '并发症', 'Complications', 'help'],
-    ['rehab', 'hand', '康复活动', 'Rehabilitation', 'help'],
+    ['rehab', 'rehab', '康复活动', 'Rehabilitation', 'help'],
   ]);
   ui.careShelf = function shelf() {
     return `<section class="care-shelf"><div class="v-between"><h2>${icon('book')} ${t('照护知识', 'Care topics')}</h2>${btn('book', t('查看全部', 'View all'), go('care-learning'), 'plain')}</div>
@@ -81,9 +81,8 @@ function registerFamily(ui) {
       </div></section>
       ${alertBlock(c)}
       ${banner}
-      <div class="family-today">${checklist(c.patient)}${ui.familyScheduling(c.patient)}</div>
-      ${!unread && open ? `<div class="v-box v-between"><b>${t('还有 ' + open + ' 条求助在处理中', open + ' open requests')}</b>${ui.progressLink()}</div>` : ''}
-      <section class="v-tiles" aria-label="${t('照护服务', 'Care actions')}">
+      <div class="family-today">${checklist(c.patient)}${ui.familyScheduling(c.patient, unread ? 0 : open)}</div>
+      <section class="v-tiles family-actions" aria-label="${t('照护服务', 'Care actions')}">
         ${ui.familyActions
           .map(([route, art, tone]) => {
             const stamp =
