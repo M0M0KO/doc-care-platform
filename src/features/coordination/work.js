@@ -1,6 +1,7 @@
 import { assignTask } from '../staff/ownership.js';
 import { scheduleNextRound } from '../staff/recurrence.js';
 import { validSurvey } from '../volunteer/survey.js';
+import { validAnswers, validCallGuide, linkReviewedAnswers } from '../volunteer/guide.js';
 import { eligible, workTime, followId, validFuture, applyCall } from '../staff/schedule.js';
 
 export const volunteerSample = 'call-xu';
@@ -118,7 +119,7 @@ function authorised(p, who) {
 export function assignedCaller(data, p, who) {
   if (!authorised(p, who) || p.status === 'done') return false;
   const a = data.taskAssignments[followId(p)];
-  return !a?.staffOnly && a?.volunteer?.ref === who.ref;
+  return !a?.staffOnly && (!a?.patientId || a.patientId === p.id) && a?.volunteer?.ref === who.ref;
 }
 
 export function canClaimVolunteerCall(data, p, who) {
@@ -163,7 +164,7 @@ export function recordVolunteerCall(data, p, r, who) {
     return false;
   const a = data.taskAssignments[followId(p)];
   if (!r.callId || !['retry', 'unreachable', 'contacted'].includes(r.result)) return false;
-  if (!validSurvey(r.result, r.survey)) return false;
+  if (!validSurvey(r.result, r.survey) || !validCallGuide(data, p, r, who)) return false;
   if (r.result !== 'contacted' && !validFuture(r.nextContact, r.date)) return false;
   r.review = { status: 'pending', history: [] };
   if (r.result === 'contacted') {
@@ -181,13 +182,21 @@ export function recordVolunteerCall(data, p, r, who) {
   }
   return true;
 }
-export function checkCall(p, r, actor, decision, note, at = workTime(), survey) {
+export function checkCall(p, r, actor, decision, note, at = workTime(), survey, { answers, data } = {}) {
   if (!actor || p?.archivedAt || !p?.records?.includes(r) || !isOpenReview(r)) return false;
   if (!['returned', 'approved', 'resubmit'].includes(decision)) return false;
   if (survey !== undefined && (decision !== 'resubmit' || !validSurvey(r.result, survey))) return false;
+  if (
+    answers !== undefined &&
+    (decision !== 'resubmit' || !validAnswers(r.guide?.prompts, answers) || !answers.some(Boolean))
+  )
+    return false;
+  if (decision !== 'resubmit' && (actor.assigned || actor.ref === r.volunteerRef)) return false;
+  if (r.guide && decision === 'approved' && (!data?.patients?.includes(p) || p.id !== r.patientId))
+    return false;
   if (decision === 'resubmit') {
     if (
-      (!note && !survey) ||
+      (!note && !survey && !answers) ||
       r.review.status !== 'returned' ||
       !volunteerRecord(r, actor) ||
       p.volunteerScope?.[actor.ref] === false ||
@@ -206,7 +215,15 @@ export function checkCall(p, r, actor, decision, note, at = workTime(), survey) 
     }
   }
   r.review.status = decision === 'resubmit' ? 'pending' : decision;
-  r.review.history.push({ at, by: actor.name, status: decision, note, ...(survey && { survey }) });
+  r.review.history.push({
+    at,
+    by: actor.name,
+    status: decision,
+    note,
+    ...(survey && { survey }),
+    ...(answers && { answers }),
+  });
+  if (decision === 'approved' && r.guide) linkReviewedAnswers(data, p, r, at);
   if (decision === 'approved' && r.result === 'contacted' && eligible(p)) scheduleNextRound(p, at);
   return true;
 }

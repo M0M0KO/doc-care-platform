@@ -175,7 +175,7 @@ function registerFamily(ui) {
             !r.detail && r.selections?.length === 1 && r.selections[0] === '测量了体温'
               ? ''
               : ui.noteText(r);
-        return `<article class="v-line daily-history"><div class="v-between"><b>${h([r.date, r.time].filter(Boolean).join(' '))}</b>${temp ? `<span>${pic('thermo')}${h(r.temperature)} °C</span>` : ''}</div>${words ? `<p>${h(words)}</p>` : ''}${ui.observationProgress(r)}</article>`;
+        return `<article class="v-line daily-history" data-note-id="${h(r.id)}"><div class="v-between"><b>${h([r.date, r.time].filter(Boolean).join(' '))}</b>${temp ? `<span>${pic('thermo')}${h(r.temperature)} °C</span>` : ''}</div>${words ? `<p>${h(words)}</p>` : ''}${ui.observationProgress(r)}</article>`;
       })
       .join('');
     legacyHooks.openDialog(

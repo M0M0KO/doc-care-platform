@@ -1,6 +1,6 @@
 import { assessmentTotal } from '../assessments/scoring.js';
 import { assessmentVisit } from '../assessments/visits.js';
-import { timelineStamp, workTime } from '../staff/schedule.js';
+import { eligible, timelineStamp, workTime } from '../staff/schedule.js';
 import { checks, plans, contextFields, dateGap } from './labels.js';
 import { collectionSample } from './samples.js';
 
@@ -193,6 +193,8 @@ function projection(data, patient, visit, register) {
       ...register.rows?.[key],
     };
     row.history = row.history.map((entry) => ({ ...entry }));
+    const assigned = row.task && data.taskAssignments?.[collectionTaskId(visit.id, row)];
+    if (assigned) row.owner = assigned.staffRef;
     return summarize(row, sources, clinical, visit.date);
   });
   const count = (test) => rows.filter(test).length;
@@ -212,6 +214,16 @@ function projection(data, patient, visit, register) {
   };
 }
 
+export function collectionTaskId(visitId, row) {
+  return (
+    'COL-' +
+    visitId +
+    '-' +
+    row.key +
+    '-' +
+    (row.history || []).filter((e) => e.event === 'opened').length
+  );
+}
 export function getCollection(data, patientId, visitId) {
   const pair = match(data, patientId, visitId);
   if (!pair) return null;
@@ -264,6 +276,14 @@ export function saveCollection(data, patientId, visitId, key, patch, actor = '',
   const changes = Object.fromEntries(
     Object.entries(patch).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]),
   );
+  const owner = before.task && data.taskAssignments?.[collectionTaskId(visit.id, before)];
+  if (
+    owner &&
+    (!owner.staffRef ||
+      owner.staffRef !== actor?.ref ||
+      (Object.hasOwn(changes, 'owner') && changes.owner !== owner.staffRef))
+  )
+    return { ok: false, error: 'owner' };
   const row = { ...before, ...changes };
   if (!Object.hasOwn(changes, 'date') && typeof changes.start === 'string' && changes.start)
     row.date = changes.date = changes.start.slice(0, 10);
@@ -309,7 +329,7 @@ export function openCollectionTasks(data) {
   for (const visit of data.imaging.visits) {
     const patientId = visit.patientId;
     const patient = data.patients.find((p) => p.id === patientId);
-    if (!patient || patient.archivedAt) continue;
+    if (!eligible(patient)) continue;
     const saved = patient.collection?.[visit.id]?.rows;
     const demo =
       data.sampleTasksAdded &&

@@ -54,6 +54,7 @@ export function taskDeadline(task, data, now = workTime()) {
     if (clock) waits.push(clock);
   }
 
+  if (task.since) add(task.careKind === 'feedback' ? 'reply' : 'review', task.since);
   const request = task.category === 'service' && data.serviceRequests.find((r) => r.id === task.id);
   if (request && awaitingReply(request)) {
     add('reply', unansweredSince(request));
@@ -75,10 +76,12 @@ export function taskDeadline(task, data, now = workTime()) {
   const late = new Set();
   if (dueBucket(timing?.at, now) === 'late') late.add('call');
   for (const w of waits) if (w.late) late.add(w.kind);
+  if (task.deadline && task.deadline < now.slice(0, 10)) late.add('care');
   return { timing, waits, late, overdue: late.size > 0 };
 }
 
 const names = {
+  care: ['跟进逾期', 'Overdue follow-up actions'],
   call: ['电话逾期', 'Overdue calls'],
   reply: ['求助超时', 'Reply overdue'],
   review: ['审核超时', 'Review overdue'],

@@ -1,3 +1,4 @@
+import { assignTask } from '../staff/ownership.js';
 import { assessmentTotal } from '../assessments/scoring.js';
 import { assessmentVisit, compareAssessments } from '../assessments/visits.js';
 import { eligible, timelineStamp, workTime } from '../staff/schedule.js';
@@ -108,6 +109,8 @@ export function behaviorItems(data, patientId = '') {
   function add(row, id, origin, observedAt, detail) {
     if (!id || !observationState(row) || !detail?.trim()) return;
     const state = row.behaviorReview;
+    const assignment = data.taskAssignments?.['OBS-' + origin + ':' + id];
+    const active = state?.status !== 'reviewed' && assignment;
     list.push({
       key: origin + ':' + id,
       patientId: row.patientId,
@@ -115,8 +118,8 @@ export function behaviorItems(data, patientId = '') {
       detail,
       observedAt,
       loggedAt: row.createdAt || row.date,
-      state: observationState(row),
-      owner: state?.owner || '',
+      state: active ? (assignment.staffRef ? 'accepted' : 'pending') : observationState(row),
+      owner: active ? assignment.staffRef : state?.owner || '',
       revision: state?.history?.length || 0,
       row,
     });
@@ -189,6 +192,8 @@ export function processBehavior(data, member, members, input, at = workTime()) {
   const event = { owner: member.ref, by: member.name, at };
   if (input.action === 'accept') {
     if (assigned) return false;
+    const task = { id: 'OBS-' + item.key, patientId: item.patientId };
+    if (data.taskAssignments && !assignTask(data, task, member, member, at)) return false;
     event.status = 'accepted';
   } else if (input.action === 'complete') {
     if (item.state !== 'accepted' || assigned?.ref !== member.ref) return false;

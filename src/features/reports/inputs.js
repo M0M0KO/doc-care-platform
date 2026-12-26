@@ -23,3 +23,16 @@ export function inReportWindow(record, visit, visits) {
     (['CRS-R', 'SECONDs'].includes(record.type) && record.visitId === visit.id && days > 0 && days <= 6)
   );
 }
+
+// A local change detector, never a signature or an access-control decision. Only
+// include projected report inputs, not UI language, generation time or workflow logs.
+export function inputVersion(input) {
+  const value = JSON.stringify(canonicalReportInput(input));
+  let a = 0x811c9dc5;
+  let b = 5381;
+  for (let i = 0; i < value.length; i++) {
+    a = Math.imul(a ^ value.charCodeAt(i), 16777619);
+    b = Math.imul(b, 33) ^ value.charCodeAt(i);
+  }
+  return [a, b].map((n) => (n >>> 0).toString(16).padStart(8, '0')).join('');
+}

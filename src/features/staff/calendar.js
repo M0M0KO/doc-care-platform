@@ -1,5 +1,6 @@
 import { workTime, taskTiming, scheduledTime } from './schedule.js';
 import { projectedDates } from './recurrence.js';
+import { phaseRows } from '../recovery/phases.js';
 import { staffTasks } from '../../legacy/staff.js';
 import { state } from '../../data/store.js';
 import { currentRoute } from '../../core/navigation.js';
@@ -17,7 +18,7 @@ export function monthEntries(data, tasks, month, now = workTime()) {
   return entries.sort((a, b) => a.at.localeCompare(b.at));
 }
 
-export function createCalendar(ui, scoped) {
+export function createCalendar(ui, scoped, scope = () => 'team') {
   const { h, t, action, btn, tag, handlers } = ui;
   let selected = workTime().slice(0, 10),
     expanded = false;
@@ -35,6 +36,27 @@ export function createCalendar(ui, scoped) {
     const month = selected.slice(0, 7),
       today = workTime().slice(0, 10);
     const entries = monthEntries(state, tasks, month);
+    const actor = ui.signedInStaff(),
+      members = ui.staffMembers(),
+      mode = actor ? scope() : 'team';
+    const stages = phaseRows(state).filter((row) => {
+      if (mode === 'mine') return row.owner === actor?.ref;
+      if (mode === 'unassigned') return !members.some((m) => m.ref === row.owner);
+      return true;
+    });
+    const thisMonth = stages.filter((row) => row.target.startsWith(month));
+    const activeStages = thisMonth.filter((row) => row.target === selected);
+    const dueStages = stages.filter((row) => row.open);
+    const stageItems = (items) =>
+      items
+        .map((row) =>
+          ui.phaseItem(
+            row,
+            state.patients.find((p) => p.id === row.patientId),
+            true,
+          ),
+        )
+        .join('');
     const first = new Date(month + '-01T00:00Z');
     const offset = (first.getUTCDay() + 6) % 7;
     const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
@@ -44,11 +66,13 @@ export function createCalendar(ui, scoped) {
       const key = month + '-' + String(day).padStart(2, '0');
       const matches = entries.filter((e) => e.at.startsWith(key));
       const planned = matches.filter((e) => e.kind !== 'projected').length;
-      const hint = t(
-        `已安排 ${planned}，预计 ${matches.length - planned}`,
-        `${planned} scheduled, ${matches.length - planned} projected`,
-      );
-      return `<button type="button" ${action('calendar-day', key)} aria-label="${key} · ${hint}" aria-pressed="${key === selected}" ${today === key ? 'aria-current="date"' : ''}><span>${day}</span>${matches.length ? `<b class="${planned ? '' : 'projection'}">${matches.length}</b>` : ''}</button>`;
+      const targets = thisMonth.filter((row) => row.target === key).length;
+      const hint =
+        t(
+          `已安排 ${planned}，预计 ${matches.length - planned}`,
+          `${planned} scheduled, ${matches.length - planned} projected`,
+        ) + (targets ? t(`，阶段目标 ${targets}`, `, ${targets} milestones`) : '');
+      return `<button type="button" ${action('calendar-day', key)} aria-label="${key} · ${hint}" aria-pressed="${key === selected}" ${today === key ? 'aria-current="date"' : ''}><span>${day}</span>${targets ? '<i class="phase-dot" aria-hidden="true"></i>' : ''}${matches.length ? `<b class="${planned ? '' : 'projection'}">${matches.length}</b>` : ''}</button>`;
     };
     const rows = active
       .map(({ task, at, kind }) => {
@@ -71,11 +95,14 @@ export function createCalendar(ui, scoped) {
           )}${'<span></span>'.repeat(offset)}${Array.from({ length: days }, (_, i) => dayButton(i + 1)).join('')}</div>
         <p>${t('本月已安排 ' + actual + ' 次，预计 ' + (entries.length - actual) + ' 次。', 'This month · ' + actual + ' scheduled, ' + (entries.length - actual) + ' projected.')}</p>
         <small>${t('数字为当天总次数。虚线表示仅有预计随访，完成本轮后才会生成下一轮任务。', 'Counts include projections. Dashed days have projections only. A new task opens after completion.')}</small>
+        ${thisMonth.length ? `<p><i class="phase-dot" aria-hidden="true"></i> ${t(`本月有 ${thisMonth.length} 个阶段目标，独立于电话次数。`, `${thisMonth.length} milestones this month, separate from scheduled calls.`)}</p>` : ''}
       </div>
       <div class="day-agenda"><h3>${selected} · ${t('北京时间', 'UTC+8')}</h3>
         ${rows || `<p>${t('这一天没有随访安排。', 'No calls scheduled for this day.')}</p>`}
         ${selected >= today && ui.signedInStaff() ? btn('plus', t('安排当天随访', 'Schedule on this day'), action('calendar-add'), 'soft') : ''}
-      </div></div>`;
+        ${activeStages.length ? `<h3>${t('当日阶段目标', 'Milestones for this day')}</h3>${stageItems(activeStages)}` : ''}
+      </div></div>
+      ${dueStages.length ? `<section id="open-phases" class="phase-section"><h3>${t('全部待跟进阶段', 'All open milestones')} · ${dueStages.length}</h3><div class="phase-rows">${stageItems(dueStages)}</div></section>` : ''}`;
   }
   function redraw() {
     const region = document.getElementById('call-month');

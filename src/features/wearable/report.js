@@ -114,7 +114,10 @@ export function wearableReport(data, patientId, visitId, lang = 'zh', now = work
     available: false,
     simulated: true,
     title: t('手环监测', 'Wristband'),
-    summary: t('本次访视没有可用的模拟时段。', 'No simulated intervals for this visit.'),
+    summary: t(
+      '本次访视无对应手环记录。当前设备状态单独展示。',
+      'No timed wristband data for this visit. Current device status is shown separately.',
+    ),
     details: [],
     limitations: [
       t(
@@ -149,6 +152,14 @@ export function wearableReport(data, patientId, visitId, lang = 'zh', now = work
         '访视日尚未结束，请在手环页面查看当日趋势。',
         'Day in progress. See the wristband page for trends.',
       );
+    return out;
+  }
+  if (!samples.some((s) => s.worn) && !matches.some((r) => r.observed > 0)) {
+    out.coverage = samples.length ? 0 : null;
+    out.summary = t(
+      '本次访视无有效佩戴记录。请核对中断时段。',
+      'No observed wear for this visit. Check the interruption log.',
+    );
     return out;
   }
   out.available = true;

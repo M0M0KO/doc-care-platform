@@ -42,8 +42,9 @@ legacyHooks.staffNavHtml = function () {
   return '<a href="#work-today" data-route="work-today"><span class="nav-icon">▦</span>待办<span class="nav-count" id="work-task-count"></span></a><a href="#work-patients" data-route="work-patients"><span class="nav-icon">▤</span>患者</a><a href="#work-reports" data-route="work-reports"><span class="nav-icon">▧</span>报告</a><div class="work-settings-entry"><button class="text-button" data-route="work-settings">系统设置</button></div>';
 };
 
+import { additionalTasks } from '../features/coordination/additional.js';
 function staffTasks() {
-  const tasks = volunteerTasks(state);
+  const tasks = volunteerTasks(state).concat(additionalTasks(state));
   const add = (task) => tasks.push(task);
   for (const alert of activeCareAlerts()) {
     add({

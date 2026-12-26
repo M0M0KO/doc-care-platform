@@ -1,3 +1,4 @@
+import { additionalTasks, linkOwners } from '../features/coordination/additional.js';
 import { onLeave } from '../features/coordination/admin-ops.js';
 import { transferRecurringOwners } from '../features/staff/recurrence.js';
 import { titles } from '../config/routes.js';
@@ -114,6 +115,7 @@ function mountShell(ui, access, navigation, seedRecords) {
   legacyHooks.save = function () {
     if (admin()) return;
     if (ui.signedInStaff()) transferRecurringOwners(state, ui.signedInStaff(), ui.staffMembers());
+    linkOwners(state, ui.staffMembers());
     ui.auditSave();
     const next = staffTasks();
     ui.trackHandled(previousTasks, next);
@@ -157,6 +159,16 @@ function mountShell(ui, access, navigation, seedRecords) {
     }
     if (role && !reviewing()) {
       endReview();
+      if (role === 'staff' || role === 'admin') {
+        // A milestone or review can become due at midnight without a save.
+        // Retain the prior task until the next save verifies its resolution.
+        const rows = additionalTasks(state);
+        linkOwners(state, ui.staffMembers(), rows);
+        if (role === 'staff') {
+          const seen = new Set(previousTasks.map((r) => r.id));
+          for (const row of rows) if (!seen.has(row.id)) previousTasks.push(row);
+        }
+      }
       ui.syncStaffLeaves();
     }
     const away = role === 'staff' && onLeave(state, ui.signedInStaff()?.ref);

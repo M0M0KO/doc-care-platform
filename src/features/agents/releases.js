@@ -24,7 +24,7 @@ export function compose(data, patientId, visitId, lang = 'zh') {
   if (!visit || !patient) return null;
   const history = signedReports(patient, visitId),
     latest = history.at(-1);
-  const rows = individualReports(data, patientId, visitId, lang);
+  const rows = individualReports(data, patientId, visitId, lang, { includeSnapshot: false });
   const ready = rows.filter((x) => x.status === 'ready');
   const changes = contrast(rows, latest?.reports[lang]);
   const current = !!latest && !changes.length;
@@ -62,7 +62,10 @@ export function signReport(data, patientId, visitId, actor, submission) {
     by: actor.ref,
     physician: physician.trim(),
     brief: brief.trim(),
-    reports: { zh: draft.rows, en: individualReports(data, patientId, visitId, 'en') },
+    reports: {
+      zh: draft.rows,
+      en: individualReports(data, patientId, visitId, 'en', { includeSnapshot: false }),
+    },
   };
   (patient.reportReleases ??= []).push(entry);
   return '';

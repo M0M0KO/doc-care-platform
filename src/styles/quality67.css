@@ -1,0 +1,121 @@
+.v-mode #quality67 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.v-mode #quality67 [data-quality-panel] > p {
+  margin: 0.45rem 0 0.8rem;
+  line-height: 1.55;
+}
+.v-mode #quality67 .q67-metric {
+  border-top: 1px solid var(--line);
+}
+.v-mode #quality67 :is(div.q67-metric, .q67-metric > summary) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.88rem 0.25rem;
+  list-style: none;
+}
+.v-mode #quality67 summary::-webkit-details-marker {
+  display: none;
+}
+.v-mode #quality67 summary {
+  color: var(--primary);
+  cursor: pointer;
+}
+.v-mode #quality67 details[open] > summary,
+.v-mode #quality67 summary:hover {
+  background: #f2f9f6;
+}
+.v-mode #quality67 summary::after {
+  content: '';
+  height: 0.52rem;
+  width: 0.52rem;
+  flex-shrink: 0;
+  margin-inline: 0.45rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.v-mode #quality67 details[open] > summary::after {
+  transform: rotate(-135deg);
+}
+.v-mode #quality67 .q67-value {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem 0.82rem;
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+.v-mode #quality67 div.q67-metric > .q67-value {
+  padding-inline-end: 2.5rem;
+}
+.v-mode #quality67 .q67-value strong {
+  font-size: 1.18rem;
+}
+.v-mode #quality67 small {
+  color: var(--muted);
+  line-height: 1.55;
+  display: block;
+}
+.v-mode #quality67 .q67-list {
+  padding: 0 1rem;
+  margin: 0;
+  max-height: 21rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #f7faf9;
+}
+.v-mode #quality67 .q67-list li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.72rem 0;
+  flex-wrap: wrap;
+}
+.v-mode #quality67 .q67-list li + li {
+  border-top: 1px solid var(--line);
+}
+.v-mode #quality67 .q67-stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  gap: 0.5rem;
+  color: var(--muted);
+  text-align: start;
+  font-size: 0.94rem;
+}
+.v-mode #quality67 .q67-stages b {
+  display: block;
+  color: var(--primary);
+}
+.v-mode #quality67 .q67-study .q67-value {
+  width: 72%;
+}
+@media (max-width: 840px) {
+  .v-mode #quality67 :is(div.q67-metric, .q67-metric > summary) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.42rem;
+  }
+  .v-mode #quality67 summary::after {
+    grid-area: 1/2/3/3;
+  }
+  .v-mode #quality67 .q67-value,
+  .v-mode #quality67 div.q67-metric > .q67-value {
+    grid-column: 1;
+    padding: 0;
+    margin: 0;
+    justify-content: flex-start;
+  }
+  .v-mode #quality67 .q67-study .q67-value {
+    width: 100%;
+  }
+  .v-mode #quality67 .q67-stages {
+    grid-template-columns: 1fr 1fr;
+  }
+}

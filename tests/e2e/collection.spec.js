@@ -44,6 +44,7 @@ test('多模态资料按访视隔离，补采进入工作人员待办，关闭�
   await expect(page.locator('#professional-visit')).toHaveValue('VIS-DOC-0001-01');
   await expect(page.locator('#collection-board')).toHaveJSProperty('open', true);
   await edit(page, 'asl');
+  await expect(field(page, 'owner')).toBeDisabled();
   await field(page, 'raw').check();
   await field(page, 'task').uncheck();
   await field(page, 'qc').selectOption('pass');

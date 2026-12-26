@@ -1,3 +1,6 @@
+import { eligible } from '../staff/schedule.js';
+import { releaseKey } from '../staff/care-review-sources.js';
+import { openCareDecisions, sourceKey } from '../staff/care-review.js';
 import { state } from '../../data/store.js';
 import { dialog } from '../../core/dom.js';
 import { compose, contrast, signReport, signedReports, synthesis } from './releases.js';
@@ -55,7 +58,7 @@ export function registerAgents(ui) {
     const versions = signedReports(patient, visit.id);
     const last = versions.at(-1);
     if (!last) return '';
-    return `<section id="agent-family" class="agent-brief"><div class="v-between"><h2>${t('医生给家属的简报', 'Reviewed family brief')}</h2>${tag(title(last.version))}</div>
+    return `<section id="agent-family" class="agent-brief" data-brief-ref="${h(last.visitId + '#' + last.version)}"><div class="v-between"><h2>${t('医生给家属的简报', 'Reviewed family brief')}</h2>${tag(title(last.version))}</div>
     <p>${h(last.brief)}</p><span class="v-muted">${t('模拟审核', 'Demo review')} · ${h(last.physician)} · ${h(last.at.replace('T', ' '))} UTC+8</span>
     ${
       versions.length > 1
@@ -66,7 +69,7 @@ export function registerAgents(ui) {
               .reverse()
               .map(
                 (r) =>
-                  `<article class="v-line"><b>${title(r.version)} · ${h(r.at.replace('T', ' '))}</b><p>${h(r.brief)}</p></article>`,
+                  `<article class="v-line" data-brief-ref="${h(r.visitId + '#' + r.version)}"><b>${title(r.version)} · ${h(r.at.replace('T', ' '))}</b><p>${h(r.brief)}</p></article>`,
               )
               .join(''),
             false,
@@ -85,6 +88,36 @@ export function registerAgents(ui) {
   const canSign = (d) => !d.current && d.ready.length > 0 && ui.signedInStaff() && !d.patient.archivedAt;
   const reviewBtn = () =>
     btn('check', t('医生审核', 'Clinician review'), action('agent-review'), 'solid');
+
+  function careButton(d, release) {
+    if (!release || !ui.signedInStaff() || !eligible(d.patient)) return '';
+    const pending = openCareDecisions(d.patient).find(
+      (row) => sourceKey(row.basis) === releaseKey(release),
+    );
+    return btn(
+      'calendar',
+      pending
+        ? t('继续照护复核', 'Continue care review')
+        : t('依据此版复核照护', 'Review care from this edition'),
+      action('agent-care', release.version) +
+        ` data-patient="${h(d.patient.id)}" data-visit="${h(d.visit.id)}"`,
+      'soft',
+    );
+  }
+  handlers['agent-care'] = (version, button) => {
+    const d = staffContext();
+    if (
+      !d ||
+      !ui.signedInStaff() ||
+      d.patient.id !== button.dataset.patient ||
+      d.visit.id !== button.dataset.visit
+    )
+      return;
+    const release = d.history.find((x) => String(x.version) === version);
+    if (!release) return;
+    if (dialog.open) dialog.close();
+    ui.openCareDecision(d.patient.id, releaseKey(release));
+  };
   ui.agentWorkspace = ({ patient, visit }, expanded = false) => {
     const d = staffContext();
     if (!d || d.visit.id !== visit.id || d.patient.id !== patient.id) return '';
@@ -94,7 +127,7 @@ export function registerAgents(ui) {
       `<div class="agent-card" data-agent="${h(x.key)}"><div class="v-between"><b>${h(x.title)}</b>${tag(status(x), 'quiet')}</div><p class="v-muted">${h(x.summary)}</p>${btn('file', t('单项报告', 'Individual report'), action('agent-open', x.key) + ' aria-label="' + h(x.title + ' · ' + t('单项报告', 'Individual report')) + '"', 'soft')}</div>`;
     return `<details id="agent-workspace" class="v-box agency" ${expanded ? 'open' : ''}><summary class="v-between"><strong>${icon('chart')}${t('多模态智能体', 'Multimodal agents')} · ${ready.length} ${t('项可用', 'available')}</strong><span>${tag(current ? t('已签发', 'Released') : history.length ? t('有更新，待审核', 'Changes to review') : t('模拟草稿', 'Demo draft'), current ? '' : 'warm')}<span class="agent-arrow" aria-hidden="true"></span></span></summary>
     <div class="v-stack"><span class="v-muted">${warning()}</span>${overview(rows)}${changes(d.changes)}
-    <div class="v-row">${ready.length ? btn('file', synthesisName() + ' · ' + title(version), action('agent-open', 'all'), 'soft') : ''}${canSign(d) ? reviewBtn() : ''}</div>
+    <div class="v-row">${ready.length ? btn('file', synthesisName() + ' · ' + title(version), action('agent-open', 'all'), 'soft') : ''}${canSign(d) ? reviewBtn() : ''}${current ? careButton(d, d.latest) : ''}</div>
     <div class="agent-grid">${ready.map(card).join('')}</div>
     ${other.length ? ui.more(t('本次未纳入', 'Not included') + ' (' + other.length + ')', other.map((x) => `<div class="v-line"><b>${h(x.title)} · ${status(x)}</b><p>${h(x.summary)}</p></div>`).join(''), false, 'folder') : ''}
     ${
@@ -139,7 +172,7 @@ export function registerAgents(ui) {
            .join('')
    }
    ${release ? (single ? `<p>${t('随综合报告签发', 'Released with combined report')} · ${h(release.physician)} · ${h(release.at.replace('T', ' '))}</p>` : stamp(release)) : ''}`;
-    return { body, name, d, version };
+    return { body, name, d, version, release };
   }
   let preview = null,
     approval = null;
@@ -154,6 +187,7 @@ export function registerAgents(ui) {
       '',
       ui.signedInStaff()
         ? btn('save', t('下载此报告', 'Download report'), action('agent-download'), 'soft') +
+            (key === 'all' && r.release ? careButton(r.d, r.release) : '') +
             (!v && key === 'all' && canSign(r.d) ? reviewBtn() : '')
         : '',
     );

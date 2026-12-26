@@ -1,4 +1,6 @@
 import { readSurvey } from '../volunteer/survey.js';
+import { guideDetails, readGuide } from '../volunteer/guide-view.js';
+import { guideAnswers, unanswered } from '../volunteer/guide.js';
 import { workTime, scheduledTime } from '../staff/schedule.js';
 import { behaviorFields, guideSummary, observationState } from './review.js';
 
@@ -67,6 +69,8 @@ export function mountCallGuide(form, ui, previous) {
     summary.hidden = !result;
     if (request.checked && !val('behaviorObservation'))
       guide.missing.push(t('行为描述', 'observed behavior'));
+    const missing = reached && readGuide(form, val)?.answers.filter(unanswered).length;
+    if (missing) guide.missing.push(t('本轮重点问题 ' + missing + ' 项', missing + ' call questions'));
     summary.innerHTML = `<b>${t('随访小结预览', 'Call summary preview')}</b>
     <p>${h(guide.summary)}${request.checked ? t(' · 申请复评', ' · Review requested') : ''}</p>${
       guide.missing.length
@@ -109,8 +113,10 @@ export function callReviewTag(row, ui) {
 export function callReviewSummary(row, ui) {
   const { t, h } = ui;
   const guide = guideSummary(row, t);
+  const missing = guideAnswers(row).filter(unanswered).length;
+  if (missing) guide.missing.push(t('本轮重点问题 ' + missing + ' 项', missing + ' call questions'));
   if (!guide.summary) return '';
   return `<div class="guide-box"><b>${t('随访小结', 'Call summary')}</b><p>${h(guide.summary)}</p>
     ${guide.missing.length ? `<small>${t('未确认', 'Unconfirmed')} · ${h(guide.missing.join(t('、', ', ')))}</small>` : ''}
-    ${row.requestReview ? `<p>${callReviewTag(row, ui)} ${h(scheduledTime(row.observedAt))} ${h(row.behaviorObservation)}</p>` : ''}</div>`;
+    ${row.requestReview ? `<p>${callReviewTag(row, ui)} ${h(scheduledTime(row.observedAt))} ${h(row.behaviorObservation)}</p>` : ''}</div>${guideDetails(row, ui)}`;
 }

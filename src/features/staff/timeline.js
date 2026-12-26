@@ -30,11 +30,13 @@ export function createTimeline(ui) {
   function card(row) {
     const { group, stamp, meta, body, link } = row;
     const cta =
-      link?.action === 'scale-detail'
-        ? t('查看评估', 'Assessment')
-        : link?.action === 'service'
-          ? t('查看求助', 'Request')
-          : t('查看报告', 'View report');
+      link?.action === 'timeline-source'
+        ? t('查看采集项', 'View collection')
+        : link?.action === 'scale-detail'
+          ? t('查看评估', 'Assessment')
+          : link?.action === 'service'
+            ? t('查看求助', 'Request')
+            : t('查看报告', 'View report');
     return `<article class="event-row event-${group}" data-event="${group}">
       <div class="event-icon">${icon(kinds[group][2], 19)}</div>
       <div class="event-copy">

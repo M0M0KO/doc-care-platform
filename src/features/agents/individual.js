@@ -4,7 +4,7 @@ import { assessmentTotal, CRS_R_FIELDS } from '../assessments/scoring.js';
 import { assessmentWhen, compareAssessments } from '../assessments/visits.js';
 import { collectionName, categories, contextFields, offsetLabel } from '../collection/labels.js';
 import { getCollection } from '../collection/model.js';
-import { canonicalReportInput, inReportWindow } from '../reports/inputs.js';
+import { inputVersion, inReportWindow } from '../reports/inputs.js';
 import { clinicalValue, sampleExcerpt, simulatedScan } from './samples.js';
 
 const series = [
@@ -55,19 +55,6 @@ const text = (s) => (typeof s === 'string' || typeof s === 'number' ? String(s).
 const unique = (values) => [...new Set(values.filter(Boolean))];
 const sourceId = (id) => (/^[a-z0-9_-]{1,64}$/i.test(text(id)) ? ' · ' + id : '');
 const dayTime = (s) => s.replace('T', ' ');
-
-// A local change detector, never a signature or an access-control decision. Only
-// include projected report inputs, not UI language, generation time or workflow logs.
-function version(input) {
-  const value = JSON.stringify(canonicalReportInput(input));
-  let a = 0x811c9dc5;
-  let b = 5381;
-  for (let i = 0; i < value.length; i++) {
-    a = Math.imul(a ^ value.charCodeAt(i), 16777619);
-    b = Math.imul(b, 33) ^ value.charCodeAt(i);
-  }
-  return [a, b].map((n) => (n >>> 0).toString(16).padStart(8, '0')).join('');
-}
 
 function blank(key, t) {
   const title = key === 'wear' ? t('手环佩戴', 'Wristband') : collectionName(key, t);
@@ -192,8 +179,10 @@ function deviceReport(out, data, patient, t) {
     out.summary = t('尚无手环记录。', 'No wristband record.');
     return null;
   }
-  out.status = 'ready';
-  out.mode = 'sample';
+  // A current snapshot is available to device views only. It is never evidence
+  // of wear at an earlier visit or a reason to release a clinical summary.
+  out.status = 'missing';
+  out.mode = 'snapshot';
   out.sources.push(t('演示设备快照', 'Demo device snapshot') + sourceId(device.id));
   const connected =
     device.online === true
@@ -207,7 +196,8 @@ function deviceReport(out, data, patient, t) {
       : w.contact === 'removed'
         ? t('已摘下', 'Removed')
         : t('佩戴状态未知', 'Wear status unknown');
-  out.summary = connected + ' · ' + contact;
+  out.summary =
+    t('无访视时段，当前设备', 'No visit coverage. Current device') + ' · ' + connected + ' · ' + contact;
   const minutes = (n) => (Number.isInteger(n) && n >= 0 ? n : null);
   const removed = minutes(w.removedMinutes);
   const worn =
@@ -382,7 +372,13 @@ function material(out, row, view, assets, familyOnly, t) {
   return { register, clinical, records, excluded: row.sources.length - records.length };
 }
 
-export function individualReports(data, patientId, visitId, lang = 'zh') {
+export function individualReports(
+  data,
+  patientId,
+  visitId,
+  lang = 'zh',
+  { includeSnapshot = true } = {},
+) {
   const view = getCollection(data, patientId, visitId);
   if (!view) return [];
   const t = (cn, en) => (lang === 'en' ? en : cn);
@@ -414,7 +410,8 @@ export function individualReports(data, patientId, visitId, lang = 'zh') {
       } else if (report.conflict) {
         out.status = 'pending';
         out.summary = report.summary;
-      } else inputs = deviceReport(out, data, patient, t);
+      } else if (includeSnapshot) inputs = deviceReport(out, data, patient, t);
+      else out.summary = report.summary;
     } else if (row.qc === 'fail') {
       out.status = 'failed';
       out.summary = t('本项质控未通过，未采用结果。', 'Quality check failed. Findings withheld.');
@@ -451,7 +448,15 @@ export function individualReports(data, patientId, visitId, lang = 'zh') {
         inputs.preset = simulatedScan[row.key];
       }
     }
-    const versionKey = version([patientId, visitId, visit.date, out.key, out.status, out.mode, inputs]);
+    const versionKey = inputVersion([
+      patientId,
+      visitId,
+      visit.date,
+      out.key,
+      out.status,
+      out.mode,
+      inputs,
+    ]);
     return { ...out, versionKey };
   });
 }

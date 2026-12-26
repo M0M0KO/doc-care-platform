@@ -2,6 +2,7 @@ import { state } from '../../data/store.js';
 import { staffTasks } from '../../legacy/staff.js';
 import { workloadCsv, memberHeaders, indicators } from './quality.js';
 import { metrics } from './statistics.js';
+import { qualityDashboard } from './quality67-view.js';
 import { currentRoute } from '../../core/navigation.js';
 
 export function registerStats(ui) {
@@ -107,7 +108,8 @@ export function registerStats(ui) {
   register('admin-stats', () =>
     adminActor()
       ? intro('admin-stats', 'chart') +
-        `<section class="v-box v-stack" id="work-stats">${contents()}</section>`
+        `<section class="v-box v-stack" id="work-stats">${contents()}</section>` +
+        qualityDashboard(ui)
       : '',
   );
 }

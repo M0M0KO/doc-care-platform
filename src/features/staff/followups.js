@@ -1,4 +1,5 @@
 import { dialog } from '../../core/dom.js';
+import { recordRef } from '../../core/records.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { state } from '../../data/store.js';
 import {
@@ -288,6 +289,8 @@ export function registerFollowups(ui, { ownerOf, trackHandled }) {
           ? '已约好回拨'
           : '已联系，资料待补充';
     const record = {
+      callId: recordRef(),
+      patientId: p.id,
       date: workTime(),
       operator: actor.name,
       staffRef: actor.ref,
@@ -316,6 +319,7 @@ export function registerFollowups(ui, { ownerOf, trackHandled }) {
         ? t('已保存，下次联系 · ', 'Saved · Next contact ') + scheduledTime(p.followUp.at)
         : t('随访已完成', 'Follow-up completed'),
     );
+    if (done) ui.offerPhaseReview?.(p, record);
   };
 
   function scheduleSummary(p) {

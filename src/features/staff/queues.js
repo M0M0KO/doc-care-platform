@@ -1,3 +1,6 @@
+import { guideFeedback } from '../volunteer/guide.js';
+import { extraTitle, extraDetail, resolvedDetail } from '../coordination/additional.js';
+import { behaviorItems } from '../guidance/review.js';
 import { activeDevices } from '../watch/alerts.js';
 import { assessmentWhen } from '../assessments/visits.js';
 import { createCalendar } from './calendar.js';
@@ -44,10 +47,18 @@ export function registerQueues(ui) {
   const { team, ownerTag, ownerOf, assignmentPanel } = createTeam(ui, view);
   const groups = {
     contact: ['打电话', 'Calls', 'call', 'butter'],
-    review: ['核对资料', 'Review', 'folder', 'mint'],
+    review: ['核对与跟进', 'Review & follow-up', 'folder', 'mint'],
     service: ['家属求助', 'Requests', 'family', 'peach'],
   };
   function taskModel(task) {
+    if (task.careKind)
+      return {
+        title: extraTitle(task.careKind, t),
+        why: extraDetail(task, t),
+        do: 'care-task',
+        id: task.id,
+        art: task.careKind === 'band' ? 'watch' : 'notes',
+      };
     if (task.callId) return ui.reviewModel(task);
     const p = state.patients.find((p) => p.id === task.patientId);
     const alert = state.careAlerts.find((a) => a.id === task.id);
@@ -193,6 +204,29 @@ export function registerQueues(ui) {
       const alert = state.careAlerts.find((a) => a.id === id && a.status === 'closed');
       const patient = state.patients.find((p) => p.id === patientId);
       if (patient?.archivedAt) continue;
+      if (
+        task.careKind &&
+        ui.signedInStaff() &&
+        patient &&
+        !['death-reported', 'deceased-verified'].includes(patient.vitalStatus)
+      ) {
+        if (state.handledTasks?.some((r) => r.id === id)) continue;
+        const note = resolvedDetail(state, patient, task);
+        if (note === undefined) continue;
+        const actor = ui.signedInStaff();
+        (state.handledTasks ??= []).unshift({
+          id,
+          patientId,
+          category,
+          careKind: task.careKind,
+          at: companionNow(),
+          actedBy: actor.ref,
+          operator: actor.name,
+          owner: state.taskAssignments[id]?.operator || '',
+          note,
+        });
+        continue;
+      }
       const reviewed =
         task.callId &&
         patient?.records.find((r) => r.callId === task.callId && r.review?.status === 'approved');
@@ -235,6 +269,7 @@ export function registerQueues(ui) {
     }
   }
   function doneModel(r) {
+    if (r.careKind) return { title: extraTitle(r.careKind, t), detail: r.note };
     const title = r.volunteerReview
       ? t('已审核志愿者随访', 'Volunteer call approved')
       : r.topic
@@ -278,7 +313,10 @@ export function registerQueues(ui) {
                   )
                   .join('') +
                 r.replies
-                  .map((x) => `<p>${h(x.date)} · ${h(label(x.status))}</p><p>${h(x.notes)}</p>`)
+                  .map(
+                    (x) =>
+                      `<p>${h(x.date)} · ${h(label(x.status))}</p><p>${h(x.notes)}</p>${guideFeedback(x, t) ? `<small>${h(guideFeedback(x, t))}</small>` : ''}`,
+                  )
                   .join(''),
               false,
               'chat',
@@ -317,7 +355,7 @@ export function registerQueues(ui) {
       clocks.set(task.id, clock);
       if (route === 'work-calls') return task.category === 'contact' || !!task.callId;
       if (route === 'work-requests') return task.category === 'service';
-      if (route === 'work-watch') return alerts.has(task.id);
+      if (route === 'work-watch') return alerts.has(task.id) || task.careKind === 'band';
       // A future call can already have a handover that needs attention.
       if (dueBucket(clock.timing?.at, now) !== 'later' || clock.overdue) return true;
       upcoming.push(task);
@@ -327,7 +365,8 @@ export function registerQueues(ui) {
       const clock = clocks.get(task.id),
         at = clock.timing?.at;
       if (task.priority === 0 && (!at || at <= now)) return '0' + (at || '');
-      if (clock.overdue) return '1' + (clock.waits.find((w) => w.late)?.since || at);
+      if (clock.overdue)
+        return '1' + (clock.waits.find((w) => w.late)?.since || task.deadline || at || '');
       if (!at) return '4';
       const key = dueBucket(at, now);
       return (key === 'later' ? '5' : at.length === 10 ? '3' : '2') + at;
@@ -524,7 +563,11 @@ export function registerQueues(ui) {
   document.addEventListener('visibilitychange', refreshTimes);
   window.addEventListener('focus', refreshTimes);
 
-  const calendar = createCalendar(ui, () => queue('work-calls').rows);
+  const calendar = createCalendar(
+    ui,
+    () => queue('work-calls').rows,
+    () => view('work-calls').scope,
+  );
   function renderQueue(route) {
     lastMinute = workTime();
     const { filter, query, size } = view(route);
@@ -666,13 +709,50 @@ export function registerQueues(ui) {
     Object.assign(view(currentRoute()), { size: +e.target.value, page: 1 });
     updateTasks();
   });
+  handlers['care-task'] = (id) => {
+    if (!ui.signedInStaff()) return;
+    const task = staffTasks().find((r) => r.careKind && r.id === id);
+    if (!task) return;
+    if (dialog.open) dialog.close();
+    const { careKind, ref, patientId, visitId } = task;
+    if (careKind === 'collection')
+      return handlers['collection-open'](ref, { dataset: { patient: patientId, visit: visitId } });
+    if (careKind === 'band') return ui.openBandCheck(ref);
+    if (careKind === 'phase') return handlers['phase-open'](ref);
+    const opened = () => {
+      if (
+        state.staffWorkspace.patientId !== patientId ||
+        currentRoute() !== 'work-patient' ||
+        !ui.signedInStaff()
+      )
+        return;
+      if (careKind === 'synthesis') return ui.revealInsights();
+      if (careKind === 'feedback') return handlers['care-review'](ref);
+      if (careKind === 'care') return handlers['care-decision'](ref);
+      const item = behaviorItems(state, patientId).find((r) => r.key === ref);
+      const section = document.getElementById('behavior-queue');
+      if (section) {
+        section.open = true;
+        section.scrollIntoView({ block: 'start' });
+      }
+      if (item?.owner === ui.signedInStaff().ref)
+        handlers['behavior-process'](ref, {
+          dataset: { patient: patientId, version: String(item.revision) },
+        });
+    };
+    const same = currentRoute() === 'work-patient';
+    if (!same) window.addEventListener('hashchange', opened, { once: true });
+    handlers.patient(patientId);
+    if (same) opened();
+  };
   handlers.task = (id) => {
     if (!staff()) return;
     const task = staffTasks().find((x) => x.id === id);
     if (!task) return;
     const m = taskModel(task);
-    const title =
-      task.category === 'contact'
+    const title = task.careKind
+      ? t('查看并处理', 'Review and act')
+      : task.category === 'contact'
         ? t('记通话结果', 'Log call')
         : task.category === 'review'
           ? t('开始核对', 'Review')

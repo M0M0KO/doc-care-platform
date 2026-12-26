@@ -8,6 +8,7 @@
 .v-mode .vol-return-note p {
   white-space: pre-wrap;
 }
+.v-mode .vol-prompts,
 .v-mode .vol-survey {
   min-width: 0;
   margin: 0;
@@ -15,9 +16,46 @@
   border: 1px solid #c5dbd2;
   border-radius: 16px;
 }
+.v-mode .vol-prompts legend,
 .v-mode .vol-survey legend {
   padding: 0 6px;
   font-weight: 650;
+}
+.v-mode .vol-call-focus,
+.v-mode .vol-prompts,
+.v-mode .vol-guide-answers {
+  background: #eff8f4;
+  overflow-wrap: anywhere;
+}
+.v-mode .vol-call-focus,
+.v-mode .vol-guide-answers {
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+.v-mode .vol-prompts:not([hidden]),
+.v-mode .vol-guide-answers dl {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.v-mode .vol-guide-answers dl,
+.v-mode .vol-guide-answers dd {
+  margin: 6px 0 0;
+}
+.v-mode .vol-guide-answers dd {
+  font-weight: 650;
+}
+.v-mode .vol-call-focus summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.v-mode .vol-call-focus ul {
+  margin: 8px 0 0;
+  padding-inline-start: 20px;
+}
+.v-mode .vol-prompts select {
+  width: 100%;
+  min-width: 0;
 }
 .v-mode .vol-questions,
 .v-mode .vol-answers {

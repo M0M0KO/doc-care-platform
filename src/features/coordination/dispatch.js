@@ -10,7 +10,9 @@ import { waitLines, taskDeadline } from './overdue.js';
 import { requestTitle } from './requests.js';
 import { applyLeaves, onLeave, stopLeave } from './admin-ops.js';
 
+import { extraTitle } from './additional.js';
 export function taskName(task, ui) {
+  if (task.careKind) return extraTitle(task.careKind, ui.t);
   const { t } = ui;
   if (task.callId) return t('审核志愿者随访', 'Review a volunteer call');
   if (task.category === 'service') {

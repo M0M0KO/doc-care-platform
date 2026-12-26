@@ -173,6 +173,28 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+.v-mode .wb-check-list {
+  border-radius: 16px;
+  padding: 4px 16px 8px;
+  background: #fff6e4;
+}
+.v-mode .wb-check-info,
+.v-mode .wb-result {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.v-mode .wb-check-info {
+  flex: 1 1 300px;
+  display: grid;
+  gap: 5px;
+}
+.v-mode .wb-result details {
+  margin-top: 6px;
+}
+.v-mode .wb-result p {
+  white-space: pre-wrap;
+}
 .v-mode #wearable-date {
   width: auto;
   min-height: 44px;

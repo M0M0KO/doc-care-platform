@@ -1,7 +1,7 @@
 import { state } from '../../data/store.js';
 import { currentRoute } from '../../core/navigation.js';
 import { CareCloud } from '../../services/demo-cloud.js';
-import { getCollection, saveCollection } from './model.js';
+import { collectionTaskId, getCollection, saveCollection } from './model.js';
 import { collectionName, categories, checks, plans, contextFields, dateGap } from './labels.js';
 import { workTime, scheduledTime } from '../staff/schedule.js';
 import { onLeave } from '../coordination/admin-ops.js';
@@ -10,7 +10,12 @@ const workPage = () => ['work-records', 'work-patient'].includes(currentRoute())
 export function registerCollectionEditor(ui, showBoard) {
   const { h, t, input, field, tick, area, opt, handlers, forms, error, modal, tag, more, staffMembers } =
     ui;
+  let snapshot;
   const errors = {
+    owner: [
+      '请由当前负责人办理补采。需要换人时，请先在待办中交接或由管理员改派。',
+      'Only the current owner can update this request. Use a handover or admin reassignment to change owners.',
+    ],
     visit: ['本次访视已变动，请重新选择。', 'Select this visit again.'],
     field: ['请核对填写的内容与选项。', 'Check the fields and choices.'],
     date: ['请核对采集日期。', 'Check the collection date.'],
@@ -108,7 +113,8 @@ export function registerCollectionEditor(ui, showBoard) {
     const model = getCollection(state, c.patient.id, c.visit.id);
     const row = model?.rows.find((r) => r.key === key);
     if (!row) return;
-    const readonly = ui.admin();
+    const locked = row.task && row.owner !== ui.signedInStaff()?.ref;
+    const readonly = ui.admin() || locked;
     const sample = row.sample ? tag(t('示例', 'Sample'), 'quiet') : '';
     const owner = staffMembers().find((m) => m.ref === row.owner);
     const assignees = staffMembers().filter(
@@ -143,11 +149,16 @@ export function registerCollectionEditor(ui, showBoard) {
         <div class="cc-fields" data-cc-owner ${row.task ? '' : 'hidden'}>
         ${field(t('负责人', 'Owner'), `<select name="owner">${opt('', t('选择工作人员', 'Select staff'))}${assignees.map((m) => opt(m.ref, m.name, owner?.ref || (!row.task && ui.signedInStaff()?.ref))).join('')}</select>`)}
         ${field(t('完成期限', 'Due date'), input('due', row.due, 'type="date"'))}</div></fieldset>
+      ${row.task && !ui.admin() ? `<small>${t(...errors.owner)}</small>` : ''}
       ${history(row)}
       </form>`;
     modal(collectionName(key, t), body, readonly ? '' : 'collection-editor', t('保存', 'Save'));
     const form = document.getElementById('collection-editor');
+    snapshot = readonly
+      ? null
+      : { form, taskId: row.task ? collectionTaskId(c.visit.id, row) : '', owner: row.owner };
     const fields = form.elements;
+    fields.owner.disabled = row.task;
     function taskFields() {
       const show = fields.task.checked;
       form.querySelector('[data-cc-owner]').hidden = !show;
@@ -170,13 +181,22 @@ export function registerCollectionEditor(ui, showBoard) {
     if (!actor || c?.patient.id !== patient || c.visit.id !== visit) return error(t(...errors.visit));
     if (!CareCloud.callsReady) return error(t('请先核对同步状态。', 'Check sync status first.'));
     const row = getCollection(state, patient, visit)?.rows.find((item) => item.key === key);
-    if (!row) return;
+    if (
+      !row ||
+      snapshot?.form !== form ||
+      (row.task
+        ? row.owner !== actor.ref ||
+          snapshot.owner !== row.owner ||
+          snapshot.taskId !== collectionTaskId(visit, row)
+        : snapshot.taskId)
+    )
+      return error(t(...errors.owner));
     const patch = Object.fromEntries(
       ['date', 'plan', 'plannedAt', 'start', 'end', 'qc', 'reason', 'note'].map((k) => [k, value(k)]),
     );
     patch.task = d.has('task');
     if (patch.task) {
-      patch.owner = value('owner');
+      patch.owner = row.task ? row.owner : value('owner');
       patch.due = value('due');
       if (
         !staffMembers().some((m) => m.ref === patch.owner) ||
@@ -190,6 +210,7 @@ export function registerCollectionEditor(ui, showBoard) {
       for (const [k] of categories) if (!row.locked?.[k]) patch[k] = d.has(k);
     const result = saveCollection(state, patient, visit, key, patch, actor);
     if (!result.ok) return error(t(...(errors[result.error] || errors.field)));
+    snapshot = null;
     showBoard();
     ui.commitWork(t('已保存采集记录', 'Collection saved'));
   };

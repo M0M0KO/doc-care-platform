@@ -16,6 +16,7 @@ import {
 import { channels, trends, addGap, restoreGap, gapTypes } from './stream.js';
 import { alignmentText, alignVisit, validLink, names } from './report.js';
 import { gapNames, renderSignals } from './plots.js';
+import { registerBandChecks } from './check-view.js';
 export { wearableReport } from './report.js';
 
 const ops = {
@@ -58,6 +59,7 @@ export function registerWearable(ui) {
     return p && (staff() || ui.admin() || p.id === ui.familyId()) ? p : null;
   };
   const actor = () => staff() && !ui.admin() && ui.signedInStaff();
+  const checks = registerBandChecks(ui, patient, updated);
   const visits = (p) => state.imaging.visits.filter((v) => v.patientId === p.id);
   const view = (title, val, selected) =>
     btn(
@@ -196,6 +198,24 @@ export function registerWearable(ui) {
 
   function devicePanel(p, eq) {
     const active = activeBinding(eq);
+    const device = active && state.devices.find((d) => d.id === active.deviceId && d.patientId === p.id);
+    const snapshot = device
+      ? [
+          device.online === true
+            ? t('已连接', 'Online')
+            : device.online === false
+              ? t('未连接', 'Offline')
+              : '',
+          Number.isFinite(device.battery) ? t('电量', 'Battery') + ' ' + device.battery + '%' : '',
+          device.wear?.contact === 'removed'
+            ? t('已摘下', 'Removed')
+            : device.wear?.contact === 'on'
+              ? t('佩戴中', 'Worn')
+              : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : '';
     const options = active ? ['replace', 'return'] : eq.reserved ? ['issue', 'cancel'] : ['bind'];
     const currentId = active?.deviceId || eq.reserved;
     const stateLabel = active
@@ -220,6 +240,7 @@ export function registerWearable(ui) {
               .join('')
           : ''
       }</div></div>
+      ${snapshot ? `<small class="wb-snapshot">${t('当前设备快照', 'Current device snapshot')} · ${h(snapshot)} · ${t('不计入访视覆盖率', 'Excluded from visit coverage')}</small>` : ''}
       ${
         staff() && (eq.history.length || eq.assignments.length)
           ? `<details class="wb-devices"><summary>${t('设备流转记录', 'Device history')}</summary>
@@ -274,7 +295,8 @@ export function registerWearable(ui) {
           ) => `<div class="wb-row"><div>${tag(t(...gapNames[e.receivedAt ? 'restored' : e.kind]), e.receivedAt ? '' : 'quiet')} ${h(e.deviceId)}
         <small>${h(scheduledTime(e.start))} – ${h(e.start.slice(0, 10) === e.end.slice(0, 10) ? (e.end > workTime() ? t('至今', 'ongoing') : e.end.slice(11)) : scheduledTime(e.end))}</small>
         ${e.receivedAt ? `<small>${t('补传时间', 'Received')} · ${h(scheduledTime(e.receivedAt))}</small>` : ''}</div>
-        ${e.kind === 'offline' && !e.receivedAt && actor() && eligible(p) && e.end <= workTime() ? btn('', t('模拟补传', 'Simulate upload'), action('wearable-sync', e.id) + ` data-day="${h(e.day)}"`, 'soft') : ''}</div>`,
+        ${e.kind === 'offline' && !e.receivedAt && actor() && eligible(p) && e.end <= workTime() ? btn('', t('模拟补传', 'Simulate upload'), action('wearable-sync', e.id) + ` data-day="${h(e.day)}"`, 'soft') : ''}
+        ${checks.controls(p, e)}</div>`,
         )
         .join('')}
       ${visibleEvents.length < series.events.length ? view(t('显示更多', 'Show more'), 'more') : ''}
@@ -323,7 +345,7 @@ export function registerWearable(ui) {
       ${
         conflict
           ? `<p>${t('请工作人员核对患者和设备编号。', 'Ask staff to check the device assignment.')}</p>`
-          : `${devicePanel(p, eq)}
+          : `${devicePanel(p, eq)}${checks.panel(p)}
       ${
         eq.assignments.length && series
           ? `<div class="v-between"><div class="v-row" role="group" aria-label="${t('趋势范围', 'Trend period')}">

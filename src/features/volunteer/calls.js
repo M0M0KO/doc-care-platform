@@ -30,6 +30,8 @@ import { CareCloud } from '../../services/demo-cloud.js';
 import { pic } from '../../ui/illustrations.js';
 import { mountCallGuide, callReviewFields, callReviewTag } from '../guidance/review-call.js';
 import { readSurvey, showQuestions, surveyDetails, surveyForm, validSurvey } from './survey.js';
+import { callPrompts, guideQuestion, unanswered } from './guide.js';
+import { guideDetails, mountQuestions, readGuide } from './guide-view.js';
 
 export function createCalls(ui) {
   const {
@@ -60,7 +62,10 @@ export function createCalls(ui) {
       ? { ...volunteerProfile(currentIssued()), id: currentIssued().id }
       : null;
   const patient = (id) => state.patients.find((p) => p.id === id);
-  const allowed = (p) => eligible(p) && !p.archivedAt && identity()?.assigned.includes(p.id);
+  const allowed = (p) => {
+    const who = identity();
+    return eligible(p) && who?.assigned.includes(p.id) && p.volunteerScope?.[who.ref] !== false;
+  };
   const canCall = (id, callId = '') => {
     const p = patient(id);
     if (!allowed(p)) return false;
@@ -127,15 +132,15 @@ export function createCalls(ui) {
           ? t('请补充', 'More details needed')
           : t('待审核', 'Awaiting review');
     return `<div class="vol-entry v-stack"><div class="v-between"><strong>${h(scheduledTime(r.date))} · ${resultLabel(r)}</strong>${review ? tag(reviewTag, review === 'approved' ? '' : 'warm') : ''}</div>
-  ${surveyDetails(r, ui)}${callReviewTag(r, ui)}
+  ${surveyDetails(r, ui)}${guideDetails(r, ui)}${callReviewTag(r, ui)}
   ${r.notes ? `<p>${h(r.notes)}</p>` : ''}
   ${r.nextContact ? `<p>${r.result === 'unreachable' ? t('内部重试', 'Internal retry') : t('约好回拨', 'Agreed callback')} · ${h(scheduledTime(r.nextContact))}</p>` : ''}
   ${question ? `<div class="v-row">${tag(t('转交进度', 'Referral') + ' · ' + transfer)}${h(r.question || '')}</div>` : ''}
   ${(r.review?.history || [])
-    .filter((x) => ['returned', 'resubmit'].includes(x.status) && (x.note || x.survey))
+    .filter((x) => ['returned', 'resubmit'].includes(x.status) && (x.note || x.survey || x.answers))
     .map(
       (x) =>
-        `<div><p>${x.status === 'returned' ? t('补充要求', 'Please clarify') : t('我的补充', 'My update')} · ${h(scheduledTime(x.at))}${x.note ? ' · ' + h(x.note) : ''}</p>${x.survey ? surveyDetails(r, ui, x.survey) : ''}</div>`,
+        `<div><p>${x.status === 'returned' ? t('补充要求', 'Please clarify') : t('我的补充', 'My update')} · ${h(scheduledTime(x.at))}${x.note ? ' · ' + h(x.note) : ''}</p>${x.survey ? surveyDetails(r, ui, x.survey) : ''}${x.answers ? guideDetails(r, ui, x.answers) : ''}</div>`,
     )
     .join('')}
   ${returned && canCall(p.id, r.callId) ? `<div>${btn('edit', t('补充并重交', 'Add details'), callAction('vol-note', p.id) + ` data-call="${h(r.callId)}"`, 'soft')}</div>` : ''}</div>`;
@@ -176,6 +181,7 @@ export function createCalls(ui) {
           ? t('预约回拨（家属可见）', 'Agreed callback (visible to family)')
           : t('计划随访', 'Follow-up');
     const records = mine.filter((r, i) => i === 0 || r.review?.status === 'returned');
+    const prompts = active ? callPrompts(state, p, who) : [];
     const buttons = claim
       ? btn('person', t('认领本轮', 'Claim this round'), callAction('vol-claim', p.id), 'solid')
       : active
@@ -190,6 +196,12 @@ export function createCalls(ui) {
      <div class="v-between"><div class="v-stack"><div class="v-row"><h2>${h(p.id)}</h2>${tag(status, active && when === 'late' ? 'warm' : '')}</div>
      ${active && at ? `<p>${timing} · ${h(scheduledTime(at))} ${at.length > 10 ? t('（北京时间）', '(UTC+8)') : ''}</p>` : ''}</div>
      ${buttons}</div>
+     ${
+       prompts.length
+         ? `<details class="vol-call-focus"><summary>${t('本轮重点问题', 'Questions for this call')} · ${prompts.length}</summary>
+       <ul>${prompts.map((q) => `<li>${h(guideQuestion(q, t))}</li>`).join('')}</ul></details>`
+         : ''
+     }
      ${records.map((r) => item(p, r)).join('')}</article>`;
   }
   function volunteerView() {
@@ -327,8 +339,15 @@ export function createCalls(ui) {
       'vol-note',
       r ? t('重新提交', 'Resubmit') : t('提交记录', 'Submit call'),
     );
-    showQuestions(dialog.querySelector('#vol-note'), r ? r.result : transfer ? 'transfer' : '');
-    mountCallGuide(dialog.querySelector('#vol-note'), ui, calls(patient(id))[0]);
+    const form = dialog.querySelector('#vol-note');
+    showQuestions(form, r ? r.result : transfer ? 'transfer' : '');
+    mountQuestions(
+      form,
+      ui,
+      r ? r.guide?.prompts || [] : callPrompts(state, patient(id), identity()),
+      r,
+    );
+    mountCallGuide(form, ui, calls(patient(id))[0]);
   }
   handlers['vol-note'] = (id, b) => note(id, b?.dataset.call);
   handlers['vol-transfer'] = (id) => note(id, '', true);
@@ -361,7 +380,13 @@ export function createCalls(ui) {
     if (callId) {
       const row = calls(p).find((r) => r.callId === callId);
       const updates = readSurvey(row.result, val);
-      if (!checkCall(p, row, who, 'resubmit', val('addition').slice(0, 1000), workTime(), updates))
+      const patch = readGuide(form, val)?.answers;
+      const answers = patch?.some(Boolean) ? patch : undefined;
+      if (
+        !checkCall(p, row, who, 'resubmit', val('addition').slice(0, 1000), workTime(), updates, {
+          answers,
+        })
+      )
         return error(t('请补充随访表或填写说明。', 'Update the questionnaire or add a clarification.'));
     } else {
       const key = val('result');
@@ -379,11 +404,19 @@ export function createCalls(ui) {
       if (refer && !question)
         return error(t('请输入家属想了解的问题。', 'Enter the question.'), form.elements.question);
       const survey = readSurvey(result, val);
+      const guide = result === 'contacted' ? readGuide(form, val) : undefined;
       const referral = callReviewFields(form, val);
       if (!referral) return error(t('请核对行为描述和时间。', 'Check behavior and time.'));
       if (!validSurvey(result, survey))
         return error(t('请检查随访表选项。', 'Please check the answers.'));
-      if (!survey && !notes && !question && !referral.requestReview && result === 'contacted')
+      if (
+        !survey &&
+        !notes &&
+        !question &&
+        !referral.requestReview &&
+        result === 'contacted' &&
+        !guide?.answers.some((v) => !unanswered(v))
+      )
         return error(
           t('请填写随访表或补充记录。', 'Fill in the questionnaire or add a note.'),
           form.elements.notes,
@@ -395,6 +428,7 @@ export function createCalls(ui) {
         patientId: id,
         result,
         ...(survey && { survey }),
+        ...(guide && { guide }),
         notes,
         date: workTime(),
         nextContact,
@@ -404,7 +438,13 @@ export function createCalls(ui) {
           .filter(Boolean)
           .join(' · '),
       };
-      if (!recordVolunteerCall(state, p, r, who)) return;
+      if (!recordVolunteerCall(state, p, r, who))
+        return error(
+          t(
+            '本轮问题或分工已更新，请重新打开随访表。',
+            'Questions or assignments changed. Reopen the call form.',
+          ),
+        );
       if (refer) {
         const a = state.taskAssignments[r.taskId];
         const req = openQuestion(state, id, '随访转交的问题', question, {

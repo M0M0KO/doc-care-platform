@@ -41,8 +41,11 @@ export function installAccessGuards({
     'task',
     'timeline-filter',
     'timeline-more',
+    'trajectory-view',
     'timeline-reset',
     'timeline-open',
+    'timeline-sign',
+    'timeline-source',
     'journey-group',
     'calendar-day',
     'calendar-month',
@@ -79,7 +82,7 @@ export function installAccessGuards({
     'help-topic',
   ]);
   const browseFields =
-    '.patient-filters select,#wearable-patient,#wearable-visit,#wearable-date,#timeline-search,#timeline-start,#timeline-end,#call-when,#review-section,#task-size,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit';
+    '.patient-filters select,#wearable-patient,#wearable-visit,#wearable-date,#timeline-search,#trajectory-start,#trajectory-end,#timeline-start,#timeline-end,#call-when,#review-section,#task-size,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit';
   function lockView(root) {
     if (!reviewing()) return;
     root.querySelectorAll('input,textarea,select,button').forEach((el) => {
@@ -151,7 +154,7 @@ export function installAccessGuards({
               block();
           } else if (
             !el.closest(
-              '.family-profile summary,#vol-note,[form="vol-note"],#vol-return,[form="vol-return"],[data-action="close-dialog"]',
+              '.family-profile summary,.vol-call-focus > summary,#vol-note,[form="vol-note"],#vol-return,[form="vol-return"],[data-action="close-dialog"]',
             )
           )
             block();
@@ -228,6 +231,15 @@ export function installAccessGuards({
         }
         if (!role || role === 'admin') {
           if (el.closest('.family-profile summary') && admin()) return;
+          if (
+            event === 'click' &&
+            admin() &&
+            !reviewing() &&
+            currentRoute() === 'admin-stats' &&
+            !op &&
+            el.closest('#quality67 details.q67-metric > summary')
+          )
+            return;
           if (admin() && !reviewing() && el.closest('#coord-settings,#admin-search,.coord-inputs'))
             return;
           if (

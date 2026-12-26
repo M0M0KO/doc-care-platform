@@ -1,3 +1,5 @@
+import { getCollection } from '../collection/model.js';
+import { familyUpdates } from './updates.js';
 import { state } from '../../data/store.js';
 import { familyContext } from '../../legacy/portal.js';
 import { legacyHooks } from '../../core/hooks.js';
@@ -8,9 +10,9 @@ import { assessmentTotal } from '../assessments/scoring.js';
 export function familyEvents(data, id, ui) {
   const { t } = ui,
     items = [];
-  function add(category, date, title, text = '') {
+  function add(category, date, title, text = '', key = '') {
     const at = timelineStamp(date);
-    if (at) items.push({ category, at, title, text });
+    if (at) items.push({ category, at, title, text, ...(key && { key }) });
   }
   const mine = (rows) => rows.filter((r) => r.patientId === id);
   for (const row of mine(data.dailyCareRecords))
@@ -42,6 +44,8 @@ export function familyEvents(data, id, ui) {
       add('messages', x.date, t('继续追问', 'Follow-up question'), x.notes);
     for (const x of r.history || []) add('messages', x.date, t('工作人员回复', 'Staff reply'), x.notes);
   }
+  for (const update of familyUpdates(data, id, t))
+    add(update.type, update.at, update.title, update.body, update.key);
   return items.reverse().sort((a, b) => b.at.localeCompare(a.at));
 }
 
@@ -62,10 +66,15 @@ export function registerJourney(ui) {
       .sort((a, b) => a.date.localeCompare(b.date));
   ui.noPlans = () =>
     `<section class="v-box v-stack"><h2>${icon('calendar')}${t('今日照护计划', 'Today’s care plan')}</h2><p class="v-muted">${t('今天还没有登记个人计划。', 'No personal plan recorded for today.')}</p>${btn('edit', t('记录今天的观察', 'Add today’s note'), go('care-note'), 'soft')}</section>`;
-  const missing = (c) =>
-    ['clinical', 'eeg', 'mri', 'pet']
+  const missing = (c) => {
+    const board = getCollection(state, c.patient.id, c.visit.id);
+    return ['clinical', 'eeg', 'mri', 'pet']
+      .filter(
+        (k) => !board?.rows.some((r) => r.key === k && (r.status === 'skipped' || r.status === 'ready')),
+      )
       .filter((x) => !c.sources.some((s) => s.group === x))
       .map(ui.nameOf);
+  };
   ui.familyRecent = (c) => {
     const scores = checked(c),
       gaps = missing(c);
@@ -80,7 +89,7 @@ export function registerJourney(ui) {
       .join('');
     return `<section class="v-box v-stack"><div class="v-between"><h2>${icon('file')}${t('近期变化与复诊准备', 'Recent changes and visit prep')}</h2>${btn('calendar', t('复诊准备', 'Prepare for a visit'), action('family-prepare'), 'soft')}</div>
       ${trends || `<p>${t('还没有可比较的已核对评分。', 'No reviewed scores to compare yet.')}</p>`}
-      <div class="v-between"><p class="v-muted">${gaps.length ? `${h(c.visit.date || '')} ${t('暂未收录', 'Not on file')} · ${h(gaps.join('、'))}。${t('如有相关资料可补充。', 'Add any records you have.')}` : t('本次病历、脑电和影像资料均已收录。', 'The current visit includes clinical, EEG and imaging records.')}</p>
+      <div class="v-between"><p class="v-muted">${gaps.length ? `${h(c.visit.date || '')} ${t('暂未收录', 'Not on file')} · ${h(gaps.join('、'))}。${t('如有相关资料可补充。', 'Add any records you have.')}` : t('本次暂无待补充的资料。', 'No additional records are currently requested.')}</p>
       <div class="v-row">${gaps.length ? btn('plus', t('补资料', 'Add records'), go('my-info'), 'plain') : ''}${btn('file', t('看报告', 'View report'), go('my-report'), 'plain')}</div></div>
       ${btn('time', t('查看照护历程', 'See care history'), action('family-history'), 'plain')}
     </section>`;
@@ -117,7 +126,7 @@ export function registerJourney(ui) {
       .slice(0, limit)
       .map(
         (x) =>
-          `<li><time>${h(scheduledTime(x.at))}</time><div><strong>${h(x.title)}</strong>${x.text ? `<p>${h(x.text)}</p>` : ''}</div></li>`,
+          `<li${x.key ? ` data-history-key="${h(x.key)}"` : ''}><time>${h(scheduledTime(x.at))}</time><div><strong>${h(x.title)}</strong>${x.text ? `<p>${h(x.text)}</p>` : ''}</div></li>`,
       )
       .join('')}</ol>
     ${!items.length ? `<p>${t('还没有这类记录。', 'No entries here yet.')}</p>` : items.length > limit ? btn('', t('查看更多', 'Show more'), action('journey-group', 'more'), 'soft') : ''}
@@ -125,6 +134,22 @@ export function registerJourney(ui) {
   };
   handlers['family-history'] = () => {
     document.getElementById('family-history')?.focus();
+  };
+  // A shared update can predate the five visible rows or the selected filter.
+  ui.historyEntry = (key) => {
+    const c = context();
+    if (!c || ui.role() !== 'family') return;
+    const rows = familyEvents(state, c.patient.id, ui);
+    const index = rows.findIndex((x) => x.key === key);
+    if (index < 0) return;
+    if (filter !== 'all' || index >= limit) {
+      filter = 'all';
+      limit = Math.max(limit, index + 1);
+      legacyHooks.render();
+    }
+    return [...document.querySelectorAll('#family-history [data-history-key]')].find(
+      (el) => el.dataset.historyKey === key,
+    );
   };
   handlers['journey-group'] = (key) => {
     if (!context()) return;

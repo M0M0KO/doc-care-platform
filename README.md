@@ -2,15 +2,23 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-自有域名第 60 版 · 中文 / English · GPT 演示站保留第 52 版
+自有域名第 68 版 · 中文 / English · GPT 演示站保留第 52 版
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
-仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 60 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
+仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 68 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
 
-This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v60. The GPT demo remains on v52.
+This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v68. The GPT demo remains on v52.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+### 第 68 版使用路径 · Release 68
+
+- 工作人员从「今日待办」处理家属反馈、行为复评、补采、手环核实与到期复核。在「患者管理」打开档案，首次复核「照护智能体 · 变化摘要」后，后续变化按患者合并提醒。摘要采用演示规则，报告签发、调整清单、确认阶段结局各自保留独立的人工确认。
+- 在「长期恢复历程」设置基准日与阶段计划，或按日期对照照护、量表、检查、手环覆盖和联系记录。原有患者需按需开启阶段计划。手环缺测可单独提交核实，补传与办结分别记录。
+- 家属在首页查看清单和新消息，点击相关记录回看来源。志愿者认领本人任务后按提纲随访，审核通过后才回填相关事项。管理员可在统计页展开照护、资料质量、手环和分阶段随访的明细。
+
+Staff can review linked tasks and open a patient's care summary. After the first review, subsequent changes are grouped by patient. The rule-based summary keeps report release, care decisions and outcome confirmation separate. Enable milestone windows per patient and compare dated evidence in the recovery view. Backfill and gap resolution are independent. Families can revisit shared updates. Volunteers receive tailored questions for accepted calls, with responses linked after review. Administrators can drill into quality metrics.
 
 工作人员在患者档案下查看「长期恢复历程」并记录阶段结局，家属可看已核对量表的跨访视趋势和明确分享的小结。管理员在「多中心研究」筛选内置模拟访视，查看质控与时间跨度，单次授权后可下载去标识清单。研究设置、队列和授权日志仅保留在当前标签页。
 
@@ -98,6 +106,7 @@ npm run dev
 | 顶栏、侧栏、语音、切换页面 | [src/app/](src/app/)、[src/config/routes.js](src/config/routes.js) |
 | 登录、账号、权限、管理员只读预览 | [src/features/accounts/](src/features/accounts/) |
 | 家属、工作人员、志愿者工作区 | [family/](src/features/family/)、[staff/](src/features/staff/)、[volunteer/](src/features/volunteer/) |
+| 照护变化摘要与人工复核 | [src/features/insights/](src/features/insights/) |
 | 团队分工、交接、随访审核与统计 | [src/features/coordination/](src/features/coordination/) |
 | 资料录入、量表与折线图、报告 | [records/](src/features/records/)、[assessments/](src/features/assessments/)、[reports/](src/features/reports/) |
 | 照护助手、手表提醒、其他工具 | [assistant/](src/features/assistant/)、[watch/](src/features/watch/)、[tools/](src/features/tools/) |

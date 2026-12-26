@@ -67,7 +67,7 @@ export function createChecklist(ui) {
             'plain',
           )
         : '';
-    return `<li class="care-item-row"><div class="care-item-text">
+    return `<li class="care-item-row"${plan ? ` data-plan-ref="${h(plan.id)}"` : ''}><div class="care-item-text">
       <b>${row.done ? icon('ok', 18) : ''}${h(title)}</b>${detail ? `<small>${h(detail)}</small>` : ''}
       ${plan?.reviews?.at(-1)?.basis?.kind === 'assessment' ? `<small>${t('依据已复核评估', 'Based on a reviewed assessment')} · ${h(plan.reviews.at(-1).basis.type)} · ${h(plan.reviews.at(-1).basis.date)}</small>` : ''}
       </div><div class="v-row">${feedback}${note}${remove}${control}</div>${plan ? careThread(plan, ui) : ''}</li>`;
@@ -106,6 +106,33 @@ export function createChecklist(ui) {
       btn('', t('关闭', 'Close'), 'data-action="close-dialog"', 'soft'),
     );
     dialog.querySelector('.dialog-header button').setAttribute('aria-label', t('关闭', 'Close'));
+  };
+  ui.planUpdate = (patientId, ref) => {
+    if (!home() || ui.role() !== 'family' || ui.familyId() !== patientId || current()?.id !== patientId)
+      return;
+    const plan = state.personalCarePlans.find(
+      (p) => p.patientId === patientId && p.reviews?.some((r) => r.id === ref),
+    );
+    // Future plans are not on a checklist yet. The caller can show the dated
+    // care history entry instead of opening today's unrelated checklist.
+    if (!plan || plan.date > today()) return;
+    const lookup = (selector) =>
+      [...document.querySelectorAll(selector)].find((el) => el.dataset.planRef === plan.id);
+    let row = lookup('#care-checklist [data-plan-ref]');
+    if (!row && plan.date < today()) {
+      handlers['checklist-history']();
+      row = lookup('#dialog .care-history [data-plan-ref]');
+      if (!row) dialog.close();
+    }
+    if (!row) return;
+    const review = [...row.querySelectorAll('[data-care-review]')].find(
+      (el) => el.dataset.careReview === ref,
+    );
+    if (review) return review;
+    // The initial plan has no reply until a reviewer sends one. A later
+    // adjustment must not make a changed instruction look like the original.
+    if (plan.reviews.length === 1) return row;
+    if (dialog.open) dialog.close();
   };
   handlers['care-feedback'] = (id, button) => {
     const patient = current();

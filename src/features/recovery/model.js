@@ -3,6 +3,7 @@ import { onLeave } from '../coordination/admin-ops.js';
 import { recordRef } from '../../core/records.js';
 import { compareAssessments } from '../assessments/visits.js';
 import { assessmentTotal } from '../assessments/scoring.js';
+import { milestoneLink } from './phases.js';
 
 export const phases = [
   ['intake', '首次登记', 'Intake'],
@@ -30,7 +31,7 @@ export function recoverySummary(data, id, family = false) {
   const patient = data.patients.find((p) => p.id === id);
   if (!patient) return null;
   const records = (patient.milestones || [])
-    .filter((r) => !family || r.brief)
+    .filter((r) => (!r.patientId || r.patientId === id) && (!family || r.brief))
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date));
   const milestones = family
@@ -40,6 +41,7 @@ export function recoverySummary(data, id, family = false) {
     .filter(
       (r) =>
         r.patientId === id &&
+        (!r.visitId || data.imaging.visits.some((v) => v.id === r.visitId && v.patientId === id)) &&
         r.reviewed === true &&
         ['SECONDs', 'CRS-R'].includes(r.type) &&
         assessmentTotal(r) != null,
@@ -83,6 +85,10 @@ export function saveMilestone(data, id, actor, info, now = workTime()) {
     return 'invalid';
   const list = patient.milestones || [];
   if (list.length !== info.count) return 'stale';
+  const stage = info.stageId ? milestoneLink(data, id, info, now, actor) : {};
+  if (!stage || (info.callId && !info.stageId)) return 'stale';
+  if (stage.error) return stage.error;
+  if (info.stageId && brief && info.share !== true) return 'invalid';
   if (
     list.some(
       (x) =>
@@ -101,6 +107,7 @@ export function saveMilestone(data, id, actor, info, now = workTime()) {
   if (info.outcomeId && !evidence) return 'link';
   (patient.milestones ??= []).push({
     id: recordRef(),
+    ...stage,
     date,
     phase,
     assistance,

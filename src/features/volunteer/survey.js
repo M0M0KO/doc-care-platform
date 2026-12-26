@@ -96,7 +96,7 @@ function rows(result, survey, t) {
 }
 
 // Corrections are append-only. Summaries use the latest recorded value for each item.
-function latest(r) {
+export function latestSurvey(r) {
   const values = validSurvey(r.result, r.survey) ? { ...r.survey } : {};
   for (const update of r.review?.history || []) {
     if (update.status === 'resubmit' && validSurvey(r.result, update.survey))
@@ -105,7 +105,7 @@ function latest(r) {
   return values;
 }
 export function surveyText(r, t) {
-  return rows(r.result, latest(r), t)
+  return rows(r.result, latestSurvey(r), t)
     .map((pair) => pair.join(' · '))
     .join(' / ');
 }
@@ -118,7 +118,7 @@ export function surveyDetails(r, { t, h }, survey = r.survey) {
 
 export function surveyForm({ t, field, opt }, previous) {
   const updating = !!previous;
-  const selected = updating ? latest(previous) : {};
+  const selected = updating ? latestSurvey(previous) : {};
   return `<fieldset class="vol-survey" hidden>
     <legend>${updating ? t('补充或更正随访表', 'Update answers') : t('电话随访表', 'Call questionnaire')}</legend>
     <p>${

@@ -1,0 +1,25 @@
+.v-mode .care-series,
+.v-mode .care-review-form [data-basis-detail],
+.v-mode .care-repeat small {
+  display: block;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.v-mode .care-review-form [hidden] {
+  display: none;
+}
+.v-mode .care-review-form .v-field,
+.v-mode .care-review-form .v-two > * {
+  min-width: 0;
+}
+.v-mode #care-decisions .review-decision {
+  border-inline-start: 3px solid var(--primary);
+}
+.v-mode #care-decisions .review-decision p {
+  margin-block: 7px;
+}
+.v-mode #care-decisions .v-between > * {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

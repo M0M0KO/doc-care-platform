@@ -1,3 +1,6 @@
+import { guideFeedback, guideText } from '../volunteer/guide.js';
+import { collectionName } from '../collection/labels.js';
+import { appendConnections } from './connections.js';
 import { phaseTitle } from '../recovery/model.js';
 import { planCaption, sourceName } from './care-review.js';
 import { surveyText } from '../volunteer/survey.js';
@@ -74,7 +77,9 @@ export function patientEvents(data, patientId, ui) {
         r.date,
         title,
         [r.volunteerId ? t('志愿者', 'Volunteer') : '', r.operator],
-        [r.notes ?? r.text, surveyText(r, t)].filter(Boolean).join(' · '),
+        [r.notes ?? r.text, surveyText(r, t), guideText(r, t), guideFeedback(r, t)]
+          .filter(Boolean)
+          .join(' · '),
       );
     } else if (/^(暂未联系到|已完成资料核对|已联系，资料待补充)/.test(r.text)) {
       add('calls', r.date, t('电话随访', 'Follow-up'), [], r.text);
@@ -113,7 +118,7 @@ export function patientEvents(data, patientId, ui) {
         f.at,
         t('家属反馈照护安排', 'Family feedback on a task'),
         [r.date, f.title || r.title],
-        f.text,
+        [f.text, guideFeedback(f, t)].filter(Boolean).join(' · '),
       );
     for (const review of r.reviews || [])
       add(
@@ -239,11 +244,12 @@ export function patientEvents(data, patientId, ui) {
         entry.date,
         t('工作人员回复', 'Staff reply'),
         [label(entry.status), entry.operator],
-        entry.notes,
+        [entry.notes, guideFeedback(entry, t)].filter(Boolean).join(' · '),
       );
     }
   }
 
+  appendConnections(p, data, visits, add, t, collectionName);
   const owned = new Set(mine(data.devices).map((d) => d.id));
   const alerts = mine(data.careAlerts);
   const wearableEvents = {

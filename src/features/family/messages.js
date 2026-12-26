@@ -1,3 +1,5 @@
+import { familyUpdates } from './updates.js';
+import { recoverySummary } from '../recovery/model.js';
 import { requestDate } from '../coordination/requests.js';
 import { scheduledTime, timelineStamp } from '../staff/schedule.js';
 import { currentRoute } from '../../core/navigation.js';
@@ -42,7 +44,9 @@ export function receipts(storage, workspace, account, patientId, replies) {
   if (saved === null && workspace !== 'cloud') {
     const count = Number(storage.getItem(`care.replies.${workspace}.${account}.${patientId}`));
     if (Number.isSafeInteger(count) && count > 0) {
-      const oldestFirst = [...replies].sort((a, b) => a.at.localeCompare(b.at) || a.order - b.order);
+      const oldestFirst = replies
+        .filter((e) => e.kind !== 'update')
+        .sort((a, b) => a.at.localeCompare(b.at) || a.order - b.order);
       for (const item of oldestFirst.slice(0, count)) seen.add(item.key);
       try {
         save();
@@ -76,7 +80,11 @@ export function createMessages(ui, getState, workspace) {
     getState().portal.mode === 'family';
   const inbox = (id) => {
     const threads = messageThreads(getState().serviceRequests, id);
-    const replies = threads.flatMap((x) => x.events).filter((x) => x.kind === 'reply');
+    const updates = familyUpdates(getState(), id, t);
+    const replies = threads
+      .flatMap((x) => x.events)
+      .filter((x) => x.kind === 'reply')
+      .concat(updates.slice().reverse());
     const read = own(id)
       ? receipts(
           sessionStorage,
@@ -87,7 +95,7 @@ export function createMessages(ui, getState, workspace) {
         )
       : null;
     const unread = read?.unread.reverse().sort((a, b) => b.at.localeCompare(a.at)) || [];
-    return { threads, read, unread };
+    return { threads, read, unread, updates };
   };
   function summary(id) {
     const { threads, unread } = inbox(id);
@@ -95,13 +103,14 @@ export function createMessages(ui, getState, workspace) {
     const latest = unread[0];
     if (!latest) return { open, unread: 0, banner: '' };
     const count = unread.length;
+    const mixed = unread.some((x) => x.kind === 'update');
     return {
       open,
       unread: count,
       banner: `<section class="v-box v-between family-inbox-banner">
-     <div><h2>${ui.icon('chat')}${t('工作人员有 ' + count + ' 条新回复', count === 1 ? '1 new staff reply' : count + ' new staff replies')}</h2>
-     <p>${h(ui.requestTitle(latest.request))} · ${h(scheduledTime(latest.at))}</p></div>
-     <div class="v-row">${btn('chat', count > 1 ? t('查看最新回复', 'Latest reply') : t('查看回复', 'Read reply'), action('inbox-open', latest.key), 'solid')}
+     <div><h2>${ui.icon('chat')}${mixed ? t(count + ' 条新消息', count + ' new update' + (count === 1 ? '' : 's')) : t('工作人员有 ' + count + ' 条新回复', count === 1 ? '1 new staff reply' : count + ' new staff replies')}</h2>
+     <p>${h(latest.title || ui.requestTitle(latest.request))} · ${h(scheduledTime(latest.at))}</p></div>
+     <div class="v-row">${btn('chat', mixed ? t('查看消息', 'View update') : count > 1 ? t('查看最新回复', 'Latest reply') : t('查看回复', 'Read reply'), action('inbox-open', latest.key), 'solid')}
        ${count > 1 ? btn('', t('全部未读', 'All unread'), action('inbox-open'), 'soft') : ''}</div></section>`,
     };
   }
@@ -137,8 +146,8 @@ export function createMessages(ui, getState, workspace) {
     </article>`;
   }
   function requests(id, onlyUnread = false) {
-    const { threads, read, unread } = inbox(id);
-    if (!threads.length && currentRoute() !== 'care-help') return '';
+    const { threads, read, unread, updates } = inbox(id);
+    if (!threads.length && !updates.length && currentRoute() !== 'care-help') return '';
     const keys = read && new Set(unread.map((item) => item.key));
     const filter = (flag, word) =>
       btn(
@@ -151,14 +160,31 @@ export function createMessages(ui, getState, workspace) {
       ? `<div class="v-row" role="group" aria-label="${t('筛选消息', 'Filter messages')}">
       ${filter(false, t('全部', 'All'))}${filter(true, t('未读', 'Unread') + ' (' + unread.length + ')')}</div>`
       : '';
-    const list = threads.map((row) => thread(row, keys, onlyUnread)).join('');
+    const notices = updates
+      .filter((x) => !onlyUnread || keys?.has(x.key))
+      .map((x) => {
+        const waiting = keys?.has(x.key);
+        return {
+          at: x.at,
+          html: `<article class="v-line v-stack family-reply" data-reply-key="${h(x.key)}" tabindex="-1"><div class="v-between"><strong>${h(x.title)}</strong><small>${h(scheduledTime(x.at))} ${waiting ? tag(t('未读', 'Unread'), 'warm') : ''}</small></div><p>${h(x.body)}</p>${read ? `<div class="v-row">${btn('folder', t('查看相关记录', 'Related records'), action('update-open', x.key), 'soft')}${waiting ? btn('check', t('标为已读', 'Mark as read'), action('inbox-read', x.key)) : ''}</div>` : ''}</article>`,
+        };
+      });
+    const list = threads
+      .map((row) => ({
+        at: row.events.at(-1)?.at || requestDate(row.request),
+        html: thread(row, keys, onlyUnread),
+      }))
+      .concat(notices)
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .map((x) => x.html)
+      .join('');
     const empty = onlyUnread
       ? t('没有未读回复。', 'No unread replies.')
       : t(
           '暂无求助记录。提交问题后，可在这里查看进度和回复。',
           'No requests yet. After submitting a question, check here for progress and replies.',
         );
-    return `<section id="family-inbox" data-unread="${onlyUnread}" tabindex="-1">${more(t('消息中心 · 我的求助进度与回复', 'Inbox · My requests and replies'), filters + (list || `<p class="v-muted">${empty}</p>`), true, 'chat')}</section>`;
+    return `<section id="family-inbox" data-unread="${onlyUnread}" tabindex="-1">${more(updates.length ? t('消息中心 · 照护、报告与求助', 'Inbox · Care, reports and requests') : t('消息中心 · 我的求助进度与回复', 'Inbox · My requests and replies'), filters + (list || `<p class="v-muted">${empty}</p>`), true, 'chat')}</section>`;
   }
   function reveal(id, onlyUnread, key = '') {
     const box = document.getElementById('family-inbox');
@@ -171,6 +197,69 @@ export function createMessages(ui, getState, workspace) {
     target.focus({ preventScroll: true });
     (reply || next).scrollIntoView({ block: 'start' });
   }
+  function destination(id, item) {
+    const match = (selector, field) =>
+      [...document.querySelectorAll(selector)].find((el) => el.dataset[field] === String(item.ref));
+    switch (item.target) {
+      case 'note':
+        handlers['note-history']();
+        return match('#dialog [data-note-id]', 'noteId');
+      case 'release':
+        return match('[data-brief-ref]', 'briefRef');
+      case 'plan':
+        return ui.planUpdate(id, item.ref);
+      case 'callback':
+        return document.querySelector('.family-callback');
+      case 'milestone': {
+        const data = getState();
+        const source = data.patients
+          .find((p) => p.id === id)
+          ?.milestones?.find((m) => m.id === item.ref && (!m.patientId || m.patientId === id));
+        if (!source) return;
+        // The family projection omits internal identifiers. Follow its public
+        // sort order, rather than using the position in the staff record.
+        const index = recoverySummary(data, id, true).milestones.findIndex(
+          (m) => m.phase === source.phase && m.date === source.date && m.brief === source.brief,
+        );
+        return document.querySelectorAll('#patient-recovery .recovery-list > li')[index];
+      }
+    }
+  }
+  handlers['update-open'] = (key) => {
+    const id = ui.familyId();
+    if (!own(id)) return;
+    const current = inbox(id),
+      item = current.updates.find((x) => x.key === key);
+    if (!item) return;
+    if (item.target === 'release') {
+      if (getState().imaging.visits.some((v) => v.patientId === id && v.id === item.visitId))
+        getState().portal.visitId = item.visitId;
+      else item.route = 'care-home'; // A legacy release can outlive the original visit.
+    }
+    // Mark this receipt before the home page renders its unread count.
+    if (current.unread.some((x) => x.key === key) && !current.read.mark(key))
+      legacyHooks.toast(t('已读状态未保存，请重试。', 'Could not save. Please retry.'));
+    window.addEventListener(
+      'hashchange',
+      () => {
+        if (!own(id) || currentRoute() !== item.route) return;
+        const el = destination(id, item) || (item.route === 'care-home' && ui.historyEntry(key));
+        if (!el)
+          return legacyHooks.toast(
+            t(
+              '未找到这条记录，请返回消息中心查看。',
+              'Record not found. Return to the inbox to read the update.',
+            ),
+          );
+        for (let n = el; n; n = n.parentElement) if (n.tagName === 'DETAILS') n.open = true;
+        el.tabIndex = -1;
+        el.focus({ preventScroll: true });
+        el.scrollIntoView({ block: 'center' });
+      },
+      { once: true },
+    );
+    show(item.route);
+  };
   handlers['inbox-filter'] = (value) => reveal(ui.familyId(), value === 'unread');
   handlers['inbox-open'] = (key) => {
     const id = ui.familyId();

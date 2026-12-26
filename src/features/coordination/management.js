@@ -85,7 +85,10 @@ export function registerManagement(ui) {
           )
         );
       case 'reply':
-        return state.serviceRequests.some((q) => q.id === row.id && awaitingReply(q));
+        return (
+          row.careKind === 'feedback' ||
+          state.serviceRequests.some((q) => q.id === row.id && awaitingReply(q))
+        );
       case 'review':
         return !!row.callId;
       case 'calls':
@@ -182,7 +185,7 @@ export function registerManagement(ui) {
           o = taskOwner(state.taskAssignments, row.id, staffMembers());
         const clock = clocks.get(row.id),
           when = clock.timing?.at;
-        return `<article class="v-between v-line" data-admin-task="${h(row.id)}"><div class="v-stack"><div class="v-row">${pick(row.id, patientOption(row.patientId) + ' · ' + taskName(row, ui))}<strong>${h(patientOption(row.patientId))}</strong>${tag(taskName(row, ui), 'quiet')}${clock.late.has('call') ? tag(t('电话逾期', 'Call overdue'), 'warm') : ''}${a?.cover ? tag(t('替班 · ', 'Covering · ') + a.cover.name) : ''}</div>
+        return `<article class="v-between v-line" data-admin-task="${h(row.id)}"><div class="v-stack"><div class="v-row">${pick(row.id, patientOption(row.patientId) + ' · ' + taskName(row, ui))}<strong>${h(patientOption(row.patientId))}</strong>${tag(taskName(row, ui), 'quiet')}${row.deadline ? tag(h(row.deadline), clock.late.has('care') ? 'warm' : 'quiet') : ''}${clock.late.has('call') ? tag(t('电话逾期', 'Call overdue'), 'warm') : ''}${a?.cover ? tag(t('替班 · ', 'Covering · ') + a.cover.name) : ''}</div>
        ${waitLines(clock, t)}
        <p>${h([o.ref ? o.name : o.unresolved ? o.name + t(' · 待确认', ' · Check owner') : t('待分配', 'Unassigned'), scheduledTime(when), a?.volunteer && t('志愿者 ', 'Volunteer ') + a.volunteer.name].filter(Boolean).join(' · '))}</p>
        ${a?.handoff ? `<p>${t('待接手', 'Handover to')} · ${h(a.handoff.to)} · ${h(a.handoff.reason)}</p>` : ''}</div>
