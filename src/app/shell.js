@@ -36,7 +36,7 @@ function mountShell(ui, access, navigation, seedRecords) {
     familyId,
     reviewBar,
   } = access;
-  const { managementMenu, top } = navigation;
+  const { managementMenu, top, prepareRail } = navigation;
   const head = document.createElement('header');
   const wideFamily = window.matchMedia('(min-width: 1100px)');
   let collapsed = false;
@@ -46,7 +46,7 @@ function mountShell(ui, access, navigation, seedRecords) {
     if (!rail || !toggle) return;
     const closed = collapsed,
       focused = document.activeElement === toggle;
-    if (wideFamily.matches && !closed) rail.append(toggle);
+    if (wideFamily.matches && !closed) rail.querySelector('.rail-tools').prepend(toggle);
     else rail.before(toggle);
     toggle.querySelector('span').textContent = closed ? t('展开', 'Show') : t('收起', 'Hide');
     rail.classList.toggle('is-closed', closed);
@@ -80,6 +80,8 @@ function mountShell(ui, access, navigation, seedRecords) {
       right.before(account);
       menu.remove();
     }
+    const rail = head.querySelector('.family-rail');
+    if (rail) prepareRail(rail, wideFamily.matches);
     arrangeRail();
   }
   document.addEventListener('click', (e) => {

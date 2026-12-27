@@ -8,13 +8,29 @@ import { assignTask, taskOwner, scopeTasks } from './ownership.js';
 export function createTeam(ui, view) {
   const { h, t, handlers, action, btn, tag, staffMembers, signedInStaff } = ui;
   const ownerOf = (id, members = staffMembers()) => taskOwner(state.taskAssignments, id, members);
+  const ownersOf = (rows, members) =>
+    new Map(rows.map((task) => [task.id, ownerOf(task.id, members)]));
+  const scopes = {
+    mine: ['我的待办', 'My tasks'],
+    team: ['团队待办', 'Team tasks'],
+    unassigned: ['待分配', 'Unassigned'],
+  };
+
+  function teamBadge(rows, current) {
+    const { scope } = view('work-today');
+    const count =
+      scope === 'team'
+        ? rows.length
+        : scopeTasks(rows, scope, current, ownersOf(rows, staffMembers())).length;
+    return { count, label: t(...scopes[scope]) };
+  }
 
   function team(rows, route, upcoming = []) {
     const current = signedInStaff();
     const filters = view(route);
     if (!current || route === 'work-history' || filters.filter === 'devices') return { rows, bar: '' };
     const members = staffMembers();
-    const owners = new Map(rows.map((task) => [task.id, ownerOf(task.id, members)]));
+    const owners = ownersOf(rows, members);
     const list = (scope) => scopeTasks(rows, scope, current, owners);
     const later = upcoming.filter((row) => {
       const ref = ownerOf(row.id, members).ref;
@@ -24,11 +40,7 @@ export function createTeam(ui, view) {
           ? !ref
           : true;
     }).length;
-    const choices = [
-      ['mine', t('我的待办', 'My tasks')],
-      ['team', t('团队待办', 'Team tasks')],
-      ['unassigned', t('待分配', 'Unassigned')],
-    ];
+    const choices = Object.entries(scopes).map(([value, names]) => [value, t(...names)]);
     return {
       rows: list(filters.scope),
       bar: `<div class="team-bar">
@@ -81,7 +93,7 @@ export function createTeam(ui, view) {
     legacyHooks.toast(t('已领取任务', 'Task claimed'));
   };
   handlers['task-scope'] = (scope) => {
-    if (!signedInStaff() || !['mine', 'team', 'unassigned'].includes(scope)) return;
+    if (!signedInStaff() || !Object.hasOwn(scopes, scope)) return;
     Object.assign(view(currentRoute()), { scope, page: 1, filter: 'all', query: '', when: 'all' });
     legacyHooks.render();
   };
@@ -96,5 +108,5 @@ export function createTeam(ui, view) {
     });
     ui.show('work-calls');
   };
-  return { team, ownerTag, assignmentPanel, ownerOf };
+  return { team, teamBadge, ownerTag, assignmentPanel, ownerOf };
 }

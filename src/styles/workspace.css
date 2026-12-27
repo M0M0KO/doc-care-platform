@@ -145,23 +145,6 @@
   display: none;
 }
 @media (min-width: 1100px) {
-  .v-mode #v-top .family-rail .staff-nav {
-    gap: clamp(6px, 1vh, 14px);
-  }
-  .v-mode #v-top .family-rail .staff-nav button {
-    min-height: clamp(48px, calc((100dvh - 248px) / 8), 70px);
-  }
-  .v-mode #v-top .family-rail :is(.staff-nav, .management-nav) button:lang(en) {
-    font-size: 0.96rem;
-  }
-  .v-mode #v-top .management-nav button > .v-icon {
-    flex: 0 0 var(--size);
-    height: 25px;
-  }
-  .management-nav:lang(zh) .nav-readonly {
-    display: inline;
-    margin-left: 0.5em;
-  }
   .v-mode
     #v-top:has(.family-rail:not(.is-closed) .management-nav)
     + .app-shell

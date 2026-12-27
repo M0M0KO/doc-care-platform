@@ -44,7 +44,7 @@ export function registerQueues(ui) {
     opt,
   } = ui;
   const { pageBar, search } = listTools(ui);
-  const { team, ownerTag, ownerOf, assignmentPanel } = createTeam(ui, view);
+  const { team, teamBadge, ownerTag, ownerOf, assignmentPanel } = createTeam(ui, view);
   const groups = {
     contact: ['打电话', 'Calls', 'call', 'butter'],
     review: ['核对与跟进', 'Review & follow-up', 'folder', 'mint'],
@@ -343,6 +343,16 @@ export function registerQueues(ui) {
     return views.get(route);
   }
 
+  // A future call can already have a handover that needs attention.
+  const dueToday = (clock, now) => dueBucket(clock.timing?.at, now) !== 'later' || clock.overdue;
+  ui.todayBadge = () => {
+    const current = ui.signedInStaff();
+    if (!current) return null;
+    const now = workTime();
+    const rows = staffTasks().filter((task) => dueToday(taskDeadline(task, state, now), now));
+    return teamBadge(rows, current);
+  };
+
   // 同一条手表电话任务可以从待办、电话随访或手表监测处理，始终使用原任务 ID。
   function queue(route) {
     if (route === 'work-history') return { rows: historyRows(), bar: '' };
@@ -356,8 +366,7 @@ export function registerQueues(ui) {
       if (route === 'work-calls') return task.category === 'contact' || !!task.callId;
       if (route === 'work-requests') return task.category === 'service';
       if (route === 'work-watch') return alerts.has(task.id) || task.careKind === 'band';
-      // A future call can already have a handover that needs attention.
-      if (dueBucket(clock.timing?.at, now) !== 'later' || clock.overdue) return true;
+      if (dueToday(clock, now)) return true;
       upcoming.push(task);
       return false;
     });
