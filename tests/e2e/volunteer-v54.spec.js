@@ -81,14 +81,14 @@ test('跨站同时认领时，冲突的一方不能拨打或提交，刷新后�
     sessionStorage.setItem('care.cloud.workspace', JSON.stringify(seed));
   }, seed);
   await page.reload();
-  await expect(page.locator('body')).toContainText('仅限虚构资料 · v1');
+  await expect(page.locator('body')).toContainText('仅限虚构资料 · 修订号 1');
   await action(page, 'vol-claim').click();
   await expect(page.locator('body')).toContainText('本页未同步');
   await expect(action(page, 'vol-call')).toBeDisabled();
   await expect(action(page, 'vol-note')).toBeDisabled();
   page.once('dialog', (d) => d.accept());
   await page.locator('#cloud-read').click();
-  await expect(page.locator('body')).toContainText('仅限虚构资料 · v2');
+  await expect(page.locator('body')).toContainText('仅限虚构资料 · 修订号 2');
   await action(page, 'vol-section', 'people').click();
   await expect(card(page)).toContainText('由其他成员跟进');
   await expect(card(page)).not.toContainText(/其他志愿者姓名|王建国|林晓|2026-/);

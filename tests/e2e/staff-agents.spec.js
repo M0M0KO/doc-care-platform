@@ -36,7 +36,7 @@ test('工作人员逐项核对授权摘要，切换患者丢弃迟到的回答�
     const entry = (await listen(app)) + '/platform/';
     await admin.route('https://**/*', (route) => route.abort());
     await login(admin, '900001', entry);
-    await navigate(admin, 'admin-settings');
+    await navigate(admin, 'admin-settings/api');
     await admin.locator('#agent-settings [name=limit]').fill('14');
     await admin.locator('#agent-configure').click();
     await expect(admin.locator('#agent-current')).toContainText('剩余 14 / 14 次');

@@ -34,7 +34,7 @@ const test = base.extend({
     try {
       const entry = (await listen(app)) + '/platform/';
       await login(admin, '900001', entry);
-      await navigate(admin, 'admin-settings');
+      await navigate(admin, 'admin-settings/api');
       await expect(admin.locator('#agent-settings [name=provider]')).toHaveValue('file');
       await admin.locator('#agent-settings [name=limit]').fill('2');
       await admin.locator('#agent-configure').click();
@@ -125,7 +125,11 @@ test('管理员可直接体验，输入身份信息时先拦截，连续两问�
   assistant,
 }) => {
   const { page, enabled, send, calls, answer } = assistant;
-  await admin.locator('#agent-family').click();
+  await navigate(admin, 'accounts');
+  await admin.locator('[data-ui=role-demo]').click();
+  await admin.locator('#demo-identity').selectOption('family');
+  await admin.locator('#dialog [data-ui=try-role][data-val=family]').click();
+  await navigate(admin, 'care-assistant');
   await expect(admin).toHaveURL(/#care-assistant$/);
   await expect(admin.locator('#family-ai-enabled')).toBeEnabled();
   await enabled.check();

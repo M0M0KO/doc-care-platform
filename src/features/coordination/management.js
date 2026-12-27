@@ -1,6 +1,6 @@
 import { state } from '../../data/store.js';
 import { legacyHooks } from '../../core/hooks.js';
-import { currentRoute } from '../../core/navigation.js';
+import { currentPanel, currentRoute } from '../../core/navigation.js';
 import { staffTasks } from '../../legacy/staff.js';
 import { scheduledTime, workTime, followStatus } from '../staff/schedule.js';
 import { taskDeadline, waitLines, isLateFilter, matchesLate, lateFilters } from './overdue.js';
@@ -67,7 +67,6 @@ export function registerManagement(ui) {
   });
   let team = blank(),
     people = blank();
-  ui.activeTeamFilter = () => team.filter;
   const current = () => (currentRoute() === 'admin-team' ? team : people);
   const { pick, bar } = registerBatch(ui, current);
   const { leaveList, leaveButton } = registerAdminOps(ui, current);
@@ -157,7 +156,8 @@ export function registerManagement(ui) {
   handlers['team-filter'] = (key) => {
     if (!adminActor() || (key !== 'members' && !isLateFilter(key) && !choices.some((x) => x[0] === key)))
       return;
-    const local = currentRoute() === 'admin-team' && key !== 'members' && team.filter !== 'members';
+    if (key === 'members') return ui.show('admin-team/members');
+    const local = currentRoute() === 'admin-team' && currentPanel() === 'assign';
     team = { ...(local ? team : blank()), filter: key, page: 1, selected: new Set() };
     if (local) {
       refresh();
@@ -205,14 +205,15 @@ export function registerManagement(ui) {
         action('patient-archive', p.id),
         p.archivedAt ? 'soft' : 'plain',
       );
+      const fileName = `<button type="button" class="admin-file-name" ${action('admin-view', 'file:' + p.id)} aria-label="${h(patientOption(p.id))} · ${t('只读查看档案', 'Open read-only file')}">${h(patientOption(p.id))}</button>`;
       if (p.archivedAt)
         return `<article class="v-between v-line" data-admin-patient="${h(p.id)}">
-        <div><strong>${h(patientOption(p.id))}</strong> ${tag(t('已归档', 'Archived'), 'quiet')}
-        <p>${h(scheduledTime(p.archivedAt))} · ${h(p.archivedBy)}</p><p>${h(p.archiveReason)}</p></div><div class="v-row">${reviewButton('file', p.id, '只读查看', 'View file', 'folder')}${archive}</div></article>`;
+        <div>${fileName} ${tag(t('已归档', 'Archived'), 'quiet')}
+        <p>${h(scheduledTime(p.archivedAt))} · ${h(p.archivedBy)}</p><p>${h(p.archiveReason)}</p></div><div class="v-row">${archive}</div></article>`;
       const covering = onLeave(state, p.coordinator?.ref);
-      return `<article class="v-between v-line" data-admin-patient="${h(p.id)}"><div><div class="v-row">${pick(p.id, patientOption(p.id))}<strong>${h(patientOption(p.id))}</strong>${tag(t(...modes.find((m) => m[0] === s).slice(1)), s === 'overdue' ? 'warm' : '')}${covering ? tag(t('替班人 ', 'Cover · ') + covering.to) : ''}</div>
+      return `<article class="v-between v-line" data-admin-patient="${h(p.id)}"><div><div class="v-row">${pick(p.id, patientOption(p.id))}${fileName}${tag(t(...modes.find((m) => m[0] === s).slice(1)), s === 'overdue' ? 'warm' : '')}${covering ? tag(t('替班人 ', 'Cover · ') + covering.to) : ''}</div>
      <p>${h(p.group || t('未分组', 'Ungrouped'))} · ${t('档案负责人', 'Coordinator')} · ${h(name || t('待分配', 'Unassigned'))}</p></div>
-     <div class="v-row">${btn('edit', t('分组与负责人', 'Group & owner'), action('group-edit', p.id), 'soft')}${reviewButton('file', p.id, '预览档案', 'Preview file', 'folder')}${reviewButton('family', p.id, '预览家属端', 'Preview family', 'family')}${archive}</div></article>`;
+     <div class="v-row">${btn('edit', t('分组与负责人', 'Group & owner'), action('group-edit', p.id), 'soft')}${archive}</div></article>`;
     });
   }
   function involves(a, ref) {
@@ -396,17 +397,13 @@ export function registerManagement(ui) {
   }
   register('admin-patients', () =>
     adminActor()
-      ? intro(
-          'admin-patients',
-          'folder',
-          reviewButton('patientPreview', '', '预览工作人员端', 'Preview staff view', 'staff'),
-        ) +
+      ? intro('admin-patients', 'folder') +
         `<section class="v-box v-stack">${search()}<div class="v-stack" id="admin-results">${patientRows()}</div></section>`
       : '',
   );
   register('admin-team', () => {
     if (!adminActor()) return '';
-    const members = team.filter === 'members';
+    const members = currentPanel() === 'members';
     const teamTitle = t('成员与分工', 'Team members');
     const taskTitle = t('任务分配', 'Task assignment');
     const toggle = btn(

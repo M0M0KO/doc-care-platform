@@ -5,6 +5,12 @@ const clip = '<path d="M23 8h5a4 4 0 0 1 8 0h5v9H23z" fill="#91d9e7"/>';
 const badge =
   '<circle cx="48" cy="47" r="12" fill="#ffcd58"/><path d="m42 47 4 4 8-9" fill="none" stroke-width="3"/>';
 const illustrations = {
+  home: `<path d="M43 21V9h9v20" fill="#ffcd64"/>
+    <path d="M10 28 32 10l22 18v25q0 4-4 4H14q-4 0-4-4Z" fill="#fffbee"/>
+    <path d="M5 27 29 7q3-3 6 0l24 20c4 4-1 10-6 6L32 15 11 33c-5 4-10-2-6-6Z" fill="#71ceb5"/>
+    <path d="M32 38c-2-2-8-5-8-10 0-5 6-7 8-2 3-5 8-3 8 2 0 5-6 8-8 10Z" fill="#ff8976"/>
+    <path d="M25 57V46q0-5 7-5t7 5v11Z" fill="#ffd16a"/>
+    <path d="M35 50v1" stroke-width="2.5"/>`,
   account: `<g transform="rotate(-6 32 32)">
     <rect x="4" y="12" width="54" height="40" rx="6" fill="#fffbef"/>
     <path d="M4 24v-6q0-6 6-6h42q6 0 6 6v6Z" fill="#78cfbb"/>

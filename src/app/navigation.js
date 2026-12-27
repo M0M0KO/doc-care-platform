@@ -3,10 +3,12 @@ import { currentRoute } from '../core/navigation.js';
 import { headerTools } from '../ui/header-tools.js';
 import { icon, logo } from '../ui/illustrations.js';
 import { createSidebar } from '../ui/sidebar.js';
+import { installAdminPanels } from '../features/navigation/shortcuts.js';
 
 function createNavigation(ui, { reviewing, accountBar }) {
   const { t, h, staff, home, action, btn, go } = ui;
   const { railFrame, prepareRail } = createSidebar(ui);
+  installAdminPanels(ui);
   const familyActions = [
     ['care-note', 'note', 'butter'],
     ['my-info', 'camera', 'mint'],
@@ -31,7 +33,7 @@ function createNavigation(ui, { reviewing, accountBar }) {
         'admin-stats': 'stats',
         'admin-research': 'research',
         'admin-patients': 'patients',
-      }[currentRoute()] || 'staff';
+      }[currentRoute()] || 'home';
     const links = [['home', '管理首页', 'Home', 'home', ''], ...adminSections];
     const [, cn, en] = links.find(([id]) => id === active);
     const toggle =

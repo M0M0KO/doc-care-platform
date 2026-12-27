@@ -1,35 +1,7 @@
-.demo-profile {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  background: #eff8f4;
-  border-radius: 13px;
-  padding: 12px 16px;
-}
-.demo-profile > div {
-  display: flex;
-  gap: 8px 24px;
-  flex-wrap: wrap;
-  color: #30554e;
-}
-.demo-profile b {
-  margin-left: 5px;
-  color: #104b41;
-  font-variant-numeric: tabular-nums;
-}
 .v-mode #v-top .account-bar:has([data-ui='back-admin']) {
   flex-wrap: wrap;
 }
 @media (max-width: 760px) {
-  .demo-profile {
-    padding: 12px;
-  }
-  .demo-profile .v-btn {
-    width: 100%;
-  }
   .v-mode #v-top .account-bar:has([data-ui='back-admin']) button {
     padding: 7px;
     font-size: 0.88rem;
@@ -37,6 +9,33 @@
   .v-mode #v-top .account-bar:has([data-ui='back-admin']) {
     gap: 4px;
     font-size: 0.9rem;
+  }
+}
+@media (max-width: 400px) {
+  .v-mode #v-top .account-bar:has([data-ui='back-admin']) {
+    padding-inline: 8px;
+  }
+  .v-mode #v-top .account-bar:has([data-ui='back-admin']) svg {
+    display: none;
+  }
+  .v-mode #v-top .account-bar:has([data-ui='back-admin']) strong {
+    flex: none;
+    max-width: 100%;
+  }
+  .v-mode #v-top .account-bar:has([data-ui='back-admin']) button {
+    padding-inline: 4px;
+    max-width: 100%;
+  }
+  .v-mode #v-top .account-bar:has([data-ui='back-admin']):lang(en) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    border-radius: 16px;
+    gap: 0;
+  }
+  .v-mode #v-top .account-bar:has([data-ui='back-admin']):lang(en) strong {
+    grid-column: 1 / -1;
+    margin-inline: auto;
+    padding-top: 6px;
   }
 }
 

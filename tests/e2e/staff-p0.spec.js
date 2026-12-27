@@ -235,8 +235,9 @@ test('时间轴跨资料日期查看当时的报告和评估，查询与日期�
 test('管理员预览可以筛选时间轴，不能写入随访或认领待办', async ({ page }) => {
   await login(page, '900001');
   const before = await demoState(page);
-  await page.locator('.rail-main[data-ui="admin-view"][data-val="patients"]').click();
-  await page.locator('#main [data-ui="admin-view"][data-val="patientPreview"]').click();
+  await page.locator('[data-ui=role-demo]').click();
+  await page.locator('#dialog [data-ui=admin-view][data-val=staff]').click();
+  await page.locator('#review-section').selectOption('work-patients');
   await action(page, 'timeline-open', 'DOC-0001').click();
   await action(page, 'timeline-filter', 'requests').click();
   await page.locator('#timeline-search').fill('报告');
@@ -350,7 +351,7 @@ test('模拟两站共享一份随访计划和分工，未上传账号，旧版�
   expect(payload.patients.find((p) => p.id === 'DOC-0003').followUp.at).toBe('2026-12-27T10:00');
   expect(payload).not.toHaveProperty('accounts');
   expect(JSON.stringify(payload.taskAssignments)).not.toMatch(/staff02|123456|care\.issued/);
-  await expect(page.locator('body')).toContainText('仅限虚构资料 · v2');
+  await expect(page.locator('body')).toContainText('仅限虚构资料 · 修订号 2');
   await page.evaluate((seed) => {
     sessionStorage.setItem('care.cloud.auth', JSON.stringify({ token: 'other-site', revision: 1 }));
     sessionStorage.setItem('care.cloud.workspace', JSON.stringify(seed));
@@ -359,7 +360,7 @@ test('模拟两站共享一份随访计划和分工，未上传账号，旧版�
   await page.reload();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await page.locator('#cloud-read').click();
-  await expect(page.locator('body')).toContainText('仅限虚构资料 · v2');
+  await expect(page.locator('body')).toContainText('仅限虚构资料 · 修订号 2');
   await navigate(page, 'work-calls');
   await action(page, 'task-scope', 'mine').click();
   await expect(row(page, id)).toContainText('已与家属确认');

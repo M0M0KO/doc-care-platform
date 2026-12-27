@@ -28,7 +28,6 @@ export function installAccessGuards({
     'guide-choice',
     'record-guide',
     'note-history',
-    'try-role',
     'admin-view',
     'agent-open',
     'agent-edition',
@@ -129,7 +128,7 @@ export function installAccessGuards({
         if (event === 'click' && el.id === 'cloud-read' && CareCloud.active) return;
         if (
           role === 'staff' &&
-          !['logout', 'language'].includes(op) &&
+          !['logout', 'language', 'back-admin'].includes(op) &&
           !el.closest('.family-profile summary') &&
           onLeave(state, signedInStaff()?.ref)
         ) {
@@ -146,6 +145,7 @@ export function installAccessGuards({
             if (
               ![
                 'logout',
+                'back-admin',
                 'language',
                 'vol-call',
                 'vol-note',
@@ -273,7 +273,7 @@ export function installAccessGuards({
               'toggle-issued',
               'volAssign',
               'account-filter',
-              'account-history',
+              'role-demo',
               'admin-view',
               'admin-menu',
               'team-open',

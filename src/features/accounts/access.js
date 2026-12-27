@@ -3,6 +3,7 @@ import { recordRef } from '../../core/records.js';
 import { defaultStaffRef, secondStaffRef } from '../staff/ownership.js';
 import { installAccessGuards } from './guards.js';
 import { createReview } from './review.js';
+import { createRoleDemo } from './role-demo.js';
 import { startRoute, canAccessRoute, isFamilyRoute, isManagementRoute } from './routes.js';
 import { adminPreview, adminSections } from '../../config/routes.js';
 import { dialog, main } from '../../core/dom.js';
@@ -18,7 +19,9 @@ import { icon, logo } from '../../ui/illustrations.js';
 
 function createAccess(ui) {
   const openTrialSettings =
-    (import.meta.env.CARE_LOCAL_TRIAL || isCareDomain()) && currentRoute() === 'admin-settings';
+    (import.meta.env.CARE_LOCAL_TRIAL || isCareDomain()) &&
+    currentRoute() === 'admin-settings' &&
+    location.hash;
   const {
     t,
     h,
@@ -54,27 +57,6 @@ function createAccess(ui) {
     { account: 'family', password: '123456', role: 'family' },
     { account: 'staff', password: '123456', role: 'staff' },
   ];
-  function demoEntry(id, compact = false) {
-    if (!demoWorkspace || !admin() || !['staff', 'family'].includes(id)) return '';
-    const profile = demoProfiles.find((p) => p.role === id);
-    const title =
-      id === 'family' ? t('切换为家属', 'Switch to family') : t('切换为工作人员', 'Switch to staff');
-    const button = enabled(id)
-      ? btn(id === 'family' ? 'family' : 'staff', title, action('try-role', id), 'solid')
-      : '';
-    if (compact) return button;
-    return `<div class="demo-profile"><div><span>${t('演示账号', 'Demo ID')} <b>${profile.account}</b></span><span>${t('密码', 'Password')} <b>${profile.password}</b></span></div>${button}</div>`;
-  }
-  handlers['try-role'] = (id) => {
-    if (!demoWorkspace || !admin()) return;
-    const sample = myAccounts().find((a) => a.sample && a.on && a.id === id);
-    if (sample) {
-      enter(sample.role, sample.id);
-      return;
-    }
-    if (!['family', 'staff'].includes(id) || !enabled(id)) return;
-    enter(id);
-  };
   const accounts = {
     family: ['患者与家属', 'Patient & family', 'family', '王建国', 'Jianguo Wang'],
     volunteer: ['志愿者', 'Volunteer', 'call'],
@@ -177,7 +159,7 @@ function createAccess(ui) {
   }
   const accountBar = () =>
     role
-      ? `<div class="v-roles account-bar">${icon(role === 'family' ? 'family' : 'staff')}<strong>${volunteer(currentIssued()) ? t('志愿者', 'Volunteer') : roleName(role)}</strong>${btn('', t('退出', 'Sign out'), action('logout'), 'plain')}</div>`
+      ? `<div class="v-roles account-bar">${icon(role === 'family' ? 'family' : 'staff')}<strong>${volunteer(currentIssued()) ? t('志愿者', 'Volunteer') : roleName(role)}</strong>${roleDemo.returnButton()}${btn('', t('退出', 'Sign out'), action('logout'), 'plain')}</div>`
       : '<span class="empty-role"></span>';
   const plainHead = () =>
     `<div class="v-topbar family-top"><div class="v-width v-head"><div class="v-brand">${logo}<span>${t('意识障碍照护平台', 'Disorders of Consciousness Care Platform')}</span></div>${role ? accountBar() : ''}<div class="v-right">${headerTools(t)}</div></div></div>`;
@@ -263,20 +245,6 @@ function createAccess(ui) {
         );
       })
       .join('')}</div>`;
-  }
-  function trySample(a) {
-    return a?.sample && a.on
-      ? btn(
-          a.patient ? 'family' : 'staff',
-          volunteer(a)
-            ? t('切换为志愿者', 'Switch to volunteer')
-            : a.patient
-              ? t('切换为家属', 'Switch to family')
-              : t('切换为工作人员', 'Switch to staff'),
-          action('try-role', a.id),
-          'solid',
-        )
-      : '';
   }
   const myAccounts = () => issued().filter((a) => a.demo === demoWorkspace);
   const currentIssued = () => myAccounts().find((a) => a.id === sessionStorage.getItem(activeKey));
@@ -393,9 +361,16 @@ function createAccess(ui) {
     patientExists,
     patientOption,
     currentId,
-    demoEntry,
-    trySample,
+  });
+  const roleDemo = createRoleDemo(ui, {
+    admin,
+    accountName,
+    enabled,
+    enter,
     myAccounts,
+    patientExists,
+    roleName,
+    sampleName,
   });
   const { canCall, demoCalls, appendCall, volunteerView } = createCalls({
     ...ui,
@@ -410,10 +385,9 @@ function createAccess(ui) {
   function issuedCard(a) {
     return `<article class="v-box v-between"><div class="v-stack">
       <div class="v-row"><h2>${a.sample ? sampleName(a) : h(a.alias)} · ${volunteer(a) ? t('志愿者', 'Volunteer') : roleName(a.role)}</h2>${tag(a.on ? t('使用中', 'Active') : t('已停用', 'Disabled'), a.on ? '' : 'warm')}</div>
-      <p>${a.patient ? h(a.patient) + ' · ' : ''}${a.sample && a.patient ? t(...exampleFor(a.patient).summary) : scope(a.role)}</p>
+      ${a.sample ? '' : `<p>${t('账号', 'ID')} · ${h(a.id)}</p>`}<p>${a.patient ? h(a.patient) + ' · ' : ''}${a.sample && a.patient ? t(...exampleFor(a.patient).summary) : scope(a.role)}</p>
         ${volunteer(a) ? `<p>${t('已分配', 'Assigned')} · ${assignedIds(a).map(h).join('、') || t('暂无患者', 'None')}</p>` : ''}</div>
-      <div class="v-row">${volunteer(a) ? btn('family', t('分配患者', 'Assign patients'), action('volAssign', a.id), 'soft') : a.sample ? (a.patient ? reviewButton('family', a.patient, '只读查看家属端', 'Preview family view') : reviewButton('staff', '', '只读查看工作台', 'Preview workspace')) : ''}${btn('', a.on ? t('停用账号', 'Disable account') : t('恢复账号', 'Enable account'), action('toggle-issued', a.id))}${a.on && a.role === 'staff' ? ui.handoverLink(staffRef(a)) : ''}</div>
-      <div class="demo-profile"><div><span>${t('演示账号', 'Demo ID')} <b>${h(a.id)}</b></span><span>${t('演示密码', 'Demo password')} <b>${h(a.code)}</b></span></div>${trySample(a)}</div></article>`;
+      <div class="v-row">${volunteer(a) ? btn('family', t('分配患者', 'Assign patients'), action('volAssign', a.id), 'soft') : ''}${btn('', a.on ? t('停用账号', 'Disable account') : t('恢复账号', 'Enable account'), action('toggle-issued', a.id))}${a.on && a.role === 'staff' ? ui.handoverLink(staffRef(a)) : ''}</div></article>`;
   }
   handlers['add-account'] = () => {
     if (!canIssue()) return;
@@ -513,10 +487,10 @@ function createAccess(ui) {
   };
   function adminView() {
     if (currentRoute() === 'accounts')
-      return `<section class="v-area v-stack admin-home"><h1>${t('管理首页', 'Administration')}</h1>${ui.overview(adminLinks())}</section>`;
+      return `<section class="v-area v-stack admin-home"><div class="v-between account-title"><h1>${ui.pic('home')}${t('管理首页', 'Administration')}</h1>${roleDemo.launcher()}</div>${ui.overview(adminLinks())}</section>`;
     if (currentRoute().startsWith('admin-') && routes[currentRoute()])
       return `<section class="v-area v-stack v-${currentRoute()}">${routes[currentRoute()]()}</section>`;
-    return `<section class="v-area v-stack admin-accounts"><div class="v-between account-title"><h1>${ui.pic('account')}${t('账号管理', 'Account management')}</h1><div class="v-row">${reviewButton('home', '', '管理首页', 'Admin home', 'home')}${btn('history', t('权限变更记录', 'Access history'), action('account-history'), 'plain')}${btn('plus', t('新增账号', 'New account'), action('add-account'), 'solid')}</div></div>
+    return `<section class="v-area v-stack admin-accounts"><div class="v-between account-title"><h1>${ui.pic('account')}${t('账号管理', 'Account management')}</h1><div class="v-row">${reviewButton('home', '', '管理首页', 'Admin home', 'home')}${btn('plus', t('新增账号', 'New account'), action('add-account'), 'solid')}</div></div>
       ${demoWorkspace || myAccounts().length ? accountFilters() : ''}
       ${myAccounts()
         .filter((a) => !a.sample && (accountFilter === 'all' || a.role === accountFilter))
@@ -530,14 +504,12 @@ function createAccess(ui) {
                 .filter((a) => a.sample && volunteer(a))
                 .map(issuedCard)
                 .join('')
-            : `<div class="v-box v-between"><div class="v-stack"><div class="v-row"><h2>${accountName(id)} · ${roleName(id)}</h2>${tag(enabled(id) ? t('使用中', 'Active') : t('已停用', 'Disabled'), enabled(id) ? '' : 'warm')}</div><p>${demoWorkspace && id === 'family' ? 'DOC-0001 · ' + t(...examples[0].summary) : scope(id)}</p></div><div class="v-row">${demoWorkspace ? (id === 'family' ? reviewButton('family', 'DOC-0001', '只读查看家属端', 'Preview family view') : reviewButton('staff', '', '只读查看工作台', 'Preview workspace')) : ''}${btn('', enabled(id) ? t('停用账号', 'Disable account') : t('恢复账号', 'Enable account'), action('toggle', id))}${id === 'staff' && enabled(id) ? ui.handoverLink(defaultStaffRef) : ''}</div>${demoEntry(id)}</div>${myAccounts()
+            : `<div class="v-box v-between"><div class="v-stack"><div class="v-row"><h2>${accountName(id)} · ${roleName(id)}</h2>${tag(enabled(id) ? t('使用中', 'Active') : t('已停用', 'Disabled'), enabled(id) ? '' : 'warm')}</div><p>${demoWorkspace && id === 'family' ? 'DOC-0001 · ' + t(...examples[0].summary) : scope(id)}</p></div><div class="v-row">${btn('', enabled(id) ? t('停用账号', 'Disable account') : t('恢复账号', 'Enable account'), action('toggle', id))}${id === 'staff' && enabled(id) ? ui.handoverLink(defaultStaffRef) : ''}</div></div>${myAccounts()
                 .filter((a) => a.sample && a.role === id)
                 .map(issuedCard)
                 .join('')}`,
         )
-        .join(
-          '',
-        )}${demoWorkspace ? `<div class="v-row">${reviewButton('settings', '', '模拟库同步设置', 'Demo sync settings', 'settings')}</div>` : ''}</section>`;
+        .join('')}</section>`;
   }
   handlers.toggle = (id) => {
     if (role !== 'admin' || !['family', 'staff'].includes(id)) return;
@@ -598,7 +570,7 @@ function createAccess(ui) {
       sessionStorage.setItem(sessionKey, 'demo-' + demo.role);
       sessionStorage.setItem(
         openTrialSettings && demo.role === 'admin' ? 'care.openSettings' : 'care.openAdmin',
-        '1',
+        (demo.role === 'admin' && openTrialSettings) || '1',
       );
       history.replaceState(null, '', '#' + start());
       location.reload();

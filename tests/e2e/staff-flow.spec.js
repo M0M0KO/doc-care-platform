@@ -211,7 +211,9 @@ test('提醒规则只有管理员可以保存，预览工作台仍然只读', as
   await page.reload();
   await expect(rules.locator('[name="callMinutes"]')).toHaveValue('80');
   const after = await demoState(page);
-  await page.locator('.management-nav [data-val="staff"]').click();
+  await page.locator('.management-nav .rail-main[data-val="home"]').click();
+  await page.locator('[data-ui=role-demo]').click();
+  await page.locator('#dialog [data-ui=admin-view][data-val=staff]').click();
   await page.locator('#review-section').selectOption('work-requests');
   await page.locator('#main [data-ui="service"]').first().click();
   await expect(page.locator('button[form="service-request-form"]')).toBeDisabled();

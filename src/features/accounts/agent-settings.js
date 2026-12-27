@@ -1,9 +1,10 @@
 import { savedProfiles } from '../../services/agent-runtime.js';
-import { demoWorkspace } from '../../data/store.js';
+import { state as workspace, persistState } from '../../data/store.js';
+import { cleanApiDefaults } from '../../services/demo-settings.js';
 import { CareCloud } from '../../services/demo-cloud.js';
 import { hostedAgentEnabled, hostedRequest } from '../../services/hosted-agent.js';
 import { legacyHooks } from '../../core/hooks.js';
-import { currentRoute } from '../../core/navigation.js';
+import { currentPanel, currentRoute } from '../../core/navigation.js';
 
 const endpoints = {
   openai: 'https://api.openai.com/v1',
@@ -29,7 +30,10 @@ export function registerAgentSettings(ui) {
   const hosted = !import.meta.env.CARE_LOCAL_TRIAL;
   const maxLifetime = (hosted ? 1 : 30) * 24 * 60 * 60 * 1000;
   const authorized = () =>
-    currentRoute() === 'admin-settings' && !!ui.adminActor() && (!hosted || hostedAgentEnabled());
+    currentRoute() === 'admin-settings' &&
+    currentPanel() === 'api' &&
+    !!ui.adminActor() &&
+    (!hosted || hostedAgentEnabled());
   const providers = () => ({
     openai: 'OpenAI',
     deepseek: 'DeepSeek',
@@ -138,8 +142,6 @@ export function registerAgentSettings(ui) {
       find('configure').disabled = busy || !state?.manageTicket;
       find('revoke').disabled = busy || paused || !state?.manageTicket || (!grant && !state?.ready);
       find('ping').disabled = busy || !usable || !state?.ticket;
-      find('family').disabled =
-        busy || !usable || !grant || (grant.agents && !grant.agents.family?.enabled);
       find('agents').disabled = busy;
       find('fields').disabled = busy;
     }
@@ -302,13 +304,43 @@ export function registerAgentSettings(ui) {
     find('agents').onclick = () => {
       if (active() && !busy) ui.handlers['admin-view']('assistants');
     };
-    find('family').onclick = () => {
-      if (!active() || !demoWorkspace || CareCloud.active || !state?.grant || find('family').disabled)
-        return;
-      ui.handlers['try-role']('family');
-      if (ui.role() === 'family') ui.show('care-assistant');
-      else status.textContent = t('请先启用默认家属账号。', 'Enable the default family account first.');
-    };
+    if (hosted) {
+      const saved = cleanApiDefaults(workspace.apiDefaults);
+      if (saved) {
+        provider.value = saved.provider;
+        changeProvider();
+        for (const key of ['model', 'maxTokens', 'limit', 'effort'])
+          form.elements[key].value = saved[key];
+      }
+      find('save-defaults').onclick = () => {
+        if (!active() || busy) return;
+        const parsed = cleanApiDefaults({
+          provider: provider.value,
+          model: model.value.trim(),
+          limit: Number(form.elements.limit.value),
+          maxTokens: Number(form.elements.maxTokens.value),
+          effort: form.elements.effort.value,
+        });
+        const feedback = find('defaults-status');
+        if (!parsed || (apiKey.value.trim() && parsed.model.includes(apiKey.value.trim()))) {
+          feedback.textContent = t(
+            '请检查模型 ID、次数和输出上限。请勿在模型名称中填写密钥。',
+            'Check the model ID, request and output limits. Never use a key as the model ID.',
+          );
+          return;
+        }
+        workspace.apiDefaults = parsed;
+        feedback.textContent = CareCloud.active
+          ? t('默认参数已保存，请查看模拟库同步状态。', 'Defaults saved. Check sync status.')
+          : t('默认参数已保存到当前演示工作区。', 'Defaults saved for this demo workspace.');
+        persistState((message) => {
+          feedback.textContent = message;
+        });
+      };
+      form.addEventListener('input', () => {
+        find('defaults-status').textContent = '';
+      });
+    }
     find('refresh').onclick = () => run();
     find('revoke').onclick = () => {
       if (active()) {
@@ -320,7 +352,7 @@ export function registerAgentSettings(ui) {
       find('trial-link').onclick = (event) => {
         if (!active()) event.preventDefault();
       };
-    changeProvider();
+    if (!hosted || !cleanApiDefaults(workspace.apiDefaults)) changeProvider();
     run();
   }
 
@@ -339,15 +371,10 @@ export function registerAgentSettings(ui) {
       medium: t('中', 'Medium'),
       high: t('高', 'High'),
     };
-    const guide = hosted
-      ? t(
-          '测试和所有智能体共用次数，失败也计次，服务商可能计费。授权后，可在账号管理切换到工作人员或志愿者体验。',
-          'Tests and agents share your quota. Failures count and may incur fees. Switch to staff or volunteer from Accounts after creating a grant.',
-        )
-      : t(
-          '测试和所有智能体共用次数，每次调用扣 1 次，失败也计次，服务商可能计费。授权后可在账号管理切换角色。',
-          'Tests and agents share a quota. Each request counts once, even on failure. Fees may apply. Create access to try the sample family account.',
-        );
+    const guide = t(
+      '测试和智能体共用次数，失败也计次，服务商可能计费。授权后可到「管理首页」的「角色演示」切换身份。',
+      'Tests and agents share your quota. Failures count and may incur fees. After authorizing, open Role demo on Admin home.',
+    );
     const privacy = hosted
       ? t(
           '密钥经本站 Supabase 服务加密，标签页仅暂存加密授权，刷新或退出即失效。建议使用短期、低额度的测试密钥，只输入虚构资料。',
@@ -365,7 +392,6 @@ export function registerAgentSettings(ui) {
         <div id="agent-current" aria-live="polite"></div>
         <div id="agent-actions" class="v-row">
           ${btn('check', t('测试连接', 'Test connection'), 'id="agent-ping" disabled')}
-          ${btn('chat', t('体验家属助手', 'Try family AI'), 'id="agent-family" disabled' + (!demoWorkspace || CareCloud.active ? ' hidden' : ''), 'soft')}
           ${btn('', hosted ? t('查看余量', 'Check quota') : t('刷新状态', 'Refresh'), 'id="agent-refresh" disabled')}
           ${btn('', t('停用', 'Pause'), 'id="agent-revoke" disabled', 'plain')}
         </div>
@@ -391,6 +417,24 @@ export function registerAgentSettings(ui) {
           false,
           'settings',
         )}
+        ${
+          hosted
+            ? `<div class="v-stack agent-defaults">
+          <div class="v-row">${btn('save', t('保存默认参数', 'Save defaults'), 'id="agent-save-defaults"', 'soft')}<span id="agent-defaults-status" role="status"></span></div>
+          <small>${
+            CareCloud.active
+              ? t(
+                  '仅同步服务商、模型、思考强度、调用次数和输出上限。密钥、授权和失效时间不会同步。保存参数不会发起调用或更改当前授权。',
+                  'Only provider, model, effort and limits sync. Keys, grants and expiry stay private. Saving makes no model call and does not change active access.',
+                )
+              : t(
+                  '仅保存服务商、模型、思考强度、调用次数和输出上限。要共享默认参数，请先连接模拟库。',
+                  'Save provider, model, effort and limits only. Connect the demo database first to share defaults.',
+                )
+          }</small>
+        </div>`
+            : ''
+        }
       </fieldset>
       <p class="${hosted ? 'agent-privacy' : 'v-muted'}">${privacy}</p>
       <div class="v-row"><button id="agent-configure" class="v-btn solid" type="submit" disabled>${icon('save')}${t('生成临时授权', 'Create grant')}</button><span id="agent-status" role="status"></span></div>

@@ -1,5 +1,7 @@
 import { main, dialog } from '../core/dom.js';
+import { currentPanel, currentRoute } from '../core/navigation.js';
 import { initialState } from '../data/defaults.js';
+import { cleanSharedSettings } from './demo-settings.js';
 
 import { projectUrl as url, publishableKey as key } from './demo-project.js';
 
@@ -40,6 +42,8 @@ const CareCloud = (() => {
   const snapshot = (state) => {
     const result = { visits: state.imaging.visits };
     for (const k of fields) if (state[k] !== undefined) result[k] = state[k];
+    const settings = cleanSharedSettings(state);
+    if (Object.keys(settings).length) result.sharedSettings = settings;
     return result;
   };
   function restore(data) {
@@ -52,6 +56,7 @@ const CareCloud = (() => {
     )
       throw Error('patients');
     for (const k of fields) if (Object.hasOwn(data, k)) result[k] = data[k];
+    Object.assign(result, cleanSharedSettings(data.sharedSettings));
     result.imaging = { visits: data.visits, assets: [], jobs: [], connectors: [] };
     result.sampleTasksAdded = true;
     return result;
@@ -74,34 +79,60 @@ const CareCloud = (() => {
     if (rows.length !== 1) throw Error('access');
     return rows[0];
   };
+  const canManage = () =>
+    enabled &&
+    storage.getItem('care.access.v2') === 'demo-admin' &&
+    currentRoute() === 'admin-settings' &&
+    currentPanel() === 'sync';
   function settings(t) {
-    if (!enabled) return '';
-    if (auth)
-      return (
-        '<div class="v-between" style="padding:16px 24px;background:#eaf6f1"><p>' +
-        t('已连接模拟库，可选择演示角色。', 'Connected. Choose a demo role.') +
-        '</p><button type="button" id="cloud-off">' +
-        t('断开连接', 'Disconnect') +
-        '</button></div>'
-      );
-    return `<details id="cloud-settings" style="padding:18px 24px;border-top:1px solid #dceae4;background:#f5faf8"><summary style="cursor:pointer;font-weight:700;color:#126858">${t('模拟库同步设置', 'Demo sync settings')}</summary>
-    <div class="v-stack" style="padding-top:16px"><small>${t('仅限虚构资料。两站使用同一个测试邮箱和独立的测试密码。不会上传已有本地记录。', 'Synthetic only. Use the same test login on both sites. Existing local records stay here.')}</small>
-    <input id="cloud-mail" type="email" placeholder="${t('测试邮箱', 'Test email')}" autocomplete="off">
-    <input id="cloud-pass" type="password" placeholder="${t('测试密码', 'Test password')}" autocomplete="off">
-    <button type="button" class="v-btn solid" id="cloud-on">${t('连接模拟库', 'Connect')}</button><small role="status" id="cloud-result"></small></div></details>`;
+    if (!canManage()) return '';
+    const panel = active
+      ? `<div class="v-row"><button type="button" class="v-btn" id="cloud-off">${t('断开连接', 'Disconnect')}</button></div>`
+      : `<p>${t('仅限虚构资料。连接后读取模拟库，不上传已有本地记录。请先连接，再生成 API 临时授权。', 'Synthetic data only. Connecting loads the cloud workspace and leaves existing local records here. Connect before creating temporary API access.')}</p>
+        <div class="v-two">
+          <label class="v-field"><span>${t('测试邮箱', 'Test email')}</span><input id="cloud-mail" type="email" autocomplete="off" required></label>
+          <label class="v-field"><span>${t('测试密码', 'Test password')}</span><input id="cloud-pass" type="password" autocomplete="off" required></label>
+        </div>
+        <div class="v-row"><button type="button" class="v-btn solid" id="cloud-on">${t('连接模拟库', 'Connect')}</button></div>`;
+    return `<section id="cloud-settings" class="v-box v-stack">
+      <h2>${t('模拟库同步设置', 'Demo sync settings')}</h2>
+      <p>${t('连接后，模拟记录、照护提醒、随访时间与时限、家属快捷提问开关、模型和调用限额在同一模拟库内共享。', 'Connected sessions share demo records, care reminders, callback and timeout settings, family question shortcuts, model defaults and call limits.')}</p>
+      <p class="v-muted">${t('账号、密码、API 密钥和临时授权不参与同步。连接或断开会刷新页面，当前标签页的临时授权将失效。', 'Sync excludes accounts, passwords, API keys and grants. Connecting or disconnecting reloads this page and ends temporary access in this tab.')}</p>
+      ${panel}
+      <p role="status" id="cloud-result"></p>
+    </section>`;
   }
   if (enabled)
     document.addEventListener('click', async (e) => {
+      if (!canManage() || !e.target.closest('#cloud-settings')) return;
       if (e.target.id === 'cloud-off') {
+        if (!active) return;
+        const en = document.documentElement.lang === 'en';
+        if (busy) {
+          document.getElementById('cloud-result').textContent = en
+            ? 'Wait for the current sync to finish.'
+            : '正在同步，请稍后再断开。';
+          return;
+        }
+        if (
+          (dirty || storage.getItem('care.cloud.pending')) &&
+          !confirm(
+            en ? 'Disconnect and discard unsynced changes?' : '断开后将丢弃尚未同步的修改。继续吗？',
+          )
+        )
+          return;
+        dirty = false;
         clear();
         storage.setItem('care.openSettings', '1');
         location.reload();
         return;
       }
-      if (e.target.id !== 'cloud-on') return;
+      if (e.target.id !== 'cloud-on' || active) return;
       const mail = document.getElementById('cloud-mail'),
         pass = document.getElementById('cloud-pass');
       const msg = document.getElementById('cloud-result');
+      if (!mail.reportValidity() || !pass.reportValidity()) return;
+      const stillHere = () => canManage() && e.target.isConnected && !stopped;
       e.target.disabled = true;
       msg.textContent = document.documentElement.lang === 'en' ? 'Connecting…' : '正在连接模拟库…';
       try {
@@ -109,11 +140,13 @@ const CareCloud = (() => {
           email: mail.value.trim(),
           password: pass.value,
         });
+        if (!stillHere()) return;
         if (!res.access_token) throw Error('auth');
         const row = await read(res.access_token);
-        storage.removeItem('care.cloud.pending');
+        if (!stillHere()) return;
         storage.setItem(cache, JSON.stringify(restore(row.payload)));
         storage.setItem(authKey, JSON.stringify({ token: res.access_token, revision: row.revision }));
+        storage.removeItem('care.cloud.pending');
         storage.setItem('care.openSettings', '1');
         location.reload();
       } catch {
@@ -158,20 +191,34 @@ const CareCloud = (() => {
       true,
     );
     refresh.onclick = async () => {
-      if (busy) return;
-      if (dirty && !confirm(t('本页未同步的修改将被替换。继续吗？', 'Replace unsaved local changes?')))
+      if (busy || refresh.disabled) return;
+      if (
+        (dirty || storage.getItem('care.cloud.pending')) &&
+        !confirm(t('本页未同步的修改将被替换。继续吗？', 'Replace unsaved local changes?'))
+      )
         return;
+      const before = auth.revision;
+      const previous = storage.getItem(cache);
+      refresh.disabled = true;
       try {
         const row = await read();
-        if (busy || !storage.getItem(authKey)) return;
-        storage.removeItem('care.cloud.pending');
+        if (
+          busy ||
+          !storage.getItem(authKey) ||
+          before !== auth.revision ||
+          previous !== storage.getItem(cache)
+        )
+          return;
         storage.setItem(cache, JSON.stringify(restore(row.payload)));
         auth.revision = row.revision;
         storage.setItem(authKey, JSON.stringify(auth));
+        storage.removeItem('care.cloud.pending');
         dirty = false;
         location.reload();
       } catch {
         label.textContent = t('读取失败，请检查网络或重新登录', 'Check network or sign in again');
+      } finally {
+        refresh.disabled = false;
       }
     };
     status.append(label, refresh);
@@ -179,7 +226,7 @@ const CareCloud = (() => {
     const ok = () =>
       (label.textContent =
         t('模拟库已连接 · 仅限虚构资料', 'Demo connected · Synthetic data only') +
-        ' · v' +
+        t(' · 修订号 ', ' · Revision ') +
         auth.revision);
     last =
       auth.revision && !storage.getItem('care.cloud.pending')
@@ -207,9 +254,9 @@ const CareCloud = (() => {
         });
         if (stopped || !storage.getItem(authKey)) return;
         storage.setItem(authKey, JSON.stringify(auth));
-        storage.removeItem('care.cloud.pending');
         last = serialized;
         dirty = last !== JSON.stringify(snapshot(getState()));
+        if (!dirty) storage.removeItem('care.cloud.pending');
         ok();
       } catch (err) {
         stopped = true;
@@ -267,6 +314,7 @@ const CareCloud = (() => {
     sync();
   }
   return {
+    enabled,
     active,
     projectUrl: url,
     publishableKey: key,

@@ -87,7 +87,7 @@ test('模拟库在另一站点写入后可读取，保存只提交允许的演�
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.locator('#cloud-read')).toBeVisible();
   await page.locator('#cloud-read').click();
-  await expect(page.locator('body')).toContainText('仅限虚构资料 · v2');
+  await expect(page.locator('body')).toContainText('仅限虚构资料 · 修订号 2');
   await saveNote(page, '新模拟记录');
   await expect.poll(() => writes.length).toBe(1);
   const { expected, snapshot } = writes[0];

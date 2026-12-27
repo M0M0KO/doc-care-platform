@@ -75,7 +75,7 @@ async function hostedDemo(page) {
 }
 
 async function grant(page, limit = 4) {
-  await navigate(page, 'admin-settings');
+  await navigate(page, 'admin-settings/api');
   const form = page.locator('#agent-settings');
   await form.locator('[name=model]').fill('demo-base');
   await form.locator('[name=apiKey]').fill(standIn);
@@ -162,7 +162,7 @@ test('域名版智能体策略随授权生效，可对比两次结果并撤销�
   );
   expect(saved).not.toContain(standIn);
   expect(saved).not.toContain('份校对稿');
-  await navigate(page, 'admin-settings');
+  await navigate(page, 'admin-settings/api');
   await expect(page.locator('#agent-current')).toContainText('剩余 2 / 4 次');
   await page.locator('#agent-revoke').click();
   await expect(page.locator('#agent-current')).toContainText('已停用');
@@ -178,8 +178,9 @@ test('域名版智能体策略随授权生效，可对比两次结果并撤销�
 test('管理员切换工作人员后仅提交所选量表摘要，调用元数据不记入病例', async ({ page }) => {
   const { rows, calls, unexpected } = await hostedDemo(page);
   await grant(page);
-  await navigate(page, 'account-settings');
-  await page.locator('[data-ui=try-role][data-val=staff]').click();
+  await navigate(page, 'accounts');
+  await page.locator('[data-ui=role-demo]').click();
+  await page.locator('#dialog [data-ui=try-role][data-val=staff]').click();
   await expect(page).toHaveURL(/#work-today$/);
   await navigate(page, 'work-reports');
   await page.locator('#staff-assistant > summary').click();

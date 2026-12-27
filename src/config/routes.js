@@ -14,7 +14,6 @@ export const adminSections = [
   ['manage', '账号管理', 'Account management', 'account', 'lilac'],
   ['team', '团队管理', 'Team', 'team', 'aqua'],
   ['patients', '全部患者', 'All patients', 'folder', 'mint'],
-  ['staff', '工作台', 'Staff workspace', 'staff', 'sky'],
   ['reports', '全部报告', 'Reports', 'report', 'sky'],
   ['stats', '数据统计', 'Statistics', 'chart', 'aqua'],
   ['research', '多中心研究', 'Research', 'database', 'mint'],
@@ -23,7 +22,7 @@ export const adminSections = [
   ['settings', '系统设置', 'System settings', 'settings', 'peach'],
 ];
 
-export const adminPreview = (id) => id === 'staff' || id === 'reports';
+export const adminPreview = (id) => id === 'reports';
 
 export function staffSection(route) {
   const parent = {

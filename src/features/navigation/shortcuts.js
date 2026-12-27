@@ -1,4 +1,4 @@
-import { currentRoute } from '../../core/navigation.js';
+import { currentRoute, currentPanel, panelPath } from '../../core/navigation.js';
 import { state } from '../../data/store.js';
 
 // Keep the rendered page (including drafts) intact for same-page destinations.
@@ -185,58 +185,54 @@ function familyLinks(ui) {
 }
 
 function adminLinks(ui) {
-  const filter = ui.activeTeamFilter();
-  const account = (action, id) => onPage(ui, 'account-settings', () => ui.handlers[action](id));
-  const tasks = (id) => onPage(ui, 'admin-team', () => ui.handlers['team-filter'](id));
+  const here = currentPanel();
+  const links = (group, items) =>
+    items
+      .filter(Boolean)
+      .map(([id, zh, en, symbol]) => [
+        id,
+        zh,
+        en,
+        symbol,
+        () => ui.show(panelPath('admin-' + group, id)),
+        here === id,
+      ]);
   return {
-    manage: [
-      currentRoute() !== 'account-settings' && [
-        'create-account',
-        '新增账号',
-        'New account',
-        'plus',
-        account('add-account'),
-      ],
-      [
-        'access-history',
-        '权限变更',
-        'Access history',
-        'history',
-        () => ui.handlers['account-history'](),
-      ],
-    ],
-    team: [
-      ['members', '成员与分工', 'Team members', 'team', tasks('members'), filter === 'members'],
-      ['assign', '任务分配', 'Task assignment', 'notes', tasks('all'), filter !== 'members'],
-    ],
-    stats: [
-      ['current', '当前质量', 'Current quality', 'chart', section(ui, 'admin-stats', '#quality67')],
-      ['quality', '期间质量', 'Period quality', 'check', section(ui, 'admin-stats', '#quality-metrics')],
-      [
-        'workload',
-        '团队工作量',
-        'Workload',
-        'chart',
-        section(ui, 'admin-stats', '#work-stats .coord-table'),
-      ],
-    ],
-    settings: [
-      ['reminders', '照护提醒', 'Reminders', 'bell', section(ui, 'admin-settings', '#admin-rules')],
-      [
-        'limits',
-        '随访与时限',
-        'Follow-up rules',
-        'time',
-        section(ui, 'admin-settings', '#coord-settings'),
-      ],
-      ui.hasModelSettings() && [
-        'api',
-        '模型与 API',
-        'Model & API',
-        'settings',
-        section(ui, 'admin-settings', '#agent-settings'),
-      ],
-    ],
+    team: links('team', [
+      ['members', '成员与分工', 'Team members', 'team'],
+      ['assign', '任务分配', 'Task assignment', 'notes'],
+    ]),
+    stats: links('stats', [
+      ['quality', '期间质量', 'Period quality', 'chart'],
+      ['current', '当前质量', 'Current quality', 'check'],
+      ['workload', '团队工作量', 'Team workload', 'team'],
+    ]),
+    settings: links('settings', [
+      ['reminders', '照护提醒', 'Care reminders', 'bell'],
+      ['limits', '随访与时限', 'Follow-up rules', 'time'],
+      ui.hasModelSettings() && ['api', '模型与 API', 'Model & API', 'settings'],
+      ui.hasSyncSettings() && ['sync', '模拟库同步', 'Demo sync', 'database'],
+    ]),
+  };
+}
+
+export function installAdminPanels(ui) {
+  ui.openAdminPanel = (group, id) => {
+    if (!ui.adminActor()) return;
+    const entries = adminLinks(ui)[group];
+    entries?.find((entry) => entry[0] === id)?.[4]();
+  };
+  ui.adminTabs = (group) => {
+    const { t, action, btn } = ui;
+    const tabs = adminLinks(ui)[group].map(([id, zh, en, symbol, , selected]) =>
+      btn(
+        symbol,
+        t(zh, en),
+        action('admin-view', group + ':' + id) + ' aria-pressed="' + selected + '"',
+        selected ? 'solid' : 'soft',
+      ),
+    );
+    return '<div class="v-row admin-tabs admin-tabs-' + group + '">' + tabs.join('') + '</div>';
   };
 }
 

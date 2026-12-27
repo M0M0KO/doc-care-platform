@@ -86,7 +86,7 @@ test('今日待办可查看超时原因，交接确认后只保留求助提醒�
 test('管理员可调整本地提醒时限，首页与团队按任务去重，预览只读', async ({ page }) => {
   await login(page, '900001');
   await addExample(page);
-  await navigate(page, 'admin-settings');
+  await navigate(page, 'admin-settings/limits');
   const form = page.locator('#coord-settings');
   await expect(form.locator('[name="reviewHours"]')).toHaveValue('24');
   await expect(form.locator('[name="handoverHours"]')).toHaveValue('2');
@@ -105,7 +105,9 @@ test('管理员可调整本地提醒时限，首页与团队按任务去重，�
   await expect(item).toContainText('求助超时');
   await expect(item).toContainText('接手超时');
   const before = await demoState(page);
-  await page.locator('.management-nav [data-val="staff"]').click();
+  await page.locator('.management-nav .rail-main[data-val="home"]').click();
+  await page.locator('[data-ui=role-demo]').click();
+  await page.locator('#dialog [data-ui=admin-view][data-val=staff]').click();
   await page.locator('#review-section').selectOption('work-requests');
   await act(page, 'filter', 'late').click();
   await expect(task(page, id)).toContainText('时限 6 小时');

@@ -4,13 +4,11 @@ import { currentRoute } from '../../core/navigation.js';
 import { state, selection, replaceState } from '../../data/store.js';
 
 // 管理员预览使用独立副本，离开时恢复原记录和上次选择的访视。
-export function createReview(
-  ui,
-  { admin, reviewing, patientExists, patientOption, currentId, demoEntry, trySample, myAccounts },
-) {
+export function createReview(ui, { admin, reviewing, patientExists, patientOption, currentId }) {
   const { handlers, show, ctx, btn, t, action, staff, tag, opt } = ui;
   let beforeReview = null,
     previousImaging;
+  let staffDemo = false;
   function beginReview() {
     if (beforeReview) return;
     beforeReview = state;
@@ -23,6 +21,7 @@ export function createReview(
     if (!beforeReview) return;
     replaceState(beforeReview);
     beforeReview = null;
+    staffDemo = false;
     [selection.imagingPatientId, selection.imagingVisitId] = previousImaging;
     ui.resetFilters();
   }
@@ -47,12 +46,15 @@ export function createReview(
       log: 'admin-log',
     };
     if (Object.hasOwn(destination, view)) {
-      show(destination[view]);
+      if (id && ['settings', 'stats', 'team'].includes(view)) ui.openAdminPanel(view, id);
+      else show(destination[view]);
       return;
     }
+    if (id && !patientExists(id)) return;
+    if (view === 'staff') staffDemo = true;
+    else if (view === 'reports' || view === 'family') staffDemo = false;
     beginReview();
     if (id) {
-      if (!patientExists(id)) return;
       const visit = currentId() === id ? ctx().visit.id : '';
       selectForReview(id, visit);
     }
@@ -61,7 +63,6 @@ export function createReview(
         family: 'care-home',
         file: 'work-patient',
         staff: 'work-today',
-        patientPreview: 'work-patients',
         reports: 'work-reports',
         analysis: 'work-integrations',
       }[view] || 'accounts',
@@ -72,15 +73,14 @@ export function createReview(
   function reviewBar() {
     const id = currentId(),
       all = state.patients;
-    return `<div class="v-width v-review"><div class="v-row">${reviewButton('home', '', '管理首页', 'Admin home', 'home')}${staff() ? `<select id="review-section" aria-label="${t('预览工作页面', 'Preview workspace')}">${staffSections.map(([route, cn, en]) => opt(route, t(cn, en), staffSection(currentRoute()))).join('')}</select>` : ''}${tag(t('只读', 'Read only'), 'warm')}<b>${staff() ? t('工作人员视图', 'Staff view') : t('家属视图', 'Family view')}</b></div>
-      <div class="v-row"><select id="admin-patient" aria-label="${t('选择患者', 'Select patient')}">${all.map((p) => opt(p.id, patientOption(p.id) + (p.archivedAt ? t('（已归档）', ' (archived)') : ''), id)).join('')}</select>
-      ${staff() ? reviewButton('family', id, '预览家属端', 'Preview family', 'family') : reviewButton('file', id, '预览档案', 'Preview file', 'folder')}${staff() ? demoEntry('staff', true) : id === 'DOC-0001' ? demoEntry('family', true) : trySample(myAccounts().find((a) => a.sample && a.patient === id))}</div></div>`;
+    return `<div class="v-width v-review"><div class="v-row">${reviewButton('home', '', '管理首页', 'Admin home', 'home')}${staffDemo && staff() ? `<select id="review-section" aria-label="${t('预览工作页面', 'Preview workspace')}">${staffSections.map(([route, cn, en]) => opt(route, t(cn, en), staffSection(currentRoute()))).join('')}</select>` : ''}${tag(t('只读', 'Read only'), 'warm')}<b>${staff() ? (staffDemo ? t('工作人员视图', 'Staff view') : currentRoute() === 'work-reports' ? t('全部报告', 'Reports') : t('患者档案', 'Patient file')) : t('家属视图', 'Family view')}</b></div>
+      <div class="v-row"><select id="admin-patient" aria-label="${t('选择患者', 'Select patient')}">${all.map((p) => opt(p.id, patientOption(p.id) + (p.archivedAt ? t('（已归档）', ' (archived)') : ''), id)).join('')}</select></div></div>`;
   }
   window.addEventListener(
     'change',
     (e) => {
       if (!reviewing()) return;
-      if (e.target.id === 'review-section' && staff()) {
+      if (e.target.id === 'review-section' && staffDemo && staff()) {
         e.stopImmediatePropagation();
         show(e.target.value);
         return;

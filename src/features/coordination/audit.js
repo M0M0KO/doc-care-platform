@@ -146,12 +146,6 @@ export function registerAudit(ui) {
       .filter((x) => scope === 'all' || scope === x.category)
       .sort((a, b) => b.at.localeCompare(a.at));
   }
-  handlers['account-history'] = () => {
-    if (!adminActor()) return;
-    scope = 'access';
-    limit = 20;
-    ui.show('admin-log');
-  };
   handlers['audit-scope'] = (k) => {
     if (adminActor() && filters.some((x) => x[0] === k)) {
       scope = k;

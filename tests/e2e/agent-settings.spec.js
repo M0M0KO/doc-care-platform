@@ -30,10 +30,10 @@ test('管理员配置的本机限额由连通测试与交班草稿共用，浏�
   try {
     const base = await listen(app);
     const url = (await listen(upstream)) + '/v1';
-    await page.goto(base + '/platform/#admin-settings');
+    await page.goto(base + '/platform/#admin-settings/api');
     await page.locator('[data-ui="fill-demo"]').click();
     await page.locator('[form="account-login"]').click();
-    await expect(page).toHaveURL(/#admin-settings$/);
+    await expect(page).toHaveURL(/#admin-settings\/api$/);
     const form = page.locator('#agent-settings');
     const field = (name) => form.locator('[name="' + name + '"]');
     const current = page.locator('#agent-current');
@@ -122,7 +122,7 @@ test('已有本机文件可直接限次，失败照常计次，服务端按时�
   try {
     const base = await listen(service);
     await login(page, '900001', base + '/platform/');
-    await navigate(page, 'admin-settings');
+    await navigate(page, 'admin-settings/api');
     await expect(page.locator('#agent-settings [name=provider]')).toHaveValue('file');
     await expect(page.locator('#agent-settings [name=apiKey]')).toBeHidden();
     await page.locator('#agent-configure').click();

@@ -25,9 +25,11 @@ test('管理员按最新状态展开质量名单，科研阶段仅显示编号�
   });
   await page.evaluate((d) => sessionStorage.setItem('care.demo.records', JSON.stringify(d)), data);
   await page.reload();
-  await navigate(page, 'admin-stats');
+  await navigate(page, 'admin-stats/current');
   const dash = page.locator('#quality67');
   await expect(dash).toContainText('照护与随访质量');
+  await expect(dash).not.toContainText('上方报表');
+  await expect(page.locator('#work-stats,[data-ui=stats-period],[data-ui=stats-export]')).toHaveCount(0);
   await expect(dash.locator('[data-quality-panel]')).toHaveCount(4);
   await expect(dash).not.toContainText('家属隐私原文');
   await expect(dash.locator('[data-ui*=export],[data-ui*=research]')).toHaveCount(0);
@@ -38,7 +40,11 @@ test('管理员按最新状态展开质量名单，科研阶段仅显示编号�
   await expect(month.locator('li')).not.toContainText('王建国');
   await expect(month.locator('li')).toContainText('逾期未确认');
   await expect(metric(page, 'month3')).toContainText('—');
+  await navigate(page, 'admin-stats');
   await page.locator('[data-ui="stats-period"][data-val="1"]').click();
+  await expect(dash).toHaveCount(0);
+  await navigate(page, 'admin-stats/current');
+  await month.locator('summary').click();
   await expect(month.locator('li')).toContainText('逾期未确认');
   const feedback = metric(page, 'feedback');
   await feedback.locator('summary').click();
@@ -54,7 +60,7 @@ test('窄屏英文展开有效心率记录和各阶段分母，首选语言不�
   await page.clock.setFixedTime(new Date('2026-12-26T02:00:00Z'));
   await page.setViewportSize({ width: 360, height: 812 });
   await login(page, '900001');
-  await navigate(page, 'admin-stats');
+  await navigate(page, 'admin-stats/current');
   const heart = metric(page, 'heart');
   const rate = await heart.locator('strong').textContent();
   await page.locator('[data-ui="language"]').first().click();
@@ -79,6 +85,10 @@ test('管理指标和名单不进入工作人员、家属或志愿者页面', as
     await login(page, role);
     await navigate(page, 'admin-stats', start);
     await expect(page.locator('#quality67,[data-quality-metric]')).toHaveCount(0);
+    await navigate(page, 'admin-stats/current', start);
+    await expect(page.locator('#quality67,[data-quality-metric]')).toHaveCount(0);
+    await navigate(page, 'admin-stats/workload', start);
+    await expect(page.locator('#work-stats')).toHaveCount(0);
     if (role === 'staff') {
       await page.locator('.rail-expand[data-val=work-history]').click();
       await page.locator('.rail-child[data-val=stats]').click();

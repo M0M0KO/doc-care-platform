@@ -60,10 +60,10 @@ test('工作人员能按姓名、编号和待办筛选，支持切换每页人�
   await navigate(page, 'account-settings', 'work-today');
 });
 
-test('管理员的十个入口、只读预览和可选的账号类型', async ({ page }) => {
+test('管理员的九个业务入口、只读报告和可选的账号类型', async ({ page }) => {
   await login(page, '900001');
   const cards = page.locator('#main [data-ui="admin-view"]');
-  await expect(cards).toHaveCount(10);
+  await expect(cards).toHaveCount(9);
   await expect(cards.first()).toHaveAttribute('data-val', 'manage');
   const before = await demoState(page);
   await page.locator('.rail-main[data-val="reports"]').click();

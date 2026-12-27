@@ -40,8 +40,14 @@
     border-radius: 12px;
     color: #173f3b;
   }
-  .rail-row:hover {
-    background: var(--tone, #eff7f4);
+  /* The label and disclosure arrow share one surface, including on hover. */
+  .rail-row:is(:hover, :has(:focus-visible)) {
+    background: #eff7f4;
+    color: #085a4f;
+  }
+  .v-mode #v-top .family-rail .rail-row > button:hover {
+    background: transparent;
+    box-shadow: none;
   }
   .rail-row:has([aria-current='page']) {
     color: #085a4f;
@@ -120,7 +126,6 @@
     border-radius: 10px;
   }
   .v-mode #v-top .family-rail button.rail-expand:hover {
-    background: #116b5c10;
     color: #085a4f;
   }
   .rail-expand[aria-expanded='false'] svg {

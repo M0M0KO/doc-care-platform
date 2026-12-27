@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await login(page, '900001');
 });
 
-test('首页根据实际待办提供分配入口，侧栏收起后恢复十个功能入口', async ({ page }) => {
+test('首页根据实际待办提供分配入口，侧栏收起后恢复九个功能入口', async ({ page }) => {
   const cards = page.locator('.admin-home .admin-links button:visible');
   await expect(cards).toHaveCount(0);
   const first = page.locator('[data-priority-task]').first();
@@ -18,7 +18,7 @@ test('首页根据实际待办提供分配入口，侧栏收起后恢复十个�
   await expect(page.locator('#team-transfer [name=tasks]')).toHaveValue(id);
   await page.locator('#dialog .dialog-header button').first().click();
   await page.locator('.rail-toggle').click();
-  await expect(cards).toHaveCount(10);
+  await expect(cards).toHaveCount(9);
   await page.locator('.rail-toggle').click();
   const count = await filter(page, 'late').locator('strong').textContent();
   await filter(page, 'late').click();
@@ -44,23 +44,28 @@ test('成员分工与任务分开，指定成员后切换状态保留人员和�
   await expect(child(page, 'assign')).toHaveAttribute('aria-current', 'location');
 });
 
-test('权限变更直达操作记录，预览与切换账号相互独立', async ({ page }) => {
+test('权限变更仅归入操作记录，预览与切换账号相互独立', async ({ page }) => {
   await main(page, 'manage').click();
   const before = await demoState(page);
   const switchRole = page.locator('[data-ui=try-role][data-val=staff]');
-  await expect(switchRole).toContainText('切换为工作人员');
-  await page.locator('#main [data-ui=admin-view][data-val=staff]').first().click();
+  await expect(switchRole).toHaveCount(0);
+  await main(page, 'home').click();
+  await page.locator('[data-ui=role-demo]').click();
+  await page.locator('#dialog [data-ui=admin-view][data-val=staff]').click();
   await expect(page.locator('.v-review')).toContainText('只读');
   await main(page, 'manage').click();
   await expect(page.locator('.account-filters')).toBeVisible();
   expect(await demoState(page)).toEqual(before);
   await page.locator('[data-ui=volAssign][data-val=volunteer]').click();
   await page.locator('[form=assignment]').click();
-  await child(page, 'access-history').click();
+  await expect(child(page, 'access-history')).toHaveCount(0);
+  await main(page, 'log').click();
+  await page.locator('#coord-log [data-val=access]').click();
   await expect(page.locator('#coord-log [data-val=access]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#coord-log')).toContainText('志愿者 · volunteer');
   await expect(page.locator('#coord-log')).not.toContainText('123456');
-  await main(page, 'manage').click();
+  await main(page, 'home').click();
+  await page.locator('[data-ui=role-demo]').click();
   await switchRole.click();
   await expect(page).toHaveURL(/#work-today$/);
   await expect(page.locator('.v-review')).toHaveCount(0);
@@ -72,7 +77,7 @@ test('手机大字号下无需侧栏也能切换分工和任务，英文无横�
   await page.locator('.v-lang').first().click();
   const fits = async () =>
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  await expect(page.locator('.admin-home .admin-links button:visible')).toHaveCount(10);
+  await expect(page.locator('.admin-home .admin-links button:visible')).toHaveCount(9);
   await fits();
   await page.locator('#main [data-ui=admin-view][data-val=team]').click();
   await expect(page.locator('#admin-results')).toBeVisible();

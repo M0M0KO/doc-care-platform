@@ -62,17 +62,21 @@ test('随访日历添加计划，预计日期不会提前创建任务，完成�
   expect((await one()).followUp.at).toBe('2027-01-03T10:00');
 });
 
-test('两种工作统计均可按筛选下载汇总 CSV，不包含患者和原始记录', async ({ page }) => {
+test('管理员两页报表和工作人员统计均按筛选下载完整 CSV，不包含患者和原始记录', async ({ page }) => {
   await login(page, '900001');
   await navigate(page, 'admin-stats');
-  for (const role of ['admin', 'staff']) {
-    if (role === 'staff') {
+  for (const panel of ['quality', 'workload', 'staff']) {
+    if (panel === 'workload') await navigate(page, 'admin-stats/workload');
+    if (panel === 'staff') {
       await change(page, 'staff');
       await page.locator('.rail-expand[data-val=work-history]').click();
       await page.locator('.rail-child[data-val=stats]').click();
     }
     await action(page, 'stats-period', '30').click();
-    await expect(page.locator('#quality-metrics .metric')).toHaveCount(4);
+    await expect(page.locator('#quality-metrics .metric')).toHaveCount(panel === 'workload' ? 0 : 4);
+    await expect(page.locator('#work-stats .coord-table')).toHaveCount(panel === 'quality' ? 0 : 1);
+    await expect(page.locator('#quality67')).toHaveCount(0);
+    if (panel !== 'staff') await expect(action(page, 'stats-export')).toHaveText('导出完整报表 CSV');
     const download = page.waitForEvent('download');
     await action(page, 'stats-export').click();
     const file = await download;
@@ -80,6 +84,7 @@ test('两种工作统计均可按筛选下载汇总 CSV，不包含患者和原�
     const csv = await readFile(await file.path(), 'utf8');
     expect(csv).toContain('志愿者随访一次通过率');
     expect(csv).toContain('电话接通率');
+    expect(csv).toContain('受派电话');
     expect(csv).not.toMatch(/DOC-000|王建国|CRS-R/);
   }
 });

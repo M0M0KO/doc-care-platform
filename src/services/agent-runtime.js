@@ -15,7 +15,7 @@ const draftsKey = 'care.agent-policy.v1',
   logKey = 'care.agent-events.v1';
 const role = () => sessionStorage.getItem('care.access.v2')?.replace(/^demo-/, '');
 export function agentAvailable() {
-  return !!(demoWorkspace && !CareCloud.active && (local || hostedAgentEnabled()));
+  return !!(demoWorkspace && (local ? !CareCloud.active : hostedAgentEnabled()));
 }
 function allowed(id) {
   if (!agentAvailable() || !Object.hasOwn(agentDefinitions, id)) return false;

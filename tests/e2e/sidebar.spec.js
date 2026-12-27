@@ -188,11 +188,11 @@ test('管理员从首页跨页新建账号、筛选未分配任务并进入只�
   await login(page, '900001');
   await expect(main(page, 'home')).toHaveAttribute('aria-current', 'page');
   await expect(child(page, 'api')).toHaveCount(0);
-  await expect(nav(page).locator('.rail-main')).toHaveCount(11);
-  await arrow(page, 'manage').click();
-  await expect(page).toHaveURL(/#accounts$/);
-  await child(page, 'create-account').click();
-  await expectPage(page, 'account-settings', 'manage');
+  await expect(nav(page).locator('.rail-main')).toHaveCount(10);
+  await expect(arrow(page, 'manage')).toHaveCount(0);
+  await main(page, 'manage').click();
+  await expect(page.locator('#main .account-filters')).toBeVisible();
+  await page.locator('#main [data-ui=add-account]').click();
   await expect(page.locator('#new-account')).toBeVisible();
   await page.locator('#dialog .dialog-header button').first().click();
   await arrow(page, 'team').click();
@@ -205,14 +205,17 @@ test('管理员从首页跨页新建账号、筛选未分配任务并进入只�
   );
   await page.locator('.v-lang').click();
   await expect(main(page, 'team')).toContainText('Team');
-  await expect(main(page, 'staff')).toContainText('Read only');
-  await main(page, 'staff').click();
+  await expect(main(page, 'staff')).toHaveCount(0);
+  await expect(main(page, 'reports')).toContainText('Read only');
+  await main(page, 'home').click();
+  await page.locator('[data-ui=role-demo]').click();
+  await page.locator('#dialog [data-ui=admin-view][data-val=staff]').click();
   await expect(page.locator('.v-review')).toBeVisible();
   await expect(page.locator('.staff-nav')).toHaveCount(0);
   await expect(page.locator('.family-rail')).toHaveCount(1);
   await expect(child(page, 'schedule')).toHaveCount(0);
   await main(page, 'manage').click();
-  await expectPage(page, 'account-settings', 'manage');
+  await expect(main(page, 'manage')).toHaveAttribute('aria-current', 'page');
   await page.locator('#main [data-ui=account-filter][data-val=volunteer]').click();
   await expect(page.locator('#main [data-ui=account-filter][data-val=volunteer]')).toHaveAttribute(
     'aria-pressed',

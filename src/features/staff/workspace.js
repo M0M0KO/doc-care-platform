@@ -134,7 +134,7 @@ function registerStaff(ui) {
               const count = counts.get(p.id) || 0;
               return `<div class="v-line v-task">${pic('folder')}<div class="v-task-main"><div class="v-row"><strong>${h(ui.patientOption(p.id))}</strong>${count ? tag(t(`${count} 条待办`, `${count} open`), 'warm') : ''}${feedback.has(p.id) ? tag(t('照护反馈待回复', 'Care feedback pending'), 'warm') : ''}</div>
         <p>${h(label(p.sex))} · ${h(p.age)} ${t('岁', 'years')} · ${h(locationName(locationOf(p)))} · ${h(t(...statuses[followStatus(p)]))}</p></div>
-        <div class="v-row task-actions">${btn('folder', t('打开档案', 'Open file'), action('patient', p.id), 'soft')}${btn('time', t('时间轴', 'Timeline'), action('timeline-open', p.id), 'plain')}${ui.admin() ? ui.reviewButton('family', p.id, '查看家属端', 'Family view', 'family') : ''}</div></div>`;
+        <div class="v-row task-actions">${btn('folder', t('打开档案', 'Open file'), action('patient', p.id), 'soft')}${btn('time', t('时间轴', 'Timeline'), action('timeline-open', p.id), 'plain')}</div></div>`;
             })
             .join('')
         : empty(

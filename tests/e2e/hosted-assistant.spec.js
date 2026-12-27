@@ -43,7 +43,16 @@ function mockSite(address = entry) {
       const respond = (json, status = 200) => route.fulfill({ json, headers, status });
       if (op === 'configure') {
         const { provider, model, expiresAt, limit, effort, maxTokens } = data;
-        grant = { provider, model, expiresAt, limit, effort, maxTokens, host: 'api.openai.com', used: 0 };
+        grant = {
+          provider,
+          model,
+          expiresAt,
+          limit,
+          effort,
+          maxTokens,
+          host: 'api.openai.com',
+          used: 0,
+        };
       } else if (body.token !== token || !grant) {
         return respond({ ready: false }, 403);
       } else if (op === 'revoke') {
@@ -77,7 +86,13 @@ function mockSite(address = entry) {
 
 async function expectNoSavedCredentials(page) {
   const saved = await page.evaluate(() =>
-    JSON.stringify([localStorage, sessionStorage, document.cookie, location.href, document.body.innerText]),
+    JSON.stringify([
+      localStorage,
+      sessionStorage,
+      document.cookie,
+      location.href,
+      document.body.innerText,
+    ]),
   );
   for (const value of [apiKey, token]) expect(saved).not.toContain(value);
 }
@@ -92,7 +107,7 @@ test('域名版授权仅限本标签页，家属问答仅发送模拟摘要，�
   const site = mockSite();
   await site.install(page);
   await login(page, '900001', entry);
-  await navigate(page, 'admin-settings');
+  await navigate(page, 'admin-settings/api');
   const form = page.locator('#agent-settings');
   const provider = form.locator('[name=provider]');
   await expect(provider.locator('option')).toHaveText(['OpenAI', 'DeepSeek']);
@@ -105,7 +120,10 @@ test('域名版授权仅限本标签页，家属问答仅发送模拟摘要，�
   await form.locator('#agent-configure').click();
   await expect(form.locator('#agent-current')).toContainText('剩余 2 / 2 次');
   await expect(form.locator('[name=apiKey]')).toHaveValue('');
-  expect(site.calls[0]).toMatchObject({ op: 'configure', data: { apiKey, provider: 'openai', limit: 2 } });
+  expect(site.calls[0]).toMatchObject({
+    op: 'configure',
+    data: { apiKey, provider: 'openai', limit: 2 },
+  });
   expect(site.calls[0].data).not.toHaveProperty('baseURL');
   await expectNoSavedCredentials(page);
 
@@ -115,7 +133,11 @@ test('域名版授权仅限本标签页，家属问答仅发送模拟摘要，�
   await expectLocalOnly(other);
   await other.close();
 
-  await form.locator('#agent-family').click();
+  await navigate(page, 'accounts');
+  await page.locator('[data-ui=role-demo]').click();
+  await page.locator('#demo-identity').selectOption('family');
+  await page.locator('#dialog [data-ui=try-role][data-val=family]').click();
+  await navigate(page, 'care-assistant');
   const enabled = page.locator('#family-ai-enabled');
   await expect(enabled).toBeEnabled();
   await expect(enabled).not.toBeChecked();

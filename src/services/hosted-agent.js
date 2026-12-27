@@ -12,7 +12,7 @@ export function isCareDomain() {
   );
 }
 export function hostedAgentEnabled() {
-  return isCareDomain() && demoWorkspace && !CareCloud.active;
+  return isCareDomain() && demoWorkspace;
 }
 
 // Only an opaque grant lives in this tab. Never put it in URLs, workspace snapshots or storage.

@@ -9,12 +9,31 @@ const routeNames = {
   architecture: '软硬件架构',
   budget: '资源与预算',
 };
+// Only these subpages inherit the parent route's role checks.
+const panels = {
+  'admin-stats': ['quality', 'current', 'workload'],
+  'admin-settings': ['reminders', 'limits', 'api', 'sync'],
+  'admin-team': ['assign', 'members'],
+};
+function routeFor(path) {
+  const [route, panel, extra] = path.split('/');
+  return extra === undefined && Object.hasOwn(panels, route) && panels[route].includes(panel)
+    ? route
+    : path;
+}
 function currentRoute() {
-  return location.hash.slice(1) || 'overview';
+  return routeFor(location.hash.slice(1) || 'overview');
+}
+function currentPanel() {
+  const route = currentRoute();
+  return Object.hasOwn(panels, route) ? location.hash.split('/')[1] || panels[route][0] : '';
+}
+function panelPath(route, panel) {
+  return panel === panels[route][0] ? route : route + '/' + panel;
 }
 function navigate(route) {
-  if (currentRoute() === route) legacyHooks.render();
+  if ((location.hash.slice(1) || 'overview') === route) legacyHooks.render();
   else location.hash = route;
 }
 
-export { currentRoute, routeNames, navigate };
+export { currentRoute, routeNames, navigate, routeFor, currentPanel, panelPath };

@@ -5,13 +5,43 @@
     + .app-shell
     .admin-home
     .admin-group,
-  .v-mode #v-top:has(.family-rail:not(.is-closed) #branch-team:not([hidden])) + .app-shell .team-switch,
-  .v-mode
-    #v-top:has(.family-rail:not(.is-closed) #branch-manage:not([hidden]))
-    + .app-shell
-    .account-title
-    [data-ui='account-history'] {
+  .v-mode #v-top:has(.family-rail:not(.is-closed) #branch-team:not([hidden])) + .app-shell .team-switch {
     display: none;
+  }
+}
+.v-mode #admin-results .admin-file-name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0;
+  background: transparent;
+  color: #106758;
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: #a8cbc4;
+}
+.v-mode #admin-results .admin-file-name:hover {
+  text-decoration-color: currentColor;
+}
+.v-mode #demo-identity {
+  padding-inline-end: 2.25rem;
+  text-overflow: ellipsis;
+}
+.v-mode #demo-actions {
+  overflow-wrap: anywhere;
+}
+.v-mode #demo-actions .v-muted {
+  margin-top: 6px;
+}
+@media (max-width: 520px) {
+  .v-mode #demo-actions .v-btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 .v-mode :is(.team-roster, .admin-priorities, .admin-accounts) .v-between > div {

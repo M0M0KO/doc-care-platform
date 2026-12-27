@@ -64,7 +64,7 @@ export function createFamilyModel(ui) {
     return (
       (!hosted || hostedAgentEnabled()) &&
       demoWorkspace &&
-      !CareCloud.active &&
+      (hosted || !CareCloud.active) &&
       currentRoute() === 'care-assistant' &&
       ui.role() === 'family' &&
       state.portal.mode === 'family' &&
@@ -117,8 +117,8 @@ export function createFamilyModel(ui) {
           );
         if (hosted && !grant)
           return t(
-            '请用演示管理员在本标签页生成临时授权，再点「体验家属助手」。',
-            'Using local replies. To enable AI, create access as demo administrator in this tab and select “Try family AI”.',
+            '请用演示管理员在本标签页生成临时授权，再从「管理首页」的「角色演示」进入家属端。',
+            'Create access as the demo administrator in this tab, then choose a family account in Role demo on Admin home.',
           );
         return grant
           ? t(

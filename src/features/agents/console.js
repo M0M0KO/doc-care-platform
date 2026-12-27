@@ -48,7 +48,7 @@ export function agentConsole(ui) {
     .map((id) => opt(id, title(id), 'staff'))
     .join('');
   const setup = () =>
-    btn('settings', t('前往系统设置', 'System settings'), action('admin-view', 'settings'), 'soft');
+    btn('settings', t('模型与 API', 'Model & API'), action('admin-view', 'settings:api'), 'soft');
   function mount() {
     const root = document.querySelector('#agent-console');
     if (!root) return;

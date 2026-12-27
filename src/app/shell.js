@@ -4,7 +4,7 @@ import { transferRecurringOwners } from '../features/staff/recurrence.js';
 import { titles } from '../config/routes.js';
 import { dialog, main } from '../core/dom.js';
 import { legacyHooks } from '../core/hooks.js';
-import { currentRoute } from '../core/navigation.js';
+import { currentRoute, routeFor } from '../core/navigation.js';
 import { demoWorkspace, state } from '../data/store.js';
 import { renderWorkspace, saveWorkspace } from '../legacy/index.js';
 import { staffTasks } from '../legacy/staff.js';
@@ -100,10 +100,22 @@ function mountShell(ui, access, navigation, seedRecords) {
   installTextSize(head);
   document.querySelector('.app-shell').before(head);
   document.body.classList.add('v-mode');
+  const address = new URL(location.href);
+  if (/^\d+$/.test(address.searchParams.get('v'))) {
+    address.searchParams.delete('v');
+    history.replaceState(history.state, '', address);
+  }
   if (demoWorkspace) {
-    if (admin() && sessionStorage.getItem('care.openSettings')) {
+    const settingsPage = sessionStorage.getItem('care.openSettings');
+    if (admin() && settingsPage) {
       sessionStorage.removeItem('care.openSettings');
-      history.replaceState(null, '', '#admin-settings');
+      history.replaceState(
+        null,
+        '',
+        settingsPage.startsWith('#') && routeFor(settingsPage.slice(1)) === 'admin-settings'
+          ? settingsPage
+          : '#admin-settings/sync',
+      );
     } else if (sessionStorage.getItem('care.openAdmin')) {
       sessionStorage.removeItem('care.openAdmin');
       history.replaceState(null, '', '#' + start());

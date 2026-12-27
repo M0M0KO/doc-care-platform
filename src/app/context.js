@@ -4,7 +4,7 @@ import { createVoice } from './voice.js';
 import { titles } from '../config/routes.js';
 import { escapeHtml, main, dialog } from '../core/dom.js';
 import { legacyHooks } from '../core/hooks.js';
-import { routeNames, navigate } from '../core/navigation.js';
+import { routeNames, navigate, routeFor } from '../core/navigation.js';
 import { state } from '../data/store.js';
 import { createScenarios } from '../demo/scenarios.js';
 import { seedSeconds } from '../demo/seconds.js';
@@ -41,7 +41,7 @@ function createUI() {
   }
   function show(route) {
     if (dialog.open) dialog.close();
-    navigate(access.allowed(route) ? route : access.start());
+    navigate(access.allowed(routeFor(route)) ? route : access.start());
     focusMain();
   }
 

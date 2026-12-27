@@ -63,14 +63,14 @@ export function createSidebar(ui) {
     const badge = wide && role === 'staff' ? ui.todayBadge() : null;
 
     function entry([key, cn, en, art, tone]) {
-      const compact = role === 'admin' && wide && { manage: 'Accounts', staff: 'Workspace' }[key];
+      const compact = role === 'admin' && wide && { manage: 'Accounts' }[key];
       const label = h(t(cn, compact || en));
       const destination = role === 'admin' ? action('admin-view', key) : go(key);
       const readonly =
         role === 'admin' && adminPreview(key)
           ? `<small class="nav-readonly">${t('只读', 'Read only')}</small>`
           : '';
-      const glyph = art === 'home' ? icon(art, 22) : pic(art);
+      const glyph = pic(art);
       const count =
         key === 'work-today' && badge
           ? `data-count="${badge.count}" title="${h(badge.label)} · ${badge.count}" aria-description="${h(badge.label)} · ${badge.count}"`
@@ -94,7 +94,7 @@ export function createSidebar(ui) {
         ${children.map(([id, zh, name, symbol, , here]) => `<button type="button" class="rail-child" ${action('rail-child', id)} ${selected && here ? 'aria-current="location"' : ''}>${icon(symbol, 16)}<span>${h(t(zh, name))}</span></button>`).join('')}
       </div>`
         : '';
-      return `<div class="rail-branch"><div class="rail-row${color}">${main}${arrow}</div>${group}</div>`;
+      return `<div class="rail-branch"><div class="rail-row">${main}${arrow}</div>${group}</div>`;
     }
 
     body.innerHTML = `<nav class="v-width v-navigation family-nav ${menuClass}" aria-label="${t(cnTitle, enTitle)}">${links.map(entry).join('')}</nav>`;

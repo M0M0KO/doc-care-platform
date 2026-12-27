@@ -185,6 +185,14 @@ test('交接需接班人确认，管理员可按组分配、查询记录并调�
   await navigate(page, 'admin-stats');
   await action(page, 'stats-period', '7').click();
   await expect(page.locator('#work-stats')).toContainText('2026-12-20');
+  await expect(page.locator('#work-stats h2')).toHaveText('期间质量');
+  await expect(page.locator('#work-stats .coord-table')).toHaveCount(0);
+  await navigate(page, 'admin-stats/workload');
+  await expect(page.locator('#work-stats h2')).toHaveText('团队工作量');
+  await expect(page.locator('#work-stats .coord-table')).toBeVisible();
+  await expect(page.locator('#quality-metrics,#quality67')).toHaveCount(0);
+  await expect(action(page, 'stats-period', '7')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#work-stats')).toContainText('2026-12-20');
   await change(page, 'family');
   await navigate(page, 'care-help');
   await control(page, 'v-help', 'details').fill('分组后的求助');
@@ -269,9 +277,10 @@ test('手机管理菜单切回首页，管理偏好在工作人员和家属实�
   await login(page, '900001');
   await action(page, 'admin-view', 'team').click();
   await action(page, 'admin-menu').click();
-  await expect(page.locator('.management-nav .rail-main')).toHaveCount(11);
+  await expect(page.locator('.management-nav .rail-main')).toHaveCount(10);
   await expect(page.locator('.management-nav [data-val="research"]')).toBeVisible();
   await page.locator('.management-nav .rail-main[data-val="settings"]').click();
+  await action(page, 'admin-view', 'settings:limits').click();
   await control(page, 'coord-settings', 'callback').fill('14:30');
   await submit(page, 'coord-settings');
   await expect(page.locator('#coord-settings')).toContainText('偏好已保存');
@@ -373,7 +382,7 @@ test('两个隔离工作区通过模拟库交接志愿者随访和回复，账�
     await p.bringToFront();
     await p.evaluate(() => window.dispatchEvent(new Event('focus')));
     await p.locator('#cloud-read').click();
-    await expect(p.locator('body')).toContainText('仅限虚构资料 · v' + revision);
+    await expect(p.locator('body')).toContainText('仅限虚构资料 · 修订号 ' + revision);
   };
   const connect = async (p) => {
     await p.route('https://*.supabase.co/rest/v1/**', async (route) => {
@@ -390,7 +399,7 @@ test('两个隔离工作区通过模拟库交接志愿者随访和回复，账�
       sessionStorage.setItem('care.cloud.workspace', JSON.stringify(seed));
     }, seed);
     await p.reload();
-    await expect(p.locator('body')).toContainText('仅限虚构资料 · v1');
+    await expect(p.locator('body')).toContainText('仅限虚构资料 · 修订号 1');
   };
   try {
     await other.route('https://**/*', (r) => r.abort());
@@ -402,13 +411,13 @@ test('两个隔离工作区通过模拟库交接志愿者随访和回复，账�
     await action(page, 'team-assign-vol', callId).click();
     await control(page, 'assign-volunteer', 'volunteer').selectOption('call-xu');
     await submit(page, 'assign-volunteer');
-    await expect(page.locator('body')).toContainText('仅限虚构资料 · v2');
+    await expect(page.locator('body')).toContainText('仅限虚构资料 · 修订号 2');
     await read(other);
     await action(other, 'vol-transfer', 'DOC-0001').click();
     await control(other, 'vol-note', 'notes').fill('两站内部备注');
     await control(other, 'vol-note', 'question').fill('下次联系时间');
     await submit(other, 'vol-note');
-    await expect(other.locator('body')).toContainText('仅限虚构资料 · v3');
+    await expect(other.locator('body')).toContainText('仅限虚构资料 · 修订号 3');
     const q = payload.serviceRequests.at(-1);
     expect(q.origin).toBe('volunteer');
     await read(page);
@@ -418,10 +427,10 @@ test('两个隔离工作区通过模拟库交接志愿者随访和回复，账�
     await expect(page.locator('#call-check')).toContainText('两站内部备注');
     await control(page, 'call-check', 'decision').selectOption('approved');
     await submit(page, 'call-check');
-    await expect(page.locator('body')).toContainText('仅限虚构资料 · v4');
+    await expect(page.locator('body')).toContainText('仅限虚构资料 · 修订号 4');
     await open(page, q.id);
     await reply(page, '已收到您的问题');
-    await expect(page.locator('body')).toContainText('仅限虚构资料 · v5');
+    await expect(page.locator('body')).toContainText('仅限虚构资料 · 修订号 5');
     await read(other);
     await action(other, 'vol-section', 'history').click();
     await expect(other.locator('#main')).toContainText('已办结');
