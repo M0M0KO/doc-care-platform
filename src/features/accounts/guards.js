@@ -19,6 +19,8 @@ export function installAccessGuards({
 }) {
   const canBrowse = new Set([
     'rail-toggle',
+    'rail-expand',
+    'rail-child',
     'family-menu',
     'wearable-view',
     'lesson-video',
@@ -82,10 +84,7 @@ export function installAccessGuards({
     'simulate',
     'help-topic',
   ]);
-  const railControls = '#v-top .family-rail :is(.rail-styles label,.rail-search,.rail-pin)';
   const browseFields =
-    railControls +
-    ' input,' +
     '#v-top .v-right #reading-size,.patient-filters select,#wearable-patient,#wearable-visit,#wearable-date,#timeline-search,#trajectory-start,#trajectory-end,#timeline-start,#timeline-end,#call-when,#review-section,#task-size,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit';
   function lockView(root) {
     if (!reviewing()) return;
@@ -165,7 +164,6 @@ export function installAccessGuards({
             block();
           return;
         }
-        if (role && event !== 'submit' && !op && el.closest(railControls)) return;
         if (el.closest('#agent-console')) {
           if (
             !admin() ||
@@ -266,6 +264,8 @@ export function installAccessGuards({
             !el.closest('#account-login') &&
             ![
               'rail-toggle',
+              'rail-expand',
+              'rail-child',
               'language',
               'logout',
               'toggle',

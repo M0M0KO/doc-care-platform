@@ -67,6 +67,7 @@ export function registerManagement(ui) {
   });
   let team = blank(),
     people = blank();
+  ui.activeTeamFilter = () => (team.member ? null : team.filter);
   const current = () => (currentRoute() === 'admin-team' ? team : people);
   const { pick, bar } = registerBatch(ui, current);
   const { leaveList, leaveButton } = registerAdminOps(ui, current);

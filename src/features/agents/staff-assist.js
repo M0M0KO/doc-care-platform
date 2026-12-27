@@ -19,15 +19,17 @@ const draftField = new Map([
 export function installStaffAssistant(ui, { staffContext, canSign, review }) {
   const { h, t, btn, opt, field, area, icon } = ui;
   const language = () => t('zh', 'en');
+  ui.canAskAboutPatient = (patientId) =>
+    agentAvailable() &&
+    demoWorkspace &&
+    demoNames.has(patientId) &&
+    ui.role() === 'staff' &&
+    sessionStorage.getItem('care.access.v2') === 'demo-staff';
   function actor(patientId, visitId) {
     if (
-      !agentAvailable() ||
-      !demoWorkspace ||
-      !demoNames.has(patientId) ||
+      !ui.canAskAboutPatient(patientId) ||
       !['work-patient', 'work-reports', 'work-integrations'].includes(currentRoute()) ||
       !ui.staff() ||
-      ui.role() !== 'staff' ||
-      sessionStorage.getItem('care.access.v2') !== 'demo-staff' ||
       state.staffWorkspace.patientId !== patientId ||
       state.staffWorkspace.visitId !== visitId
     )

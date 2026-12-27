@@ -654,29 +654,17 @@ export function registerQueues(ui) {
   }
   for (const route of Object.keys(pages)) register(route, () => renderQueue(route));
 
-  handlers['work-overdue'] = () => {
-    if (!ui.signedInStaff()) return;
-    Object.assign(view('work-today'), {
-      scope: 'team',
-      filter: 'late',
-      when: 'all',
-      query: '',
-      page: 1,
-    });
-    ui.show('work-today');
+  ui.queueSelection = (route) => {
+    const { scope, filter, when } = view(route);
+    return { scope, filter, when };
   };
-
-  ui.openReviews = () => {
-    Object.assign(view('work-calls'), {
-      scope: 'team',
-      filter: 'checks',
-      when: 'all',
-      query: '',
-      page: 1,
-    });
-    if (currentRoute() === 'work-calls') legacyHooks.render();
-    else ui.show('work-calls');
+  ui.openQueue = (route, filter = 'all', scope = 'team') => {
+    if (!ui.signedInStaff() || !Object.hasOwn(pages, route)) return;
+    Object.assign(view(route), { scope, filter, when: 'all', query: '', page: 1 });
+    ui.show(route);
   };
+  handlers['work-overdue'] = () => ui.openQueue('work-today', 'late');
+  ui.openReviews = () => ui.openQueue('work-calls', 'checks');
   function updateTasks() {
     const el = document.getElementById('v-results');
     if (!el) return;

@@ -9,6 +9,24 @@ async function listen(server) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
+for (const [account, branch, entry, target] of [
+  ['900001', 'settings', 'api', '#agent-settings'],
+  ['staff', 'work-reports', 'ask', '#staff-assistant'],
+]) {
+  test(`本地测试版从侧栏直达 ${target}，不触发模型生成`, async ({ page }) => {
+    const app = createTrialServer(() => ({}));
+    try {
+      await login(page, account, (await listen(app)) + '/platform/');
+      await page.locator(`.rail-expand[data-val="${branch}"]`).click();
+      await page.locator(`.rail-child[data-val="${entry}"]`).click();
+      await expect(page.locator(target)).toBeInViewport();
+      if (entry === 'ask') await expect(page.locator(target)).toHaveJSProperty('open', true);
+    } finally {
+      app.close();
+    }
+  });
+}
+
 test('分配智能体权限、对照固定样例并记录失败，志愿者只使用本人任务和本次选项', async ({ page }) => {
   const calls = [];
   const upstream = createServer(async (req, res) => {

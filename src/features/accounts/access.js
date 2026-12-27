@@ -238,6 +238,7 @@ function createAccess(ui) {
         ? t('许安', 'An Xu')
         : patientLabel(a.patient);
   let accountFilter = 'all';
+  ui.activeAccountFilter = () => (demoWorkspace ? accountFilter : null);
   handlers['account-filter'] = (id) => {
     if (!canIssue() || !['all', 'family', 'staff', 'volunteer'].includes(id)) return;
     accountFilter = id;

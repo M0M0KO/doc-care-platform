@@ -18,6 +18,7 @@ function createNavigation(ui, { reviewing, accountBar }) {
   function managementMenu() {
     const active =
       {
+        accounts: 'home',
         'account-settings': 'manage',
         'work-reports': 'reports',
         'work-integrations': 'reports',
@@ -33,9 +34,10 @@ function createNavigation(ui, { reviewing, accountBar }) {
       }[currentRoute()] || 'staff';
     const links = [['home', '管理首页', 'Home', 'home', ''], ...adminSections];
     const [, cn, en] = links.find(([id]) => id === active);
-    const toggle = reviewing()
-      ? ''
-      : `<button type="button" class="staff-menu-toggle v-width" ${action('admin-menu')} aria-expanded="false" aria-controls="family-menu">${icon('menu')}${t('管理菜单', 'Admin menu')}<span>${t(cn, en)}</span>${icon('down', 18)}</button>`;
+    const toggle =
+      reviewing() || active === 'home'
+        ? ''
+        : `<button type="button" class="staff-menu-toggle v-width" ${action('admin-menu')} aria-expanded="false" aria-controls="family-menu">${icon('menu')}${t('管理菜单', 'Admin menu')}<span>${t(cn, en)}</span>${icon('down', 18)}</button>`;
     return toggle + railFrame('admin', links, active);
   }
   function staffNav(route) {
@@ -55,8 +57,7 @@ function createNavigation(ui, { reviewing, accountBar }) {
   }
   function top() {
     const isStaff = staff(),
-      current = currentRoute(),
-      isHome = home() === current;
+      current = currentRoute();
     const selected = current === 'care-learning' ? 'care-assistant' : current;
 
     return `<div class="v-topbar family-top"><div class="v-width v-head">
@@ -66,7 +67,7 @@ function createNavigation(ui, { reviewing, accountBar }) {
         ${headerTools(t)}
       </div>
     </div></div>
-    ${isStaff ? staffNav(selected) : isHome ? '' : familyNav(selected)}`;
+    ${isStaff ? staffNav(selected) : familyNav(selected)}`;
   }
   return { familyActions, managementMenu, top, prepareRail };
 }

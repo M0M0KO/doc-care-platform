@@ -1,95 +1,212 @@
-import { test, expect, login, navigate } from './fixtures.js';
+import { test, expect, login } from './fixtures.js';
 
-const choose = (page, style) => page.locator(`.rail-styles input[value="${style}"]`).check();
+const nav = (page) => page.locator('.family-rail nav');
+const main = (page, key) => nav(page).locator(`button.rail-main[data-val="${key}"]`);
+const arrow = (page, key) => nav(page).locator(`.rail-expand[data-val="${key}"]`);
+const child = (page, key) => nav(page).locator(`.rail-child[data-val="${key}"]`);
 
-test('快捷侧栏按角色搜索、固定入口并跟随待办归属', async ({ page }) => {
+async function expectBranch(page, key) {
+  await expect(nav(page).locator('.rail-expand[aria-expanded=true]')).toHaveCount(1);
+  await expect(arrow(page, key)).toHaveAttribute('aria-expanded', 'true');
+}
+
+async function expectPage(page, route, parent = route) {
+  await expect(page).toHaveURL(new RegExp('#' + route + '$'));
+  await expect(nav(page).locator('.rail-main[aria-current=page]')).toHaveAttribute('data-val', parent);
+  await expectBranch(page, parent);
+}
+
+test('桌面菜单使用对应页面的插图，常用中文标题和角标在窄桌面上保持单行', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 768 });
   await login(page, 'staff');
-  const nav = page.locator('.staff-nav');
-  const today = nav.locator('[data-val=work-today]');
-  for (const scope of ['team', 'mine', 'unassigned']) {
-    const button = page.locator(`[data-ui=task-scope][data-val=${scope}]`);
-    await button.click();
-    const count = await button.locator('b').innerText();
-    await expect(today).toHaveAttribute('data-count', count);
+  await expect(main(page, 'work-calls').locator('.art-call')).toBeVisible();
+  await expect(main(page, 'work-reports').locator('.art-report')).toBeVisible();
+  await expect(main(page, 'work-today')).toHaveAttribute('data-count', /\d+/);
+  const wrapped = await nav(page)
+    .locator('.rail-main > span:last-child')
+    .evaluateAll((labels) =>
+      labels
+        .filter((label) => label.offsetHeight > parseFloat(getComputedStyle(label).lineHeight) + 1)
+        .map((label) => label.innerText),
+    );
+  expect(wrapped).toEqual([]);
+  await expect(page.locator('.rail-toggle')).toBeInViewport();
+});
+
+test('从不同页面直接进入采集、报告工作台、设备和工作统计，无需先展开页内按钮', async ({ page }) => {
+  await login(page, 'staff');
+  await expect(child(page, 'ask')).toHaveCount(0);
+  for (const [parent, key, target] of [
+    ['work-records', 'collection', '#collection-board'],
+    ['work-reports', 'agents', '#agent-workspace'],
+    ['work-watch', 'monitor', '#wearable-panel'],
+    ['work-history', 'stats', 'details.work-stats'],
+  ]) {
+    await arrow(page, parent).click();
+    await child(page, key).click();
+    await expectPage(page, parent);
+    await expect(page.locator(target)).toBeInViewport();
+    if (key !== 'monitor') await expect(page.locator(target)).toHaveJSProperty('open', true);
   }
-  const search = page.getByRole('searchbox', { name: '搜索功能' });
-  await page.keyboard.press('/');
-  await expect(search).toBeFocused();
-  await search.fill('系统设置');
-  await expect(nav.locator('button:visible')).toHaveCount(0);
-  await expect(nav.getByRole('status')).toHaveText('没有匹配的功能');
-  await search.fill('reports');
-  await expect(nav.locator('button:visible')).toHaveText('综合报告');
-  await nav.getByRole('checkbox', { name: '固定综合报告' }).check();
-  await search.press('Enter');
-  await expect(page).toHaveURL(/#work-reports$/);
-  await page.reload();
-  await expect(nav.locator('button')).toHaveCount(8);
-  await expect(nav.locator('button').first()).toHaveText('综合报告');
-  const pin = nav.getByRole('checkbox', { name: '固定综合报告' });
-  await expect(pin).toBeChecked();
-  await pin.uncheck();
-  await expect(pin).not.toBeChecked();
-  await expect(nav.locator('button').first()).toHaveText('今日待办');
-  await navigate(page, 'work-integrations');
-  await expect(nav.locator('[aria-current]')).toHaveText('综合报告');
 });
 
-test('家属切换样式保留未保存记录、折叠和大字手机菜单', async ({ page }) => {
+test('今日待办从侧栏切换归属，数量与当前列表一致', async ({ page }) => {
+  await login(page, 'staff');
+  await expectPage(page, 'work-today');
+  await expect(nav(page).locator('.rail-main')).toHaveCount(8);
+  await main(page, 'work-history').click();
+  await expect(main(page, 'work-history')).toHaveAttribute('aria-current', 'page');
+  await arrow(page, 'work-today').click();
+  await expect(page).toHaveURL(/#work-history$/);
+  for (const scope of ['mine', 'unassigned', 'team']) {
+    await child(page, scope).click();
+    await expectPage(page, 'work-today');
+    const selected = page.locator(`#main [data-ui="task-scope"][data-val="${scope}"]`);
+    await expect(selected).toHaveAttribute('aria-pressed', 'true');
+    const count = await selected.locator('b').innerText();
+    await expect(main(page, 'work-today')).toHaveAttribute('data-count', count);
+  }
+});
+
+test('随访可直接安排、展开日历或跨页进入志愿者审核', async ({ page }) => {
+  await login(page, 'staff');
+  await arrow(page, 'work-calls').click();
+  await expectBranch(page, 'work-calls');
+  await child(page, 'schedule').click();
+  await expect(page).toHaveURL(/#work-today$/);
+  const patient = page.locator('#schedule-form select[name=patient]');
+  await expect(patient).toBeVisible();
+  await expect(patient).toHaveValue('');
+  await page.locator('#dialog .dialog-header button').first().click();
+  await child(page, 'calendar').click();
+  await expectPage(page, 'work-calls');
+  await expect(page.locator('#call-calendar')).toHaveJSProperty('open', true);
+  await expect(page.locator('#call-month')).toBeVisible();
+  await main(page, 'work-requests').click();
+  await expect(main(page, 'work-requests')).toHaveAttribute('aria-current', 'page');
+  await arrow(page, 'work-calls').click();
+  await child(page, 'reviews').click();
+  await expectPage(page, 'work-calls');
+  await expect(page.locator('#main [data-ui=filter][data-val=checks]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('导入、分析和时间轴沿用所选患者，子页高亮对应的主入口', async ({ page }) => {
+  await login(page, 'staff');
+  await main(page, 'work-records').click();
+  await expectPage(page, 'work-records');
+  const patient = page.locator('#professional-patient');
+  const visit = page.locator('#professional-visit');
+  await patient.selectOption('DOC-0003');
+  const selectedVisit = await visit.inputValue();
+  await child(page, 'import').click();
+  await expectPage(page, 'work-database', 'work-records');
+  await expect(patient).toHaveValue('DOC-0003');
+  await expect(visit).toHaveValue(selectedVisit);
+  await arrow(page, 'work-reports').click();
+  await child(page, 'analysis').click();
+  await expectPage(page, 'work-integrations', 'work-reports');
+  await expect(patient).toHaveValue('DOC-0003');
+  await expect(visit).toHaveValue(selectedVisit);
+  await arrow(page, 'work-patients').click();
+  await child(page, 'timeline').click();
+  await expectPage(page, 'work-patient', 'work-patients');
+  await expect(page.locator('#main h1')).toContainText('DOC-0003');
+  await expect(page.locator('#main [data-ui=case-tab][data-val=timeline]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('家属切换分支和折叠侧栏时保留当前页面与未保存记录', async ({ page }) => {
   await login(page, 'family');
-  await navigate(page, 'care-note');
-  const rail = page.locator('.family-rail');
-  const text = page.locator('#v-daily [name=detail]');
-  await text.fill('今天上午');
-  await text.press('/');
-  await choose(page, 'overview');
-  await expect(rail.locator('.rail-bars span')).toHaveCount(7);
-  await expect(rail.locator('.rail-activity')).toContainText('新增照护记录');
-  await choose(page, 'grouped');
-  await expect(rail.locator('.rail-heading')).toHaveText(['日常照护', '咨询与帮助']);
-  await expect(text).toHaveValue('今天上午/');
+  await expectPage(page, 'care-home');
+  await expect(page.locator('.family-rail')).toHaveCount(1);
+  await expect(page.locator('.rail-styles')).toHaveCount(0);
+  await expect(main(page, 'care-help').locator('span:last-child')).toHaveJSProperty(
+    'offsetHeight',
+    await main(page, 'care-note')
+      .locator('span:last-child')
+      .evaluate((el) => el.offsetHeight),
+  );
+  await main(page, 'care-note').click();
+  const detail = page.locator('#v-daily [name=detail]');
+  await detail.fill('今天上午有一次睁眼');
+  await arrow(page, 'care-home').click();
+  await expectBranch(page, 'care-home');
+  await expect(child(page, 'checklist')).toBeVisible();
+  await arrow(page, 'care-help').click();
+  await expectBranch(page, 'care-help');
+  await expect(arrow(page, 'care-home')).toHaveAttribute('aria-expanded', 'false');
+  await expect(child(page, 'checklist')).toBeHidden();
+  await expect(child(page, 'inbox')).toBeVisible();
+  await arrow(page, 'care-help').click();
+  await expect(arrow(page, 'care-help')).toHaveAttribute('aria-expanded', 'false');
+  await expect(child(page, 'inbox')).toBeHidden();
+  await expect(page).toHaveURL(/#care-note$/);
+  await expect(main(page, 'care-note')).toHaveAttribute('aria-current', 'page');
+  await expect(detail).toHaveValue('今天上午有一次睁眼');
   await page.locator('.rail-toggle').click();
-  await expect(rail).toBeHidden();
-  await page.setViewportSize({ width: 320, height: 640 });
-  await page.locator('#reading-size').selectOption('large');
-  await page.locator('.family-menu-toggle').click();
-  await expect(rail.locator('[data-val=care-assistant]')).toBeVisible();
-  await expect(page.locator('.rail-tools')).toBeHidden();
-  await expect(text).toHaveValue('今天上午/');
-  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(page.locator('.family-rail')).toBeHidden();
   await page.locator('.rail-toggle').click();
-  await expect(rail).toBeVisible();
-  await page.reload();
-  await expect(rail).toHaveAttribute('data-skin', 'grouped');
-  await navigate(page, 'care-learning');
-  await expect(rail.locator('[aria-current]')).toHaveText('问助手');
+  await expect(nav(page)).toBeVisible();
+  await expect(detail).toHaveValue('今天上午有一次睁眼');
 });
 
-test('管理员三种侧栏在笔记本完整可见，中英文和只读预览可切换', async ({ page }) => {
+test('家属从首页定位清单与照护历程，并跨页打开知识和消息中心', async ({ page }) => {
+  await login(page, 'family');
+  await child(page, 'journey').click();
+  await expect(page.locator('#family-history')).toBeInViewport();
+  await child(page, 'checklist').click();
+  await expect(page.locator('#care-checklist')).toBeInViewport();
+  await arrow(page, 'care-assistant').click();
+  await child(page, 'learning').click();
+  await expectPage(page, 'care-learning', 'care-assistant');
+  await arrow(page, 'care-help').click();
+  await child(page, 'inbox').click();
+  await expectPage(page, 'care-help');
+  await expect(page.locator('#family-inbox')).toBeInViewport();
+  await arrow(page, 'care-home').click();
+  await child(page, 'journey').click();
+  await expectPage(page, 'care-home');
+  await expect(page.locator('#family-history')).toBeInViewport();
+});
+
+test('管理员从首页跨页新建账号、筛选未分配任务并进入只读预览', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await login(page, '900001');
-  await navigate(page, 'admin-settings');
-  const rail = page.locator('.family-rail');
-  for (const language of ['zh', 'en']) {
-    if (language === 'en') await page.locator('.v-lang').click();
-    for (const style of ['quick', 'overview', 'grouped']) {
-      await choose(page, style);
-      await expect(rail).toHaveAttribute('data-skin', style);
-      await expect(rail.locator('nav button')).toHaveCount(11);
-      await expect(rail.locator('.nav-readonly')).toHaveCount(2);
-      await expect(rail.locator('[aria-current]')).toHaveAttribute('data-val', 'settings');
-      expect(
-        await rail.locator('.rail-body').evaluate((el) => el.scrollHeight - el.clientHeight),
-        style + ' ' + language,
-      ).toBeLessThanOrEqual(1);
-      await expect(rail.locator('.rail-toggle')).toBeInViewport();
-    }
-  }
-  await rail.locator('[data-val=staff]').click();
+  await expect(main(page, 'home')).toHaveAttribute('aria-current', 'page');
+  await expect(child(page, 'api')).toHaveCount(0);
+  await expect(nav(page).locator('.rail-main')).toHaveCount(11);
+  await arrow(page, 'manage').click();
+  await expect(page).toHaveURL(/#accounts$/);
+  await child(page, 'create-account').click();
+  await expectPage(page, 'account-settings', 'manage');
+  await expect(page.locator('#new-account')).toBeVisible();
+  await page.locator('#dialog .dialog-header button').first().click();
+  await arrow(page, 'team').click();
+  await child(page, 'unowned').click();
+  await expectPage(page, 'admin-team', 'team');
+  await expect(page.locator('#main [data-ui=team-filter][data-val=none]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.locator('.v-lang').click();
+  await expect(main(page, 'team')).toContainText('Team');
+  await expect(main(page, 'staff')).toContainText('Read only');
+  await main(page, 'staff').click();
   await expect(page.locator('.v-review')).toBeVisible();
-  await choose(page, 'quick');
-  await rail.locator('input[type=search]').fill('Research');
-  await expect(rail.locator('nav button:visible')).toHaveCount(1);
-  await expect(rail.locator('nav button:visible')).toHaveAttribute('data-val', 'research');
   await expect(page.locator('.staff-nav')).toHaveCount(0);
+  await expect(page.locator('.family-rail')).toHaveCount(1);
+  await expect(child(page, 'schedule')).toHaveCount(0);
+  await arrow(page, 'manage').click();
+  await child(page, 'volunteers').click();
+  await expectPage(page, 'account-settings', 'manage');
+  await expect(page.locator('#main [data-ui=account-filter][data-val=volunteer]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(child(page, 'volunteers')).toHaveAttribute('aria-current', 'location');
 });

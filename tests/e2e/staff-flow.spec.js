@@ -23,10 +23,10 @@ test('桌面侧栏和手机工作菜单均有八个入口，切换页面只高�
   await login(page, 'staff');
   const menu = page.locator('.staff-nav');
   const toggle = page.locator('.staff-menu-toggle');
-  await expect(menu.locator('button')).toHaveText(sections.map(([, title]) => title));
+  await expect(menu.locator('.rail-main')).toHaveText(sections.map(([, title]) => title));
   await expect(page.locator('[data-val="work-settings"]')).toHaveCount(0);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await expect(menu.locator('button').last()).toBeInViewport({ ratio: 0.99 });
+  await expect(menu.locator('.rail-main').last()).toBeInViewport({ ratio: 0.99 });
   await expect(page.locator('.rail-toggle')).toBeInViewport();
   await page.locator('.rail-toggle').click();
   await expect(menu).toBeHidden();
@@ -35,10 +35,10 @@ test('桌面侧栏和手机工作菜单均有八个入口，切换页面只高�
     await page.setViewportSize({ width, height: 800 });
     for (const [key, title] of sections) {
       if (width < 1100) await toggle.click();
-      await menu.locator(`[data-val="${key}"]`).click();
+      await menu.locator(`.rail-main[data-val="${key}"]`).click();
       await expect(page).toHaveURL(new RegExp('#' + key + '$'));
       await expect(page.locator('#main h1').first()).toHaveText(title);
-      await expect(menu.locator('[aria-current]')).toHaveText(title);
+      await expect(menu.locator('[aria-current="page"]')).toHaveText(title);
       if (width < 1100) await expect(menu).toBeHidden();
       await checkWidth(page);
     }
@@ -195,7 +195,7 @@ test('提醒规则只有管理员可以保存，预览工作台仍然只读', as
   await login(page, '900001');
   await page.locator('#main [data-val="assistants"]').click();
   await expect(page.locator('#main')).toContainText('汇总助手');
-  await page.locator('.management-nav [data-val="settings"]').click();
+  await page.locator('.management-nav .rail-main[data-val="settings"]').click();
   const rules = page.locator('#admin-rules');
   await expect(rules).toBeVisible();
   const before = await demoState(page);
@@ -213,7 +213,7 @@ test('提醒规则只有管理员可以保存，预览工作台仍然只读', as
   await page.locator('#main [data-ui="service"]').first().click();
   await expect(page.locator('button[form="service-request-form"]')).toBeDisabled();
   await page.locator('#dialog .dialog-header button').first().click();
-  await page.locator('.management-nav [data-val="settings"]').click();
+  await page.locator('.management-nav .rail-main[data-val="settings"]').click();
   await expect(rules.locator('[name="callMinutes"]')).toHaveValue('80');
   expect(await demoState(page)).toEqual(after);
 });

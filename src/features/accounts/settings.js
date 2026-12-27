@@ -14,8 +14,9 @@ const fields = [
 
 export function registerSettings(ui) {
   let agentPanel;
+  ui.hasModelSettings = () => import.meta.env.CARE_LOCAL_TRIAL || hostedAgentEnabled();
   function modelSettings() {
-    if (!(import.meta.env.CARE_LOCAL_TRIAL || hostedAgentEnabled())) return '';
+    if (!ui.hasModelSettings()) return '';
     agentPanel ??= registerAgentSettings(ui);
     return agentPanel();
   }

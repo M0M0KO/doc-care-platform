@@ -171,6 +171,12 @@ function registerStaff(ui) {
       if (signing) handlers['agent-edition'](String(record));
       else handlers['collection-edit'](record);
     };
+  ui.openCurrentTimeline = () => {
+    if (!ui.signedInStaff()) return;
+    resetTimeline();
+    state.staffWorkspace.tab = 'timeline';
+    ui.show('work-patient');
+  };
   handlers['timeline-open'] = (id) => {
     if (!staff() || !state.patients.some((p) => p.id === id && !p.archivedAt)) return;
     if (dialog.open) dialog.close();

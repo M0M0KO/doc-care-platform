@@ -209,7 +209,7 @@ function mountShell(ui, access, navigation, seedRecords) {
     if (!role || (admin() && !reviewing())) {
       endReview();
       if (dialog.open) dialog.close();
-      head.innerHTML = plainHead() + (role && currentRoute() !== 'accounts' ? managementMenu() : '');
+      head.innerHTML = plainHead() + (role ? managementMenu() : '');
       placeAccount();
       main.innerHTML = role ? adminView() : login();
       document.title = role

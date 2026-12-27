@@ -266,9 +266,9 @@ test('手机管理菜单切回首页，管理偏好在工作人员和家属实�
   await login(page, '900001');
   await action(page, 'admin-view', 'team').click();
   await action(page, 'admin-menu').click();
-  await expect(page.locator('.management-nav button')).toHaveCount(11);
+  await expect(page.locator('.management-nav .rail-main')).toHaveCount(11);
   await expect(page.locator('.management-nav [data-val="research"]')).toBeVisible();
-  await page.locator('.management-nav [data-val="settings"]').click();
+  await page.locator('.management-nav .rail-main[data-val="settings"]').click();
   await control(page, 'coord-settings', 'callback').fill('14:30');
   await submit(page, 'coord-settings');
   await expect(page.locator('#coord-settings')).toContainText('偏好已保存');
@@ -282,7 +282,7 @@ test('手机管理菜单切回首页，管理偏好在工作人员和家属实�
   await page.setViewportSize({ width: 1360, height: 800 });
   await change(page, 'staff');
   await navigate(page, 'work-calls');
-  await page.getByRole('button', { name: '安排随访', exact: true }).click();
+  await page.locator('#main').getByRole('button', { name: '安排随访', exact: true }).click();
   await control(page, 'schedule-form', 'patient').selectOption('DOC-0001');
   await action(page, 'quick-slot', 'tomorrow').click();
   await expect(control(page, 'schedule-form', 'nextContact')).toHaveValue('2026-12-27T14:30');

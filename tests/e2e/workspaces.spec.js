@@ -2,7 +2,8 @@ import { test, expect, login, navigate, demoState } from './fixtures.js';
 
 test('家属首页、桌面导航和语言偏好', async ({ page }) => {
   await login(page, 'family');
-  await expect(page.locator('.family-rail')).toHaveCount(0);
+  await expect(page.locator('.family-rail')).toBeVisible();
+  await expect(page.locator('.rail-main[aria-current="page"]')).toHaveAttribute('data-val', 'care-home');
   await page.locator('#main [data-val="my-info"]').first().click();
   const toggle = page.locator('.rail-toggle');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');

@@ -9,16 +9,16 @@
 }
 @media (min-width: 1100px) {
   body.v-mode:has(#v-top .family-top) {
-    --rail: clamp(186px, 14vw, 208px);
+    --rail: clamp(206px, 14vw, 216px);
     --edge: clamp(20px, 1.6vw, 36px);
     --bar: 66px;
     --inset: max(calc(var(--rail) + var(--edge)), calc((100vw - var(--v-width)) / 2));
   }
   body.v-mode:has(#v-top .family-rail[data-role='family']) {
-    --rail: clamp(194px, 14.6vw, 216px);
+    --rail: clamp(214px, 14.6vw, 222px);
   }
   body.v-mode:lang(en):has(#v-top .family-rail) {
-    --rail: 220px;
+    --rail: 232px;
   }
   .v-mode #v-top .family-top .v-brand {
     gap: 9px;
