@@ -49,8 +49,9 @@ export function registerWearable(ui) {
     range = 'day',
     key = 'heart',
     visible = 5;
+  const inFile = () => currentRoute() === 'work-patient' && state.staffWorkspace.tab === 'watch';
   const staff = () =>
-    currentRoute() === 'work-watch' && ui.staff() && (ui.role() === 'staff' || ui.admin());
+    (currentRoute() === 'work-watch' || inFile()) && ui.staff() && (ui.role() === 'staff' || ui.admin());
   const family = () =>
     currentRoute() === 'care-watch' && !ui.staff() && (ui.role() === 'family' || ui.admin());
   const current = () => (staff() ? state.staffWorkspace : family() ? state.portal : null);
@@ -75,10 +76,14 @@ export function registerWearable(ui) {
   }
   function choose(id) {
     const p = onePatient(state, id);
-    if (!staff() || !p || (p.archivedAt && !ui.admin())) return;
-    const visit = visits(p).at(-1);
+    if (!staff() || inFile() || !p || (p.archivedAt && !ui.admin())) return;
+    const selected = state.staffWorkspace;
+    const visit =
+      visits(p).find((v) => p.id === selected.patientId && v.id === selected.visitId) ||
+      visits(p).at(-1);
     if (!visit) return;
     Object.assign(state.staffWorkspace, { patientId: p.id, visitId: visit.id, tab: 'overview' });
+    ui.selectMonitor();
     owner = '';
     redraw(true);
   }
@@ -323,15 +328,16 @@ export function registerWearable(ui) {
           : today();
     }
     const series = trends(state, p.id, day, range);
-    const pick = staff()
-      ? field(
-          t('患者', 'Patient'),
-          `<select id="wearable-patient">${state.patients
-            .filter((x) => ui.admin() || !x.archivedAt)
-            .map((x) => opt(x.id, ui.patientOption(x.id), p.id))
-            .join('')}</select>`,
-        )
-      : '';
+    const pick =
+      staff() && !inFile()
+        ? field(
+            t('患者', 'Patient'),
+            `<select id="wearable-patient">${state.patients
+              .filter((x) => ui.admin() || !x.archivedAt)
+              .map((x) => opt(x.id, ui.patientOption(x.id), p.id))
+              .join('')}</select>`,
+          )
+        : '';
     const visit = field(
       t('对照访视', 'Visit'),
       `<select id="wearable-visit">${visits(p)

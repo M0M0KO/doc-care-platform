@@ -1,0 +1,122 @@
+/* When the tree is open it owns navigation. Narrow screens keep the illustrated menu. */
+@media (min-width: 1100px) {
+  .v-mode
+    #v-top:has(.family-rail[data-role='admin']:not(.is-closed))
+    + .app-shell
+    .admin-home
+    .admin-group,
+  .v-mode #v-top:has(.family-rail:not(.is-closed) #branch-team:not([hidden])) + .app-shell .team-switch,
+  .v-mode
+    #v-top:has(.family-rail:not(.is-closed) #branch-manage:not([hidden]))
+    + .app-shell
+    .account-title
+    [data-ui='account-history'] {
+    display: none;
+  }
+}
+.v-mode :is(.team-roster, .admin-priorities, .admin-accounts) .v-between > div {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.v-mode .admin-home .admin-priorities .v-line p {
+  color: #45625c;
+}
+.v-mode .v-admin-team .team-filters {
+  gap: 8px;
+}
+.v-mode #admin-results .team-filters .v-btn {
+  padding-inline: 12px;
+}
+.v-mode #team-status {
+  display: none;
+}
+.v-mode #admin-results [data-admin-task] > .v-stack {
+  gap: 5px;
+}
+.v-mode
+  #admin-results
+  :is([data-admin-task], [data-admin-patient]:has(.batch-pick))
+  > div:first-child
+  > p {
+  margin-inline-start: 54px;
+}
+.v-mode .v-admin-stats #work-stats .coord-table {
+  scroll-margin-top: 8rem;
+}
+@container care-screen (width < 40rem) {
+  .v-mode .v-admin-team .team-filters {
+    display: none;
+  }
+  .v-mode #team-status {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+}
+@container care-screen (width < 35rem) {
+  .v-mode #admin-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(5.25rem, 0.65fr);
+    gap: 10px;
+  }
+  .v-mode #admin-search > .v-field:first-child {
+    grid-column: 1;
+  }
+  .v-mode #admin-search > .v-btn {
+    grid-column: 2;
+    grid-row: 1;
+    padding-inline: 5px;
+  }
+  .v-mode #batch-bar > .v-row:has([data-ui='batch-open']:disabled) {
+    display: none;
+  }
+  .v-mode
+    #admin-results
+    :is([data-admin-task], [data-admin-patient]:has(.batch-pick))
+    > div:first-child
+    > p {
+    margin-inline-start: 0;
+  }
+  .v-mode .admin-accounts .account-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  }
+  .v-mode #main .admin-accounts .account-filters .v-btn {
+    min-width: 0;
+    padding: 8px;
+    text-wrap: balance;
+  }
+  .v-mode :is(.team-roster .v-row, .admin-accounts .v-box > .v-row, .v-admin-team .v-intro > .v-row) {
+    width: 100%;
+    gap: 8px;
+  }
+  .v-mode
+    #main
+    :is(.team-roster .v-row, .admin-accounts .v-box > .v-row, .v-admin-team .v-intro > .v-row)
+    .v-btn {
+    flex: 1 1 7rem;
+    padding-inline: 10px;
+  }
+  .v-mode .admin-home .admin-priorities .v-btn {
+    width: 100%;
+  }
+}
+@container care-screen (width < 22rem) {
+  .v-mode #main .admin-home button.metric:lang(en) {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding-inline: 8px;
+  }
+  .v-mode .admin-home button.metric strong {
+    white-space: nowrap;
+  }
+  .v-mode .admin-home button.metric:lang(en) strong {
+    margin-inline-start: 0;
+  }
+  .v-mode #main .v-admin-team .v-intro > .v-row .v-btn:lang(en) {
+    flex-basis: 9rem;
+  }
+}

@@ -80,7 +80,8 @@ test('管理指标和名单不进入工作人员、家属或志愿者页面', as
     await navigate(page, 'admin-stats', start);
     await expect(page.locator('#quality67,[data-quality-metric]')).toHaveCount(0);
     if (role === 'staff') {
-      await page.locator('[data-ui="work-stats"]').first().click();
+      await page.locator('.rail-expand[data-val=work-history]').click();
+      await page.locator('.rail-child[data-val=stats]').click();
       await expect(page.locator('#work-stats')).toBeVisible();
       await expect(page.locator('#quality67')).toHaveCount(0);
     }

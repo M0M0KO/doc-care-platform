@@ -98,7 +98,7 @@ export function qualityDashboard(ui) {
   const band = (r) => fraction(r.count, r.total) + t(' 分钟', ' min');
   const gap = t('有缺口', 'With gaps');
   return `<div class="v-stack" id="quality67">
-    <div class="v-between"><h2>${t('照护与随访质量', 'Care and follow-up quality')}</h2>${tag(t('在管 ', 'Active ') + x.people)}</div>
+    <div class="v-between"><h2>${t('当前照护与随访质量', 'Current care and follow-up quality')}</h2>${tag(t('在管 ', 'Active ') + x.people)}</div>
     <p class="v-muted">${t('截至 ', 'As of ')}${scheduledTime(x.now)} UTC+8 · ${t('以下统计独立于上方报表日期。展开查看需要跟进的记录，横线表示没有可计算的分母。', 'These measures are independent of the report period above. Expand a row to see outstanding records. A dash means no denominator.')}</p>
     ${panel(
       'care',

@@ -34,7 +34,7 @@ function createComponents({ h, t }) {
     legacyHooks.openDialog(
       h(title),
       `<div class="v-area v-popup">${body}<p role="alert" class="v-error" id="v-error"></p></div>`,
-      `${extra}${btn('', t('取消', 'Cancel'), 'data-action="close-dialog"', 'plain')}${id ? submit(id, accept, symbol) : ''}`,
+      `${extra}${btn('', id ? t('取消', 'Cancel') : t('关闭', 'Close'), 'data-action="close-dialog"', 'plain')}${id ? submit(id, accept, symbol) : ''}`,
     );
     dialog.querySelector('.dialog-header button').setAttribute('aria-label', t('关闭', 'Close'));
   }

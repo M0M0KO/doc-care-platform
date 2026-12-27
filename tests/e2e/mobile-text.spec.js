@@ -93,5 +93,8 @@ for (const [width, height] of [
     await check('.v-report-state [data-ui=export]');
     await navigate(page, 'care-help');
     await check('[form=v-help]');
+    await navigate(page, 'care-note');
+    await page.locator('.v-lang').click();
+    await check('#v-daily [name=time]');
   });
 }

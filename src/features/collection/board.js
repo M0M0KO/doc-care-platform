@@ -58,11 +58,11 @@ export function registerCollection(ui) {
      ${r.reason && warn ? `<small class="cc-reason">${h(r.reason)}</small>` : ''}
     </li>`;
   }
-  ui.collectionBoard = (c) => {
+  ui.collectionBoard = (c, showBoard = false) => {
     const model = getCollection(state, c.patient.id, c.visit.id);
     if (!model) return '';
     const { rows, summary: s } = model;
-    const open = expand;
+    const open = expand || showBoard;
     expand = false;
     const types = [
       ['all', t('全部项目', 'All items'), rows.length],

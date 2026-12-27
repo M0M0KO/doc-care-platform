@@ -87,11 +87,21 @@ export function registerJourney(ui) {
         return `<div class="coord-trend"><b>${key}</b><span>${b ? `${h(b.date)} · ${h(ui.assessmentLabel(b))} → ` : ''}<strong>${h(a.date)} · ${h(ui.assessmentLabel(a))}</strong></span></div>`;
       })
       .join('');
-    return `<section class="v-box v-stack"><div class="v-between"><h2>${icon('file')}${t('近期变化与复诊准备', 'Recent changes and visit prep')}</h2>${btn('calendar', t('复诊准备', 'Prepare for a visit'), action('family-prepare'), 'soft')}</div>
-      ${trends || `<p>${t('还没有可比较的已核对评分。', 'No reviewed scores to compare yet.')}</p>`}
-      <div class="v-between"><p class="v-muted">${gaps.length ? `${h(c.visit.date || '')} ${t('暂未收录', 'Not on file')} · ${h(gaps.join('、'))}。${t('如有相关资料可补充。', 'Add any records you have.')}` : t('本次暂无待补充的资料。', 'No additional records are currently requested.')}</p>
-      <div class="v-row">${gaps.length ? btn('plus', t('补资料', 'Add records'), go('my-info'), 'plain') : ''}${btn('file', t('看报告', 'View report'), go('my-report'), 'plain')}</div></div>
-      ${btn('time', t('查看照护历程', 'See care history'), action('family-history'), 'plain')}
+    const missingRecords = gaps.length
+      ? `<div class="v-between"><p>${h(c.visit.date || '')} ${t('暂未收录', 'Not on file')} · ${h(gaps.join(t('、', ', ')))}</p>
+         ${btn('plus', t('补资料', 'Add records'), go('my-info'), 'soft')}</div>`
+      : '';
+    const stale = c.report && !c.matchingReport;
+    const report = btn(
+      'file',
+      stale ? t('查看并更新报告', 'Review and update') : t('看报告', 'View report'),
+      go('my-report'),
+      'soft',
+    );
+    return `<section class="v-box v-stack family-recent"><div class="v-between"><h2>${icon('file')}${t('近期变化', 'Recent changes')}</h2>
+      <div class="v-row">${report}${btn('calendar', t('复诊准备', 'Prepare for a visit'), action('family-prepare'), 'plain')}${btn('time', t('查看照护历程', 'See care history'), action('family-history'), 'plain')}</div></div>
+      ${missingRecords}
+      ${trends || `<p class="v-muted">${t('还没有可比较的已核对评分。', 'No reviewed scores to compare yet.')}</p>`}
     </section>`;
   };
   const context = () =>

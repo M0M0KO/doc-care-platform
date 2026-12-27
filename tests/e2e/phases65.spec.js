@@ -14,6 +14,7 @@ test.beforeEach(async ({ page }) => {
   await login(page, 'staff');
   await navigate(page, 'work-patients');
   await page.locator('[data-ui=patient][data-val=DOC-0001]').first().click();
+  await page.locator('[data-ui=case-tab][data-val=followup]').click();
   const panel = page.locator('#patient-recovery');
   await panel.locator(':scope > summary').click();
   await panel.locator('[data-ui=phase-plan]').click();
@@ -120,7 +121,7 @@ test('换班接手前只能补记独立结局，接手后才能核实计划阶�
   const stage = panel.locator('[data-phase=month1]');
   const taskId = 'PHASE-CHECK-' + (await stage.locator('[data-ui=phase-open]').getAttribute('data-val'));
   await navigate(page, 'work-today');
-  await page.locator('[data-ui=team-hand]').click();
+  await page.locator('.rail-child[data-val=transfer]').click();
   const transfer = page.locator('#team-transfer');
   await expect(transfer.locator(`[name=tasks][value="${taskId}"]`)).toBeChecked();
   await control(transfer, 'target').selectOption('team-zhou');
@@ -130,6 +131,7 @@ test('换班接手前只能补记独立结局，接手后才能核实计划阶�
   const file = async () => {
     await navigate(page, 'work-patients');
     await page.locator('[data-ui=patient][data-val=DOC-0001]').first().click();
+    await page.locator('[data-ui=case-tab][data-val=followup]').click();
     await panel.locator(':scope > summary').click();
   };
   await file();

@@ -146,7 +146,7 @@ export function surveyForm({ t, field, opt }, previous) {
         return field(t(...q.label), `<select name="${key}" disabled>${options}</select>`);
       })
       .join('')}</div>
-    <p class="vol-refer-hint" hidden>${t('如需工作人员回复，请选择「转交工作人员」，只在问题栏填写家属希望转交的内容。', 'For a reply, select “Refer to staff” and share only the question the family wants to send.')}</p>
+    <p class="vol-refer-hint" hidden>${t('如需工作人员回复，请选择「转交家属问题」，只在问题栏填写家属希望转交的内容。', 'For a reply, select “Refer family question” and share only the question the family wants to send.')}</p>
   </fieldset>`;
 }
 

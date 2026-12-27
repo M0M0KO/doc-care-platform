@@ -82,7 +82,7 @@ export function registerAudit(ui) {
         '',
         { at: workTime(e.at), event, by: ui.accountName('admin') },
         '',
-        e.issued || ui.accountName(e.id),
+        e.issued ? [e.roleLabel, e.issued].filter(Boolean).join(' · ') : ui.accountName(e.id),
       );
     }
     const labels = {
@@ -146,6 +146,12 @@ export function registerAudit(ui) {
       .filter((x) => scope === 'all' || scope === x.category)
       .sort((a, b) => b.at.localeCompare(a.at));
   }
+  handlers['account-history'] = () => {
+    if (!adminActor()) return;
+    scope = 'access';
+    limit = 20;
+    ui.show('admin-log');
+  };
   handlers['audit-scope'] = (k) => {
     if (adminActor() && filters.some((x) => x[0] === k)) {
       scope = k;

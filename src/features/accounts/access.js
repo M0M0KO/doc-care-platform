@@ -58,7 +58,7 @@ function createAccess(ui) {
     if (!demoWorkspace || !admin() || !['staff', 'family'].includes(id)) return '';
     const profile = demoProfiles.find((p) => p.role === id);
     const title =
-      id === 'family' ? t('进入家属端', 'Try family account') : t('进入工作台', 'Try staff account');
+      id === 'family' ? t('切换为家属', 'Switch to family') : t('切换为工作人员', 'Switch to staff');
     const button = enabled(id)
       ? btn(id === 'family' ? 'family' : 'staff', title, action('try-role', id), 'solid')
       : '';
@@ -238,14 +238,18 @@ function createAccess(ui) {
         ? t('许安', 'An Xu')
         : patientLabel(a.patient);
   let accountFilter = 'all';
-  ui.activeAccountFilter = () => (demoWorkspace ? accountFilter : null);
   handlers['account-filter'] = (id) => {
     if (!canIssue() || !['all', 'family', 'staff', 'volunteer'].includes(id)) return;
     accountFilter = id;
     legacyHooks.render();
   };
   function accountFilters() {
-    return `<div class="v-row">${['all', 'family', 'staff', 'volunteer']
+    return `<div class="v-row account-filters" role="group" aria-label="${t('按账号类型筛选', 'Filter by account type')}">${[
+      'all',
+      'family',
+      'staff',
+      'volunteer',
+    ]
       .map((id) => {
         const count =
           id === 'all'
@@ -265,10 +269,10 @@ function createAccess(ui) {
       ? btn(
           a.patient ? 'family' : 'staff',
           volunteer(a)
-            ? t('进入随访', 'Open calls')
+            ? t('切换为志愿者', 'Switch to volunteer')
             : a.patient
-              ? t('进入家属端', 'Try family account')
-              : t('进入工作台', 'Try staff account'),
+              ? t('切换为家属', 'Switch to family')
+              : t('切换为工作人员', 'Switch to staff'),
           action('try-role', a.id),
           'solid',
         )
@@ -333,7 +337,12 @@ function createAccess(ui) {
       ? [
           ...JSON.parse(sessionStorage.getItem(issuedKey + '.log.' + demoWorkspace) || '[]'),
           ...(policy().log || []),
-        ].sort((a, b) => b.at - a.at)
+        ]
+          .map((row) => ({
+            ...row,
+            roleLabel: Object.hasOwn(accounts, row.kind) ? roleName(row.kind) : '',
+          }))
+          .sort((a, b) => b.at - a.at)
       : [];
 
   function assignmentFields(selected = []) {
@@ -503,13 +512,12 @@ function createAccess(ui) {
     legacyHooks.render();
   };
   function adminView() {
-    const p = policy();
     if (currentRoute() === 'accounts')
-      return `<section class="v-area v-stack"><h1>${t('管理首页', 'Administration')}</h1>${ui.overview()}${adminLinks()}</section>`;
+      return `<section class="v-area v-stack admin-home"><h1>${t('管理首页', 'Administration')}</h1>${ui.overview(adminLinks())}</section>`;
     if (currentRoute().startsWith('admin-') && routes[currentRoute()])
       return `<section class="v-area v-stack v-${currentRoute()}">${routes[currentRoute()]()}</section>`;
-    return `<section class="v-area v-stack"><div class="v-between account-title"><h1>${ui.pic('account')}${t('账号管理', 'Account management')}</h1><div class="v-row">${reviewButton('home', '', '管理首页', 'Admin home', 'home')}${btn('plus', t('新增账号', 'New account'), action('add-account'), 'solid')}</div></div>
-      ${demoWorkspace ? accountFilters() : ''}
+    return `<section class="v-area v-stack admin-accounts"><div class="v-between account-title"><h1>${ui.pic('account')}${t('账号管理', 'Account management')}</h1><div class="v-row">${reviewButton('home', '', '管理首页', 'Admin home', 'home')}${btn('history', t('权限变更记录', 'Access history'), action('account-history'), 'plain')}${btn('plus', t('新增账号', 'New account'), action('add-account'), 'solid')}</div></div>
+      ${demoWorkspace || myAccounts().length ? accountFilters() : ''}
       ${myAccounts()
         .filter((a) => !a.sample && (accountFilter === 'all' || a.role === accountFilter))
         .map(issuedCard)
@@ -529,20 +537,7 @@ function createAccess(ui) {
         )
         .join(
           '',
-        )}${demoWorkspace ? `<div class="v-row">${reviewButton('settings', '', '模拟库同步设置', 'Demo sync settings', 'settings')}</div>` : ''}<section class="v-box v-stack"><h2>${t('权限变更记录', 'Access history')}</h2>${
-        [
-          ...JSON.parse(sessionStorage.getItem(issuedKey + '.log.' + demoWorkspace) || '[]'),
-          ...(p.log || []),
-        ]
-          .sort((a, b) => (b.at || 0) - (a.at || 0))
-          .slice(0, 100)
-          .map((row) =>
-            row.issued
-              ? `<p>${h(row.date)} · ${accountName('admin')} · ${row.event === 'assign' ? t('调整分配', 'Reassigned') : row.event === 'create' ? t('创建', 'Created') : row.event === 'enable' ? t('恢复', 'Enabled') : t('停用', 'Disabled')} · ${roleName(row.kind)} ${h(row.issued)}</p>`
-              : `<p>${h(row.date)} · ${accountName('admin')} · ${row.on ? t('恢复', 'Enabled') : t('停用', 'Disabled')} · ${accountName(row.id)}</p>`,
-          )
-          .join('') || t('暂无变更', 'No changes yet')
-      }</section></section>`;
+        )}${demoWorkspace ? `<div class="v-row">${reviewButton('settings', '', '模拟库同步设置', 'Demo sync settings', 'settings')}</div>` : ''}</section>`;
   }
   handlers.toggle = (id) => {
     if (role !== 'admin' || !['family', 'staff'].includes(id)) return;

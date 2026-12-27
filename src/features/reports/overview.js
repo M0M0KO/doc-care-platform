@@ -444,7 +444,7 @@ function registerReports(ui) {
     return `${intro(
       'work-reports',
       'report',
-      btn('chart', t('分析工具', 'Analysis tools'), go('work-integrations')) +
+      btn('chart', t('分析工具', 'Analysis tools'), go('work-integrations'), 'rail-alternative') +
         btn('camera', t('补充资料', 'Add records'), go('work-records'), 'soft'),
     )}
       ${ui.admin() ? library : ''}

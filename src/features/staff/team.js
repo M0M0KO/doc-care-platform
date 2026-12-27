@@ -8,8 +8,7 @@ import { assignTask, taskOwner, scopeTasks } from './ownership.js';
 export function createTeam(ui, view) {
   const { h, t, handlers, action, btn, tag, staffMembers, signedInStaff } = ui;
   const ownerOf = (id, members = staffMembers()) => taskOwner(state.taskAssignments, id, members);
-  const ownersOf = (rows, members) =>
-    new Map(rows.map((task) => [task.id, ownerOf(task.id, members)]));
+  const ownersOf = (rows, members) => new Map(rows.map((task) => [task.id, ownerOf(task.id, members)]));
   const scopes = {
     mine: ['我的待办', 'My tasks'],
     team: ['团队待办', 'Team tasks'],
@@ -28,7 +27,8 @@ export function createTeam(ui, view) {
   function team(rows, route, upcoming = []) {
     const current = signedInStaff();
     const filters = view(route);
-    if (!current || route === 'work-history' || filters.filter === 'devices') return { rows, bar: '' };
+    if (!current || route === 'work-history' || ['devices', 'monitor'].includes(filters.filter))
+      return { rows, bar: '' };
     const members = staffMembers();
     const owners = ownersOf(rows, members);
     const list = (scope) => scopeTasks(rows, scope, current, owners);
@@ -94,13 +94,13 @@ export function createTeam(ui, view) {
   };
   handlers['task-scope'] = (scope) => {
     if (!signedInStaff() || !Object.hasOwn(scopes, scope)) return;
-    Object.assign(view(currentRoute()), { scope, page: 1, filter: 'all', query: '', when: 'all' });
+    Object.assign(view(currentRoute()), { scope, page: 1 });
     legacyHooks.render();
   };
   handlers.upcoming = () => {
     if (!signedInStaff()) return;
     Object.assign(view('work-calls'), {
-      scope: view('work-today').scope,
+      scope: view(currentRoute() === 'work-today' ? 'work-today' : 'work-calls').scope,
       filter: 'all',
       page: 1,
       query: '',

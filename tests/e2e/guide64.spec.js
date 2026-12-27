@@ -31,6 +31,7 @@ test.beforeEach(async ({ page }) => {
 test('工作人员按需共享时段，志愿者认领、补充，审核后回填原时段并由负责人确认', async ({ page }) => {
   await login(page, 'staff');
   await navigate(page, 'work-watch');
+  await page.locator('[data-ui=filter][data-val=monitor]').click();
   const panel = page.locator('#wearable-panel');
   await panel
     .locator('.wb-gaps .wb-row')
@@ -79,6 +80,7 @@ test('工作人员按需共享时段，志愿者认领、补充，审核后回�
   expect((await check()).replies[0].choice).toBe('charging');
   expect((await check()).status).toBe('open');
   await navigate(page, 'work-watch');
+  await page.locator('[data-ui=filter][data-val=monitor]').click();
   await panel.locator('[data-ui=band-check]').click();
   await expect(page.locator('#dialog')).toContainText('当时在充电');
   await expect(page.locator('#band-check [name=callId]')).toHaveValue((await check()).replies[0].callId);

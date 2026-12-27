@@ -1,0 +1,196 @@
+/* Expanded desktop navigation owns cross-page shortcuts. Keep in-page actions
+   when the rail is collapsed, on touch layouts and in read-only previews. */
+@media (min-width: 1100px) {
+  .v-mode
+    #v-top:has(.family-rail[data-role='staff']:not(.is-closed) #branch-work-calls:not([hidden]))
+    + .app-shell
+    #call-calendar:not([open]),
+  .v-mode
+    #v-top:has(.family-rail[data-role='staff']:not(.is-closed) #branch-work-history:not([hidden]))
+    + .app-shell
+    details.work-stats:not([open]),
+  .v-mode
+    #v-top:has(.family-rail[data-role='staff']:not(.is-closed))
+    + .app-shell
+    #main
+    :is(.rail-alternative, .coord-bar:not(:has([data-ui='review-inbox']))) {
+    display: none;
+  }
+  .v-mode #main .v-filters .v-tile {
+    min-height: 88px;
+    padding: 10px 5%;
+    border-radius: 20px;
+  }
+  .v-mode #main .v-filters .v-art {
+    --size: min(22%, 66px);
+  }
+  .v-mode #main .v-filters .v-total {
+    min-width: 36px;
+    height: 36px;
+    font-size: 1.16rem;
+  }
+}
+.v-mode .v-task-main .task-detail {
+  color: inherit;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 38px;
+  max-width: 100%;
+  text-align: start;
+  padding: 0;
+}
+.v-mode .task-detail span {
+  display: inline-flex;
+  align-items: center;
+  color: var(--primary);
+  gap: 4px;
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+.v-mode .task-detail:is(:hover, :focus-visible) span {
+  text-decoration: underline;
+}
+.v-mode #main .file-heading {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.v-mode #main .file-heading h1 {
+  overflow-wrap: anywhere;
+}
+.v-mode #main .file-heading > div:first-of-type {
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+.v-mode .file-context,
+.v-mode .file-owner,
+.v-mode .file-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.v-mode .file-context {
+  gap: 8px 20px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: white;
+}
+.v-mode #main .file-context .v-visit {
+  display: flex;
+  flex: 1 1 32rem;
+  padding: 0;
+  gap: 8px 12px;
+  min-width: 0;
+  border: 0;
+}
+.v-mode #main .file-context .v-visit label {
+  min-width: 0;
+  flex: 1 1 18rem;
+}
+.v-mode #main .file-context select {
+  min-width: 0;
+  width: 100%;
+}
+.v-mode #main .v-work-patient .file-tabs {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: #e9f3ef;
+  padding: 5px;
+  border-radius: 17px;
+  gap: 4px;
+}
+.v-mode #main .file-tabs .v-btn {
+  padding: 8px 4px;
+  gap: 6px;
+  min-width: 0;
+  min-height: 46px;
+  border-radius: 13px;
+}
+.v-mode #main .file-tabs .v-btn:not([aria-pressed='true']):hover {
+  background: #d6eae2;
+}
+.v-mode
+  #main
+  :where(
+    .file-tabs,
+    #v-help,
+    #care-checklist,
+    #family-inbox,
+    #collection-board,
+    #agent-workspace,
+    #staff-assistant,
+    #call-calendar,
+    .work-stats,
+    #quality67,
+    #quality-metrics
+  ) {
+  scroll-margin-block-start: calc(var(--v-top-height, 82px) + 12px);
+}
+.v-mode #main .v-work-patient .file-tabs svg {
+  flex: none;
+}
+@media (max-width: 900px) {
+  .v-mode #main .v-work-patient .file-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .v-mode #main .file-context .v-visit .v-btn {
+    margin-left: 0;
+  }
+}
+@media (max-width: 540px) {
+  .v-mode #main .v-area .queue-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .v-mode #main .queue-tabs .v-btn {
+    min-width: 0;
+    min-height: 46px;
+    padding: 6px;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .v-mode #main .file-heading {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .v-mode #main .file-heading > .v-row {
+    grid-column: 1 / -1;
+  }
+  .v-mode #main .file-heading .v-btn {
+    min-height: 44px;
+    padding-block: 6px;
+  }
+  .v-mode #main .file-context {
+    padding: 10px 12px;
+  }
+  .v-mode #main .v-work-patient .file-tabs .v-btn {
+    line-height: 1.3;
+    font-size: 0.95rem;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+  .v-mode #main .v-work-patient .file-tabs .v-btn svg {
+    display: none;
+  }
+}
+@container care-screen (width < 14rem) {
+  .v-mode #main .v-area .queue-tabs,
+  .v-mode #main .v-work-patient .file-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container care-screen (width < 22rem) {
+  .v-mode:lang(en) #main .v-work-patient .file-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

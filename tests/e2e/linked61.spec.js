@@ -24,6 +24,7 @@ test('只剩清单反馈的患者进入待办，回复后入历史和家属消�
   await nav('work-patients');
   await loc('#pf-task').selectOption('no');
   await act('patient', 'DOC-0010').first().click();
+  await page.locator('[data-ui=case-tab][data-val=care]').click();
   await act('plan').click();
   const f = (k) => loc('#care-plan-review [name=' + k + ']');
   await f('source').fill('测试场景');
@@ -54,8 +55,7 @@ test('只剩清单反馈的患者进入待办，回复后入历史和家属消�
   await nav('work-today');
   await loc('#v-task-search').fill('DOC-0010');
   const row = loc('[data-task-id^="FEED-"]');
-  await row.locator('[data-ui=task]').click();
-  await act('care-task').click();
+  await row.locator('[data-ui=care-task]').click();
   await loc('#care-plan-review').waitFor();
   await f('decision').selectOption('adjust');
   await f('time').fill('16:00');

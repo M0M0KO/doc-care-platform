@@ -68,7 +68,8 @@ test('两种工作统计均可按筛选下载汇总 CSV，不包含患者和原�
   for (const role of ['admin', 'staff']) {
     if (role === 'staff') {
       await change(page, 'staff');
-      await action(page, 'work-stats').click();
+      await page.locator('.rail-expand[data-val=work-history]').click();
+      await page.locator('.rail-child[data-val=stats]').click();
     }
     await action(page, 'stats-period', '30').click();
     await expect(page.locator('#quality-metrics .metric')).toHaveCount(4);
@@ -85,6 +86,7 @@ test('两种工作统计均可按筛选下载汇总 CSV，不包含患者和原�
 test('请假人员暂停处理，归档患者不再出现于工作人员、志愿者和家属业务入口', async ({ page }) => {
   await login(page, '900001');
   await navigate(page, 'admin-team');
+  await page.locator('.rail-child[data-val=members]').click();
   await action(page, 'leave-open', 'team-lin').click();
   await page.locator('#staff-leave [name="target"]').selectOption('team-zhou');
   await page.locator('#staff-leave [name="end"]').fill('2026-12-26T11:00');

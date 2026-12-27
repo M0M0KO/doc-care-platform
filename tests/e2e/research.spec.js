@@ -8,7 +8,7 @@ const field = (page, k) => page.locator(`[data-research] [name="${k}"]`);
 async function open(page) {
   await page.clock.setFixedTime(new Date('2026-12-26T02:00:00Z'));
   await login(page, '900001');
-  await page.locator('#main [data-ui="admin-view"][data-val="research"]').click();
+  await page.locator('[data-ui="admin-view"][data-val="research"]:visible').click();
   await expect(page).toHaveURL(/#admin-research$/);
   await expect(page.locator('.rs-metrics')).toContainText('24');
 }

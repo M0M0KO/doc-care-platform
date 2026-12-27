@@ -94,6 +94,7 @@ test('跨站同时认领时，冲突的一方不能拨打或提交，刷新后�
   await expect(card(page)).not.toContainText(/其他志愿者姓名|王建国|林晓|2026-/);
   await expect(card(page).locator('button')).toHaveCount(0);
   // The next round was just recalled remotely, before the normal background refresh.
+  await page.locator('[data-vol-patient="DOC-0002"] [data-ui=vol-section][data-target]').click();
   const dial = action(page, 'vol-call', 'DOC-0002');
   await expect(dial).toBeEnabled();
   revision = 3;

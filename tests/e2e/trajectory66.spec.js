@@ -20,6 +20,7 @@ test('工作人员按真实日期对照量表分项、采集、照护和手环�
   await login(page, 'staff');
   await navigate(page, 'work-patients');
   await page.locator('[data-ui=patient][data-val=DOC-0001]').first().click();
+  await page.locator('[data-ui=case-tab][data-val=followup]').click();
   await open(page);
   await range(page, '2026-11-05', '2026-11-08');
   const view = page.locator('#trajectory');
@@ -41,6 +42,7 @@ test('工作人员按真实日期对照量表分项、采集、照护和手环�
   await expect(view.locator('[data-track-date]')).toHaveCount(4);
   await navigate(page, 'work-patients');
   await page.locator('[data-ui=patient][data-val=DOC-0002]').first().click();
+  await page.locator('[data-ui=case-tab][data-val=followup]').click();
   await open(page);
   await expect(page.locator('#trajectory-start')).toHaveValue('');
   await expect(view).not.toContainText('VIS-DOC-0001-01');
@@ -71,8 +73,9 @@ test('手机家属英文对照只显示已核对资料，日期翻页、缺失�
 
 test('管理员只读切换日期不改档案', async ({ page }) => {
   await login(page, '900001');
-  await page.locator('#main [data-ui=admin-view][data-val=patients]').click();
+  await page.locator('.rail-main[data-ui=admin-view][data-val=patients]').click();
   await page.locator('#main [data-ui=admin-view][data-val="file:DOC-0001"]').first().click();
+  await page.locator('[data-ui=case-tab][data-val=followup]').click();
   await open(page);
   const before = await demoState(page);
   await range(page, '2026-11-07', '2026-11-08');

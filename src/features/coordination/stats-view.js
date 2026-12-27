@@ -57,7 +57,7 @@ export function registerStats(ui) {
         : x.meanMinutes < 60
           ? x.meanMinutes + ' min'
           : (x.meanMinutes / 60).toFixed(1) + ' h';
-    return `<div class="v-between"><div class="v-row">${periods.map(([k, cn, en]) => btn('', t(cn, en), action('stats-period', k) + ` aria-pressed="${period === k}"`, period === k ? 'solid' : '')).join('')}</div>
+    return `${adminActor() ? `<h2>${t('团队工作报表', 'Team report')}</h2>` : ''}<div class="v-between"><div class="v-row">${periods.map(([k, cn, en]) => btn('', t(cn, en), action('stats-period', k) + ` aria-pressed="${period === k}"`, period === k ? 'solid' : '')).join('')}</div>
     <span class="v-muted">${x.start ? x.start + ' – ' : t('截至 ', 'Through ')}${x.day} · UTC+8</span>${btn('save', t('导出报表 CSV', 'Export CSV'), action('stats-export'), 'soft')}</div>
     <div class="coord-metrics">
     ${ratio(t('任务完成率', 'Task completion'), x.done, x.total, x.rate)}
@@ -67,7 +67,7 @@ export function registerStats(ui) {
     <p class="v-muted">${t('完成率按办结任务计算。覆盖率按联系过的患者去重，含档案中的既往随访。后续预约不计入已到期任务。', 'Completion counts closed tasks. Coverage counts distinct patients reached, including prior follow-up dates. Future appointments are excluded from due work.')}</p>
     <div class="v-row">${tag(t('当前待办 ', 'Open now ') + x.open)}${tag(t('其中逾期 ', 'Overdue ') + x.overdue, 'warm')}${tag(t('待接手 ', 'Handover ') + x.handoffs)}${tag(t('期间通话 ', 'Calls ') + x.calls)}
       ${x.overdue ? btn('time', t('查看逾期任务', 'View overdue tasks'), adminActor() ? action('team-filter', 'late') : action('work-overdue'), 'plain') : ''}</div>
-    <h3>${t('工作质量', 'Work quality')}</h3>
+    <h3>${adminActor() ? t('期间质量', 'Period quality') : t('工作质量', 'Work quality')}</h3>
     <div class="coord-metrics" id="quality-metrics">${indicators(x, t)
       .map((row) => ratio(...row))
       .join('')}</div>

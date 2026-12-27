@@ -4,6 +4,7 @@ test('阶段结局关联患者时间轴，只向家属分享单独填写的小�
   await login(page, 'staff');
   await navigate(page, 'work-patients');
   await page.locator('[data-ui=patient][data-val=DOC-0001]').first().click();
+  await page.locator('[data-ui=case-tab][data-val=followup]').click();
   const panel = page.locator('#patient-recovery');
   await panel.locator(':scope > summary').click();
   await page.locator('[data-ui=milestone-new]').click();

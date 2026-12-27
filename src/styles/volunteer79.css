@@ -1,0 +1,74 @@
+/* Keep the directory short. Open the actual round for the call controls. */
+.v-mode .vol-hub > .v-intro {
+  flex-wrap: nowrap;
+}
+.v-mode .vol-hub .vol-nav {
+  padding: 0;
+}
+.v-mode #main .vol-hub .vol-nav b {
+  min-width: 1.9em;
+}
+.v-mode .vol-hub .vol-directory,
+.v-mode .vol-hub .vol-group > .v-stack {
+  gap: 12px;
+}
+.v-mode .vol-hub :is(.vol-patient, .vol-record) {
+  scroll-margin-block-start: 7rem;
+}
+.v-mode .vol-hub :is(.vol-patient, .vol-record):focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.v-mode .vol-hub .vol-identity {
+  gap: 6px;
+}
+.v-mode .vol-hub .vol-identity h2 {
+  font-size: 1.12rem;
+  font-variant-numeric: tabular-nums;
+}
+.v-mode .vol-hub .vol-directory .v-line + .v-line,
+.v-mode .vol-hub .vol-group .v-line {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.v-mode .vol-hub .vol-group {
+  background: white;
+  padding: 0;
+  border-radius: 21px;
+}
+.v-mode .vol-hub .vol-group > summary {
+  color: var(--primary);
+}
+.v-mode .vol-hub .vol-record,
+.v-mode .vol-hub .vol-entry {
+  gap: 12px;
+}
+.v-mode .vol-hub .vol-record .vol-entry {
+  background: white;
+  padding: 0;
+}
+.v-mode .vol-hub .vol-revision {
+  background: #fff7e9;
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.v-mode .vol-hub .vol-revision p {
+  white-space: pre-wrap;
+}
+@media (max-width: 580px) {
+  .v-mode .vol-hub > .v-intro h1 {
+    text-wrap: balance;
+  }
+  .v-mode .vol-hub .vol-nav button {
+    justify-content: space-between;
+  }
+  .v-mode .vol-hub .vol-group {
+    border-radius: 17px;
+  }
+  .v-mode .vol-hub .vol-group > summary {
+    gap: 7px;
+  }
+  .v-mode .vol-hub .vol-identity h2 {
+    font-size: 1.05rem;
+  }
+}

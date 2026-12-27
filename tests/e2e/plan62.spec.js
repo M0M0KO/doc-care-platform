@@ -12,6 +12,7 @@ async function switchAccount(page, who) {
 const patient = async (page) => {
   await navigate(page, 'work-patients');
   await action(page, 'patient', 'DOC-0001').first().click();
+  await page.locator('[data-ui=case-tab][data-val=care]').click();
   await expect(page.locator('#care-decisions')).toBeAttached();
 };
 const now = new Date('2026-12-26T02:00:00Z');

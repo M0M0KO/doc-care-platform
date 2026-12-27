@@ -177,7 +177,7 @@ function registerShared(ui) {
       t('保存', 'Save'),
     );
   };
-  function visits(c, patientPick = false) {
+  function visits(c, patientPick = false, inFile = false) {
     const patientId = c.patient.id;
     return `<div class="v-visit">
       ${
@@ -195,7 +195,9 @@ function registerShared(ui) {
                 )
                 .join('')}</select>`,
             )
-          : `<span class="v-id">${icon('person', 19)}${h(staff() ? patientId : ui.displayName())}</span>`
+          : inFile
+            ? ''
+            : `<span class="v-id">${icon('person', 19)}${h(staff() ? patientId : ui.displayName())}</span>`
       }
       ${field(
         t('资料日期', 'Visit'),

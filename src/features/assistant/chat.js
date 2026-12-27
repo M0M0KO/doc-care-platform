@@ -194,7 +194,7 @@ function registerAssistant(ui) {
                 return btn(
                   s,
                   t(cn, en),
-                  a === 'handoff'
+                  a === 'handoff' && m.intent !== 'help'
                     ? action('handoff', m.id)
                     : a === 'report' && m.reportId
                       ? action('chat-report', m.reportId)
@@ -207,6 +207,7 @@ function registerAssistant(ui) {
       }</div></article>`;
   }
   const draft = new Map();
+  const draftKey = (c) => `${c.patient.id}@${c.visit.id}`;
   const recordTypes = [
     [
       'clinical',
@@ -301,6 +302,12 @@ function registerAssistant(ui) {
       messages = familyMessages(c.patient.id).filter((m) => !m.visitId || m.visitId === c.visit.id);
     if (guide?.id === c.patient.id) return intro('care-assistant', 'assistant') + recordGuide();
     if (import.meta.env.CARE_LOCAL_TRIAL || hostedAgentEnabled()) model ??= createFamilyModel(ui);
+    const { unread, open } = ui.messageSummary(c.patient.id);
+    const updates = unread
+      ? btn('chat', t(`${unread} 条新消息`, `${unread} unread`), action('inbox-open'), 'soft')
+      : open
+        ? ui.progressLink()
+        : '';
     return `${intro('care-assistant', 'assistant')}
       ${model?.panel(c) || ''}
       ${state.preferences?.shortcuts === false ? '' : `<div class="v-asks">${questions.map(([art, cn, en, short, shortEn], i) => `<button type="button" title="${t(cn, en)}" ${action('ask', i)}>${pic(art)}<strong>${t(short, shortEn)}</strong></button>`).join('')}</div>`}
@@ -313,15 +320,15 @@ function registerAssistant(ui) {
                 .join('')}</div>`
             : ''
         }
-        <form id="v-chat" class="v-row" data-ui-form="chat">${area('question', draft.get(c.patient.id), t('想问什么？', 'What would you like to ask?'), `aria-label="${t('输入问题', 'Question')}" required maxlength="1000"`)}${submit('v-chat', t('发送', 'Send'), 'chat')}</form>
-        <div class="v-end">${btn('phone', t('联系工作人员', 'Contact staff'), go('care-help'), 'plain')}</div>
-      </section>${ui.requests(c.patient.id)}
+        <form id="v-chat" class="v-row" data-ui-form="chat">${area('question', draft.get(draftKey(c)), t('想问什么？', 'What would you like to ask?'), `aria-label="${t('输入问题', 'Question')}" required maxlength="1000"`)}${submit('v-chat', t('发送', 'Send'), 'chat')}</form>
+        <div class="v-end assistant-contact">${updates}${btn('phone', t('联系工作人员', 'Contact staff'), ui.admin() ? go('care-help') : action('handoff'), 'plain')}</div>
+      </section>
       ${ui.careCoach(c)}${ui.careShelf()}`;
   });
   function ask(question) {
     if (ui.staff() || !question) return;
     const c = familyContext();
-    const clearDraft = () => draft.delete(c.patient.id);
+    const clearDraft = () => draft.delete(draftKey(c));
     if (!guide && !localCareIntent(question) && model?.ask(question, clearDraft)) return;
     clearDraft();
     if (guide?.id === c.patient.id) {
@@ -338,7 +345,7 @@ function registerAssistant(ui) {
     if (log) log.scrollTop = log.scrollHeight;
   }
   document.addEventListener('input', (e) => {
-    if (!guide && e.target.closest('#v-chat')) draft.set(state.portal.patientId, e.target.value);
+    if (!guide && e.target.closest('#v-chat')) draft.set(draftKey(familyContext()), e.target.value);
   });
   handlers.ask = (i) => {
     const q = questions[Number(i)];
@@ -349,10 +356,11 @@ function registerAssistant(ui) {
     else ui.error(t('请输入问题', 'Enter a question'), f.elements.question);
   };
   handlers.handoff = (id) => {
-    const c = familyContext(),
-      m = familyMessages(c.patient.id).find((m) => m.id === id);
-    ui.pendingHelp = { patientId: c.patient.id, question: m?.question || '' };
-    show('care-help');
+    const c = familyContext();
+    const question = id
+      ? familyMessages(c.patient.id).find((m) => m.id === id && m.visitId === c.visit.id)?.question
+      : draft.get(draftKey(c))?.trim();
+    ui.openFamilyHelp({ question });
   };
   handlers['chat-report'] = (id) => {
     const c = familyContext();

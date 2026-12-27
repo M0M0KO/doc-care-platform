@@ -255,7 +255,7 @@ export function installAccessGuards({
             !reviewing() &&
             currentRoute() === 'admin-stats' &&
             !op &&
-            el.closest('#quality67 details.q67-metric > summary')
+            el.closest('#quality67 details.q67-metric > summary, #work-stats .v-more > summary')
           )
             return;
           if (admin() && !reviewing() && el.closest('#coord-settings,#admin-search,.coord-inputs'))
@@ -273,6 +273,7 @@ export function installAccessGuards({
               'toggle-issued',
               'volAssign',
               'account-filter',
+              'account-history',
               'admin-view',
               'admin-menu',
               'team-open',

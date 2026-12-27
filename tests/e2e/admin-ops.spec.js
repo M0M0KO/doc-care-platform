@@ -49,6 +49,7 @@ test('跨页勾选档案、授权及派发电话，团队可独立批量调整�
 
 test('替班生效后临时转派，覆盖人员不能同期请假，到期归还并保留日志', async ({ page }) => {
   await navigate(page, 'admin-team');
+  await page.locator('.rail-child[data-val=members]').click();
   await click(page, 'leave-open', 'team-lin');
   await control(page, 'staff-leave', 'target').selectOption('team-zhou');
   await control(page, 'staff-leave', 'end').fill('2026-12-26T11:00');

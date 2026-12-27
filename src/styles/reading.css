@@ -123,6 +123,11 @@
   }
 }
 @container care-screen (width < 23rem) {
+  .v-mode #v-daily .observation-option .v-field.inline > span {
+    white-space: normal;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
   .v-mode #v-top .v-brand {
     font-size: 0.88rem;
     gap: 5px;

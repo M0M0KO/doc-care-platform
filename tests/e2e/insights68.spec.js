@@ -40,7 +40,7 @@ test('工作人员复核、分开分享、家属完成清单后进入变化待�
   await page.locator('#v-task-search').fill('DOC-0001');
   await expect(task).toHaveCount(1);
   await task.locator('[data-ui="task"]').click();
-  await act(page, 'care-task').click();
+  await page.locator('#dialog [data-ui=care-task]').click();
   await expect(box.locator('[data-insight=care]')).toContainText('有更新');
   await page.setViewportSize({ width: 370, height: 780 });
   await act(page, 'language').first().click();

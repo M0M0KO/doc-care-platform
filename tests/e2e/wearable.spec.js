@@ -12,6 +12,7 @@ test('手环趋势按通道、日期和访视切换，补传去重保留其他�
   await page.clock.setFixedTime(frozen);
   await login(page, 'staff');
   await navigate(page, 'work-watch');
+  await page.locator('[data-ui=filter][data-val=monitor]').click();
   const pane = panel(page);
   await expect(pane).toHaveAttribute('data-patient', 'DOC-0001');
   await expect(pane.locator('.wb-match')).toContainText('EEG');
@@ -49,6 +50,7 @@ test('手环绑定、发放、更换、回收分别保留经办与模拟时段�
   await page.clock.setFixedTime(frozen);
   await login(page, 'staff');
   await navigate(page, 'work-watch');
+  await page.locator('[data-ui=filter][data-val=monitor]').click();
   await page.locator('#wearable-patient').selectOption('DOC-0013');
   await expect(panel(page)).toHaveAttribute('data-patient', 'DOC-0013');
   const manage = async (op, serial) => {
@@ -99,6 +101,7 @@ test('家属只读本人趋势，管理员可只读预览，均不可改派、�
   await expect(page.locator('#account-login')).toBeVisible();
   await login(page, '900001');
   await navigate(page, 'work-watch');
+  await page.locator('[data-ui=filter][data-val=monitor]').click();
   await expect(panel(page)).toBeVisible();
   const before = await demoState(page);
   await view(page, 'range:month');

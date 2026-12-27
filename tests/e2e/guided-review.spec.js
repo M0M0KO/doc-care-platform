@@ -78,6 +78,7 @@ test('移动随访提纲、复评转交、量表关联与照护计划复核，�
   expect(state.assessments).toEqual(initial.assessments);
   await navigate(page, 'work-patients');
   await action(page, 'patient', 'DOC-0001').first().click();
+  await page.locator('[data-ui=case-tab][data-val=care]').click();
   await expect(page).toHaveURL(/#work-patient$/);
   const reviewed = await openItem(page, observation);
   await reviewed.locator('[data-ui=behavior-detail]').click();

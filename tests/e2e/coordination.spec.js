@@ -39,6 +39,7 @@ test('随访分工、退回补充和审核保留通话原件，专业问题单�
   await expect(page.locator('.vol-nav button')).toHaveCount(3);
   await action(page, 'vol-section', 'people').click();
   await expect(page.locator('#main')).not.toContainText(/王建国|DOC-0003/);
+  await page.locator('[data-vol-patient="DOC-0001"] [data-ui=vol-section][data-target]').click();
   await action(page, 'vol-transfer', 'DOC-0001').click();
   await control(page, 'vol-note', 'notes').fill('内部随访备注');
   await control(page, 'vol-note', 'question').fill('请说明复诊时需要带什么报告');
@@ -144,7 +145,7 @@ test('家属预约和改约经工作人员确认，追问保留办结记录和�
 });
 test('交接需接班人确认，管理员可按组分配、查询记录并调整任务', async ({ page }) => {
   await login(page, 'staff');
-  await action(page, 'team-hand').click();
+  await page.locator('.rail-child[data-val=transfer]').click();
   const tasks = control(page, 'team-transfer', 'tasks');
   const ids = await tasks.evaluateAll((inputs) => inputs.map((el) => el.value));
   expect(ids.length).toBeGreaterThan(1);
@@ -192,7 +193,8 @@ test('交接需接班人确认，管理员可按组分配、查询记录并调�
   const d = await demoState(page);
   expect(d.taskAssignments[d.serviceRequests.at(-1).id].staffRef).toBe('team-zhou');
   await change(page, 'staff');
-  await action(page, 'work-stats').click();
+  await page.locator('.rail-expand[data-val=work-history]').click();
+  await page.locator('.rail-child[data-val=stats]').click();
   await expect(page.locator('#work-stats')).toBeVisible();
   await expect(page.locator('#work-stats')).toContainText('随访覆盖率');
 });
@@ -219,6 +221,7 @@ test('管理员可从团队收回患者授权，已转为工作人员执行的�
   await expect(card).not.toContainText('计划随访');
   await change(page, '900001');
   await navigate(page, 'admin-team');
+  await page.locator('.rail-child[data-val=members]').click();
   await action(page, 'volAssign', 'call-xu').click();
   await page.locator('#assignment [value="DOC-0001"]').uncheck();
   await submit(page, 'assignment');

@@ -44,13 +44,20 @@ test('从不同页面直接进入采集、报告工作台、设备和工作统�
   ]) {
     await arrow(page, parent).click();
     await child(page, key).click();
-    await expectPage(page, parent);
+    if (key === 'monitor') {
+      await expect(page).toHaveURL(/#work-watch$/);
+      await expect(main(page, parent)).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator('#main [data-ui=filter][data-val=monitor]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+    } else await expectPage(page, parent);
     await expect(page.locator(target)).toBeInViewport();
     if (key !== 'monitor') await expect(page.locator(target)).toHaveJSProperty('open', true);
   }
 });
 
-test('今日待办从侧栏切换归属，数量与当前列表一致', async ({ page }) => {
+test('今日待办仅在列表切换归属，侧栏数量与当前列表一致', async ({ page }) => {
   await login(page, 'staff');
   await expectPage(page, 'work-today');
   await expect(nav(page).locator('.rail-main')).toHaveCount(8);
@@ -58,10 +65,12 @@ test('今日待办从侧栏切换归属，数量与当前列表一致', async ({
   await expect(main(page, 'work-history')).toHaveAttribute('aria-current', 'page');
   await arrow(page, 'work-today').click();
   await expect(page).toHaveURL(/#work-history$/);
+  await main(page, 'work-today').click();
   for (const scope of ['mine', 'unassigned', 'team']) {
-    await child(page, scope).click();
-    await expectPage(page, 'work-today');
+    await expect(child(page, scope)).toHaveCount(0);
     const selected = page.locator(`#main [data-ui="task-scope"][data-val="${scope}"]`);
+    await selected.click();
+    await expectPage(page, 'work-today');
     await expect(selected).toHaveAttribute('aria-pressed', 'true');
     const count = await selected.locator('b').innerText();
     await expect(main(page, 'work-today')).toHaveAttribute('data-count', count);
@@ -187,8 +196,9 @@ test('管理员从首页跨页新建账号、筛选未分配任务并进入只�
   await expect(page.locator('#new-account')).toBeVisible();
   await page.locator('#dialog .dialog-header button').first().click();
   await arrow(page, 'team').click();
-  await child(page, 'unowned').click();
+  await child(page, 'assign').click();
   await expectPage(page, 'admin-team', 'team');
+  await page.locator('#main [data-ui=team-filter][data-val=none]').click();
   await expect(page.locator('#main [data-ui=team-filter][data-val=none]')).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -201,12 +211,12 @@ test('管理员从首页跨页新建账号、筛选未分配任务并进入只�
   await expect(page.locator('.staff-nav')).toHaveCount(0);
   await expect(page.locator('.family-rail')).toHaveCount(1);
   await expect(child(page, 'schedule')).toHaveCount(0);
-  await arrow(page, 'manage').click();
-  await child(page, 'volunteers').click();
+  await main(page, 'manage').click();
   await expectPage(page, 'account-settings', 'manage');
+  await page.locator('#main [data-ui=account-filter][data-val=volunteer]').click();
   await expect(page.locator('#main [data-ui=account-filter][data-val=volunteer]')).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await expect(child(page, 'volunteers')).toHaveAttribute('aria-current', 'location');
+  await expect(child(page, 'volunteers')).toHaveCount(0);
 });

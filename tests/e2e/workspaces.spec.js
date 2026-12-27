@@ -4,7 +4,7 @@ test('家属首页、桌面导航和语言偏好', async ({ page }) => {
   await login(page, 'family');
   await expect(page.locator('.family-rail')).toBeVisible();
   await expect(page.locator('.rail-main[aria-current="page"]')).toHaveAttribute('data-val', 'care-home');
-  await page.locator('#main [data-val="my-info"]').first().click();
+  await page.locator('.rail-main[data-val="my-info"]').click();
   const toggle = page.locator('.rail-toggle');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await toggle.click();
@@ -66,11 +66,11 @@ test('管理员的十个入口、只读预览和可选的账号类型', async ({
   await expect(cards).toHaveCount(10);
   await expect(cards.first()).toHaveAttribute('data-val', 'manage');
   const before = await demoState(page);
-  await page.locator('#main [data-val="reports"]').click();
+  await page.locator('.rail-main[data-val="reports"]').click();
   await expect(page.locator('.v-review')).toBeVisible();
   await expect(page.locator('#main')).toContainText('综合报告');
   await navigate(page, 'accounts');
-  await cards.first().click();
+  await page.locator('.rail-main[data-val="manage"]').click();
   await expect(page).toHaveURL(/#account-settings$/);
   await page.locator('[data-ui="add-account"]').click();
   const kind = page.locator('#new-account [name="kind"]');
@@ -110,6 +110,7 @@ test('志愿者仅看到被分配的编号，随访记录在刷新后仍可见',
   await page.locator('[form="vol-note"]').click();
   await expect(page.locator('#dialog')).not.toBeVisible();
   await page.reload();
+  await page.locator('[data-ui="vol-section"][data-val="history"]').click();
   await expect(page.locator('#main')).toContainText('虚构随访记录');
   const records = await page.evaluate(() =>
     JSON.parse(sessionStorage.getItem('care.volunteer.calls.v1')),

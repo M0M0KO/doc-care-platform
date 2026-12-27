@@ -59,7 +59,10 @@ export function mountQuestions(form, ui, prompts, previous) {
           ? t('还有 ' + remaining + ' 项未询问或未记录。', remaining + ' not asked or not recorded.')
           : t('每项都已记录。', 'All items recorded.')) +
       (remind
-        ? t(' 如需工作人员回复，请选择「转交工作人员」。', ' For a reply, choose “Refer to staff”.')
+        ? t(
+            ' 如需工作人员回复，请选择「转交家属问题」。',
+            ' For a reply, choose “Refer family question”.',
+          )
         : '');
   }
   form.addEventListener('change', update);

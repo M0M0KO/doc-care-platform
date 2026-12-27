@@ -29,32 +29,12 @@ function section(ui, route, selector) {
 }
 
 function staffLinks(ui) {
-  const { handlers, openQueue, show } = ui;
-  const today = ui.queueSelection('work-today');
-  const calls = ui.queueSelection('work-calls');
-  const requests = ui.queueSelection('work-requests');
-  const watch = ui.queueSelection('work-watch');
+  const { handlers, show } = ui;
+  const route = currentRoute();
   const selected = state.staffWorkspace;
   const hasPatient = state.patients.some((p) => !p.archivedAt);
   return {
     'work-today': [
-      [
-        'mine',
-        '我的待办',
-        'My tasks',
-        'person',
-        () => openQueue('work-today', 'all', 'mine'),
-        today.scope === 'mine',
-      ],
-      ['team', '团队待办', 'Team tasks', 'team', () => openQueue('work-today'), today.scope === 'team'],
-      [
-        'unassigned',
-        '待分配',
-        'Unassigned',
-        'time',
-        () => openQueue('work-today', 'all', 'unassigned'),
-        today.scope === 'unassigned',
-      ],
       [
         'transfer',
         '交接任务',
@@ -64,72 +44,51 @@ function staffLinks(ui) {
       ],
     ],
     'work-patients': [
-      ['new-file', '新建档案', 'New file', 'plus', () => handlers['new-patient']()],
-      hasPatient && [
-        'timeline',
-        '患者时间轴',
-        'Patient timeline',
-        'history',
-        ui.openCurrentTimeline,
-        currentRoute() === 'work-patient' && selected.tab === 'timeline',
+      route !== 'work-patients' && [
+        'new-file',
+        '新建档案',
+        'New file',
+        'plus',
+        () => handlers['new-patient'](),
       ],
+      // A list search is not a patient selection. Only link to an explicitly visible file.
+      hasPatient &&
+        ['work-records', 'work-database', 'work-integrations', 'work-reports'].includes(
+          currentRoute(),
+        ) && [
+          'timeline',
+          '时间轴 · ' + selected.patientId,
+          'Timeline · ' + selected.patientId,
+          'history',
+          () => handlers['timeline-open'](selected.patientId),
+        ],
     ],
     'work-calls': [
       ['calendar', '随访日历', 'Calendar', 'calendar', section(ui, 'work-calls', '#call-calendar')],
-      ['schedule', '安排随访', 'Schedule call', 'plus', () => handlers.schedule()],
-      ['upcoming', '后续计划', 'Upcoming calls', 'time', handlers.upcoming, calls.when === 'later'],
-      ['reviews', '志愿者审核', 'Volunteer reviews', 'check', ui.openReviews, calls.filter === 'checks'],
-    ],
-    'work-requests': [
-      [
-        'pending',
-        '待处理',
-        'Pending',
-        'chat',
-        () => openQueue('work-requests', 'pending'),
-        requests.filter === 'pending',
+      route !== 'work-calls' && [
+        'schedule',
+        '安排随访',
+        'Schedule call',
+        'plus',
+        () => handlers.schedule(),
       ],
-      [
-        'progress',
-        '跟进中',
-        'In progress',
-        'time',
-        () => openQueue('work-requests', 'progress'),
-        requests.filter === 'progress',
-      ],
-      [
-        'late',
-        '已逾期',
-        'Overdue',
-        'alert',
-        () => openQueue('work-requests', 'late'),
-        requests.filter === 'late',
+      route !== 'work-calls' && [
+        'reviews',
+        '志愿者审核',
+        'Volunteer reviews',
+        'check',
+        () => ui.openQueue('work-calls', 'checks'),
       ],
     ],
     'work-watch': [
-      [
-        'alerts',
-        '待核实提醒',
-        'Open alerts',
-        'bell',
-        () => openQueue('work-watch'),
-        watch.filter === 'all',
-      ],
-      [
-        'devices',
-        '全部手表',
-        'All watches',
-        'watch',
-        () => openQueue('work-watch', 'devices'),
-        watch.filter === 'devices',
-      ],
-      hasPatient && [
-        'monitor',
-        '连续监测',
-        'Monitoring',
-        'chart',
-        section(ui, 'work-watch', '#wearable-panel'),
-      ],
+      hasPatient &&
+        route !== 'work-watch' && [
+          'monitor',
+          '连续监测',
+          'Monitoring',
+          'chart',
+          () => ui.openQueue('work-watch', 'monitor'),
+        ],
     ],
     'work-records': hasPatient
       ? [
@@ -220,53 +179,39 @@ function familyLinks(ui) {
     ],
     'care-help': [
       ['inbox', '消息与回复', 'Inbox', 'chat', section(ui, 'care-help', '#family-inbox details')],
-      ['request', '提交求助', 'Ask for help', 'phone', section(ui, 'care-help', '.callback-info')],
+      ['request', '提交求助', 'Ask for help', 'phone', section(ui, 'care-help', '#v-help')],
     ],
   };
 }
 
 function adminLinks(ui) {
-  const byRole = ui.activeAccountFilter();
   const filter = ui.activeTeamFilter();
   const account = (action, id) => onPage(ui, 'account-settings', () => ui.handlers[action](id));
   const tasks = (id) => onPage(ui, 'admin-team', () => ui.handlers['team-filter'](id));
   return {
     manage: [
-      ['create-account', '新增账号', 'New account', 'plus', account('add-account')],
-      byRole && [
-        'families',
-        '患者与家属',
-        'Families',
-        'family',
-        account('account-filter', 'family'),
-        byRole === 'family',
+      currentRoute() !== 'account-settings' && [
+        'create-account',
+        '新增账号',
+        'New account',
+        'plus',
+        account('add-account'),
       ],
-      byRole && [
-        'employees',
-        '工作人员',
-        'Staff',
-        'staff',
-        account('account-filter', 'staff'),
-        byRole === 'staff',
-      ],
-      byRole && [
-        'volunteers',
-        '志愿者',
-        'Volunteers',
-        'heart',
-        account('account-filter', 'volunteer'),
-        byRole === 'volunteer',
+      [
+        'access-history',
+        '权限变更',
+        'Access history',
+        'history',
+        () => ui.handlers['account-history'](),
       ],
     ],
     team: [
-      ['members', '成员与分工', 'Team members', 'team', tasks('all'), filter === 'all'],
-      ['unowned', '未分配', 'Unassigned', 'person', tasks('none'), filter === 'none'],
-      ['handover', '待接手', 'Handovers', 'arrow', tasks('handover'), filter === 'handover'],
-      ['reply', '待回复', 'Awaiting reply', 'chat', tasks('reply'), filter === 'reply'],
-      ['overdue', '已逾期', 'Overdue', 'alert', tasks('late'), filter === 'late'],
+      ['members', '成员与分工', 'Team members', 'team', tasks('members'), filter === 'members'],
+      ['assign', '任务分配', 'Task assignment', 'notes', tasks('all'), filter !== 'members'],
     ],
     stats: [
-      ['quality', '工作质量', 'Work quality', 'check', section(ui, 'admin-stats', '#quality-metrics')],
+      ['current', '当前质量', 'Current quality', 'chart', section(ui, 'admin-stats', '#quality67')],
+      ['quality', '期间质量', 'Period quality', 'check', section(ui, 'admin-stats', '#quality-metrics')],
       [
         'workload',
         '团队工作量',

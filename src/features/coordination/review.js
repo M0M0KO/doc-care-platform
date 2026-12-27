@@ -57,11 +57,12 @@ export function registerReviews(ui) {
   }
   function reviewLink() {
     const n = volunteerTasks(state).length;
+    if (!n) return '';
     return btn(
       'notes',
       t('志愿者审核', 'Call reviews') + ' (' + n + ')',
       action('review-inbox'),
-      n ? 'soft' : 'plain',
+      'soft',
     );
   }
   handlers['review-inbox'] = () => {

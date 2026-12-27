@@ -2,15 +2,31 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-自有域名第 71 版 · 中文 / English · GPT 演示站保留第 52 版
+自有域名第 79 版 · 中文 / English · GPT 演示站保留第 52 版
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
 仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
 
-This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v71. The GPT demo remains on v52.
+This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v79. The GPT demo remains on v52.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+### 第 72–79 版 · 四个角色的工作流程 · Releases 72–79 · Role workflows
+
+桌面端用左侧菜单切换页面，在右侧处理当前任务。侧栏收起或使用手机时，页面保留相应的快捷入口。中英文均支持大字显示。
+
+- **工作人员**可以在待办中直接回复家属、核对资料，点「详情」查看分工与交接。从患者列表打开对应的时间轴，切换档案分区时保留患者和已选访视。
+- **管理员**从首页查看未分配、逾期、待接手和待回复事项，在团队管理中分别处理成员分工与任务分配。
+- **患者与家属**在首页查看今日清单、预约和回复。从助手转交问题时保留求助草稿，附带对话需主动勾选。
+- **志愿者**优先处理到期随访和退回记录。后续预约与待认领任务单独列出，在随访记录中查看审核和转交进度。
+
+On desktop, use the sidebar to move between pages and the main panel to act on the current task. Shortcuts remain available with the sidebar collapsed and on phones. Both languages support larger text.
+
+- **Staff** can reply or review documents directly from a task and open its details for assignments and handovers. Patient files retain the selected visit across sections.
+- **Administrators** can see unassigned work, overdue tasks, pending handovers and unanswered requests on Home. Team members and task assignments have separate views.
+- **Families** can check today's care, callbacks and replies on Home. Forwarding a question preserves the existing draft. Sharing chat history is optional.
+- **Volunteers** see due calls and returned records first. Upcoming calls and available work are listed separately. Call history shows review and referral progress.
 
 ### 第 71 版 · 树形侧栏 · Release 71 · Sidebar navigation
 

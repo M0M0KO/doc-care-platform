@@ -235,7 +235,7 @@ test('时间轴跨资料日期查看当时的报告和评估，查询与日期�
 test('管理员预览可以筛选时间轴，不能写入随访或认领待办', async ({ page }) => {
   await login(page, '900001');
   const before = await demoState(page);
-  await page.locator('#main [data-ui="admin-view"][data-val="patients"]').click();
+  await page.locator('.rail-main[data-ui="admin-view"][data-val="patients"]').click();
   await page.locator('#main [data-ui="admin-view"][data-val="patientPreview"]').click();
   await action(page, 'timeline-open', 'DOC-0001').click();
   await action(page, 'timeline-filter', 'requests').click();
@@ -402,7 +402,7 @@ test('手机端中英文待办、预约和时间轴不会撑开页面', async ({
 
 test('新增的工作人员可以接手任务，账号停用后任务回到待分配而保留原负责人', async ({ page }) => {
   await login(page, '900001');
-  await page.locator('#main [data-ui="admin-view"][data-val="manage"]').click();
+  await page.locator('.rail-main[data-ui="admin-view"][data-val="manage"]').click();
   await action(page, 'add-account').click();
   await page.locator('#new-account [name="kind"]').selectOption('staff');
   await page.locator('#new-account [name="alias"]').fill('交接测试员');
@@ -431,7 +431,7 @@ test('新增的工作人员可以接手任务，账号停用后任务回到待�
   await expect(item).toContainText('交接测试员');
   await logout(page);
   await login(page, '900001');
-  await page.locator('#main [data-ui="admin-view"][data-val="manage"]').click();
+  await page.locator('.rail-main[data-ui="admin-view"][data-val="manage"]').click();
   page.once('dialog', (dialog) => dialog.accept());
   await action(page, 'toggle-issued', id).click();
   await logout(page);
@@ -462,5 +462,6 @@ test('旧 HTTP 入口可以保存回拨并在刷新后找回通话记录', async
   await expect(page.locator('dialog')).not.toBeVisible();
   await page.reload();
   await expect(page.locator('#main')).toContainText('2026-12-27 13:10');
+  await action(page, 'vol-section', 'history').click();
   await expect(page.locator('#main')).toContainText('演示回拨记录');
 });

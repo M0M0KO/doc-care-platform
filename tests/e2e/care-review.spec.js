@@ -11,6 +11,7 @@ async function changeRole(page, account) {
 const openPatient = async (page) => {
   await navigate(page, 'work-patients');
   await action(page, 'patient', 'DOC-0001').click();
+  await page.locator('[data-ui=case-tab][data-val=care]').click();
   await expect(page.locator('h1')).toContainText('DOC-0001');
 };
 

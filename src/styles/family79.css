@@ -1,0 +1,50 @@
+/* On phones and when the rail is tucked away, keep the illustrated launchers. */
+@media (min-width: 1100px) {
+  .v-mode
+    #v-top:has(.family-rail[data-role='family']:not(.is-closed))
+    + .app-shell
+    :is(.family-actions, .family-request-link, .family-recent [data-ui='family-history']) {
+    display: none;
+  }
+}
+.v-mode .family-notices,
+.v-mode .family-recent,
+.v-mode .family-notices .v-box {
+  gap: 12px;
+}
+.v-mode .family-notices .v-box {
+  padding-block: 16px;
+}
+.v-mode .family-notices > .family-callback:only-child {
+  flex: 1;
+  justify-content: space-evenly;
+  max-height: 17rem;
+}
+.v-mode .family-recent .coord-trend b {
+  flex: 0 0 5em;
+}
+.v-mode .family-today .v-btn {
+  min-height: 44px;
+}
+.v-mode #v-help:focus-visible {
+  outline: 3px solid var(--v-ring);
+  outline-offset: 3px;
+}
+.v-mode #v-help .v-choice {
+  --size: 58px;
+}
+.v-mode #v-help .v-choice > span {
+  gap: 8px;
+  padding-block: 12px;
+}
+@container care-screen (width < 39rem) {
+  .v-mode .family-today {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v-mode .family-recent .coord-trend strong {
+    white-space: normal;
+  }
+  .v-mode #main .assistant-contact > .v-btn {
+    flex: 1 1 auto;
+  }
+}

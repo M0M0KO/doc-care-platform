@@ -71,6 +71,15 @@ export function registerSupport(ui) {
     }
     return true;
   };
+  ui.requestCallback = (p) =>
+    activePlan(p) || pending(p.id)
+      ? ''
+      : btn(
+          'phone',
+          t('预约回拨', 'Request a call'),
+          action('help-topic', '希望工作人员联系我'),
+          'soft',
+        );
   ui.familyScheduling = (p, openRequests = 0) => {
     const plan = activePlan(p),
       change = pending(p.id);
@@ -80,8 +89,9 @@ export function registerSupport(ui) {
     if (!plan && !change) {
       return `<section class="v-box v-stack family-callback">
         <div class="v-between"><h2>${ui.icon('phone')}${t('联系工作人员', 'Contact staff')}</h2>
-        ${btn('phone', t('预约回拨', 'Request a call'), action('help-topic', '希望工作人员联系我'), 'soft')}</div>
-        ${progress || `<p class="v-muted">${t('提交问题时，可以选择方便接听的时间。', 'Choose a time for a call when submitting your question.')}</p>`}
+        ${ui.requestCallback(p)}</div>
+        <p class="v-muted">${t('提交问题时，可以选择方便接听的时间。', 'Choose a time for a call when submitting your question.')}</p>
+        ${progress}
       </section>`;
     }
     return `<section class="v-box v-stack family-callback"><div class="v-between"><h2>${ui.icon('phone')}${t('预约回拨', 'Callback')}</h2>${change ? tag(t('等待确认', 'Awaiting confirmation'), 'warm') : plan ? tag(t('已确认', 'Confirmed')) : ''}</div>
@@ -230,7 +240,13 @@ export function registerSupport(ui) {
         const id =
           plan?.at === at
             ? plan.id
-            : planCall(p, { at, kind: 'callback', operator: user.name, now, note: plan?.note || '' });
+            : planCall(p, {
+                at,
+                kind: 'callback',
+                operator: user.name,
+                now,
+                note: plan?.note || '',
+              });
         if (!id)
           return error(
             t(

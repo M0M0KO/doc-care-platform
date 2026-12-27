@@ -90,6 +90,7 @@ test('电话未接通仍在待办，已核对的通话只记一次，跨页筛�
   await expect(row).toContainText('演示已完成电话随访');
   await row.locator('[data-ui="patient"]').click();
   await expect(page).toHaveURL(/#work-patient$/);
+  await page.locator('[data-ui=case-tab][data-val=followup]').click();
   await expect(page.locator('#main')).toContainText('演示未接通');
 });
 
@@ -183,7 +184,9 @@ test('资料登记、导入、报告和分析准备沿用同一位患者和资�
     'work-integrations',
     'work-reports',
   ]) {
-    await page.locator(`#main [data-ui="go"][data-val="${key}"]`).first().click();
+    const shortcut = { 'work-database': 'import', 'work-integrations': 'analysis' }[key];
+    if (shortcut) await page.locator(`.rail-child[data-val="${shortcut}"]`).click();
+    else await page.locator(`#main [data-ui="go"][data-val="${key}"]`).first().click();
     await expect(page).toHaveURL(new RegExp('#' + key + '$'));
     await expect(patient).toHaveValue('DOC-0002');
     await expect(visit).toHaveValue(visitId);
@@ -193,7 +196,7 @@ test('资料登记、导入、报告和分析准备沿用同一位患者和资�
 
 test('提醒规则只有管理员可以保存，预览工作台仍然只读', async ({ page }) => {
   await login(page, '900001');
-  await page.locator('#main [data-val="assistants"]').click();
+  await page.locator('.rail-main[data-val="assistants"]').click();
   await expect(page.locator('#main')).toContainText('汇总助手');
   await page.locator('.management-nav .rail-main[data-val="settings"]').click();
   const rules = page.locator('#admin-rules');

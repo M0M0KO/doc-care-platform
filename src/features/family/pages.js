@@ -3,6 +3,7 @@ import { createMessages } from './messages.js';
 import { workTime } from '../staff/schedule.js';
 import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
+import { currentRoute } from '../../core/navigation.js';
 import { newCareId, companionNow } from '../../core/records.js';
 import { state, demoWorkspace } from '../../data/store.js';
 import { patientDailyRecords, addCompanionMessage, familyMessages } from '../../legacy/companion.js';
@@ -76,12 +77,17 @@ function registerFamily(ui) {
     const badge = (text, count = '!') =>
       `<span class="v-stamp" aria-label="${h(text)}" title="${h(text)}">${h(count)}</span>`;
     return `<section class="v-hero">
-      <div class="v-hero-text"><h1>${t('今天想做什么？', 'How can we help?')}</h1>
+      <div class="v-hero-text"><h1>${t('今天的照护', 'Today’s care')}</h1>
         <div class="v-hero-profile"><span>${icon('person', 18)}${h(ui.displayName())}</span>${stageButton(c.patient.id)}</div>
       </div></section>
-      ${alertBlock(c)}
-      ${banner}
-      <div class="family-today">${checklist(c.patient)}${ui.familyScheduling(c.patient, unread ? 0 : open)}</div>
+      <div class="family-today">
+        ${checklist(c.patient)}
+        <div class="v-stack family-notices">
+          ${banner}
+          ${ui.familyScheduling(c.patient, unread ? 0 : open)}
+          ${alertBlock(c)}
+        </div>
+      </div>
       <section class="v-tiles family-actions" aria-label="${t('照护服务', 'Care actions')}">
         ${ui.familyActions
           .map(([route, art, tone]) => {
@@ -101,9 +107,9 @@ function registerFamily(ui) {
           .join('')}
       </section>
       ${ui.familyRecent(c)}
-      ${ui.careShelf()}
       ${j.contact || j.stage === 'discharge' ? `<div class="v-box v-between"><div><h2>${icon('family')}${t('出院交接', 'Going home')}</h2><p>${j.contact ? `${t('联系人', 'Contact')} · ${h(j.contact)}` : t('和团队确认照护计划、手表和下次联系。', 'Check your plan, watch and next call with the team.')}</p></div>${btn('phone', t('找工作人员', 'Get help'), go('care-help'), 'soft')}</div>` : ''}
-      ${ui.recovery(c.patient)}${ui.familyJourney(c)}`;
+      ${ui.recovery(c.patient)}${ui.familyJourney(c)}
+      ${ui.careShelf()}`;
   });
   const observations = [
     ['眼睛睁开过', 'eye'],
@@ -331,49 +337,80 @@ function registerFamily(ui) {
           `<div data-confirm>${tick('verify', t('确认提交此报告，等待人工核实', 'Confirm this report for staff verification'))}</div>`,
         );
   });
-  let helpTopic = '';
+  const helpNotes = new Map();
   const helpOptions = [
     ['我想问照护问题', 'family'],
     ['手表需要帮助', 'watch'],
     ['请帮我看报告', 'report'],
     ['希望工作人员联系我', 'call'],
   ];
-  handlers['help-topic'] = (value) => {
-    helpTopic = value;
-    show('care-help');
-    if (value === '希望工作人员联系我') {
-      const el = document.querySelector('#v-help [name="preferred"]');
-      if (el) {
-        el.scrollIntoView({ block: 'center' });
-        el.focus({ preventScroll: true });
-      }
+  // A callback can be requested while drafting any topic. Keep that topic and
+  // the rest of the draft scoped to the current patient and visit.
+  ui.openFamilyHelp = ({ topic = '', question = '' }) => {
+    const key = noteKey(familyContext());
+    const draft = helpNotes.get(key) || {};
+    const callback = topic === '希望工作人员联系我';
+    if (topic && !(callback && draft.topic)) draft.topic = topic;
+    const details = [draft.details, question].filter(Boolean).join('\n');
+    const append = question && !draft.details?.includes(question);
+    if (append && details.length <= 1000) draft.details = details;
+    if (question) draft.attach = false;
+    helpNotes.set(key, draft);
+    const focus = () => {
+      const form = document.getElementById('v-help');
+      if (!form || currentRoute() !== 'care-help' || form.dataset.key !== key) return;
+      const target = callback
+        ? form.elements.preferred || form
+        : topic || question
+          ? form.elements.details
+          : form;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: target === form ? 'start' : 'center' });
+      if (append && details.length > 1000)
+        legacyHooks.toast(
+          t(
+            '原草稿已保留，字数超限，未加入这条提问。',
+            'Draft preserved. The question would exceed the character limit.',
+          ),
+        );
+    };
+    if (currentRoute() === 'care-help') {
+      const form = document.getElementById('v-help');
+      if (!form || form.dataset.key !== key) return;
+      if (draft.topic) form.elements.topic.value = draft.topic;
+      focus();
+    } else {
+      window.addEventListener('hashchange', focus, { once: true });
+      show('care-help');
     }
   };
-  const helpNotes = new Map();
+  handlers['help-topic'] = (topic) => ui.openFamilyHelp({ topic });
   register('care-help', () => {
     const c = familyContext(),
       d = helpNotes.get(noteKey(c)) || {};
-    if (ui.pendingHelp?.patientId === c.patient.id) {
-      d.details = ui.pendingHelp.question || d.details;
-      d.attach = false;
-      helpNotes.set(noteKey(c), d);
-      ui.pendingHelp = null;
-    }
-    return `${intro('care-help', 'call')}${ui.familyScheduling(c.patient)}${requests(c.patient.id)}<section class="callback-info">${pic('call')}<div><h2>${t('提交非紧急问题', 'Submit a non-urgent question')}</h2><p>${t('选择需要的帮助，提交后可在本页查看进度和回复。', 'Choose a topic and check back here for progress and replies.')}</p></div></section>
-      ${hint(t('如遇紧急情况，请立即联系现场医护人员或当地急救服务，不要等待回复。', 'In an emergency, contact on-site medical staff or local emergency services immediately. Do not wait for a reply.'), true)}
-      <form class="v-box v-stack" id="v-help" data-ui-form="help"><h2>${t('需要什么帮助？', 'How can we help?')}</h2>
-      <div class="v-choices v-four">${helpOptions.map(([word, art]) => choice('topic', word, art, label(word), (helpTopic || d.topic) === word ? 'checked' : '')).join('')}</div>
+    const callback = ui.requestCallback(c.patient);
+    const write = btn(
+      'edit',
+      t('提交求助', 'Ask for help'),
+      action('help-topic'),
+      'soft family-request-link',
+    );
+    const actions = (callback ? `<div class="family-callback">${callback}</div>` : '') + write;
+    return `${intro('care-help', 'call', actions)}${callback ? '' : ui.familyScheduling(c.patient)}${requests(c.patient.id)}
+      <form class="v-box v-stack" id="v-help" tabindex="-1" data-key="${h(noteKey(c))}" data-ui-form="help">
+      <h2>${icon('chat')}${t('提交非紧急问题', 'Submit a non-urgent question')}</h2>
+      <div class="v-choices v-four">${helpOptions.map(([word, art]) => choice('topic', word, art, label(word), d.topic === word ? 'checked' : '')).join('')}</div>
       ${field(t('具体问题（选填）', 'Your question (optional)'), area('details', d.details, '', 'maxlength="1000"'))}
       ${ui.preferredField(c.patient.id, d.preferred)}
       ${tick('includeContext', t('附上本次最近 6 条对话和报告编号', 'Include up to 6 messages from this visit and the report ID'), d.attach ? 'checked' : '')}
+      ${hint(t('如遇紧急情况，请立即联系现场医护人员或当地急救服务，不要等待回复。', 'In an emergency, contact on-site medical staff or local emergency services immediately. Do not wait for a reply.'), true)}
       <p class="v-error" role="alert" data-error></p><div class="v-end">${submit('v-help', t('提交问题', 'Submit question'), 'chat')}</div></form>`;
   });
   document.addEventListener('input', (e) => {
     const f = e.target.closest('#v-help');
     if (!f) return;
     const d = new FormData(f);
-    helpTopic = '';
-    helpNotes.set(noteKey(familyContext()), {
+    helpNotes.set(f.dataset.key, {
       topic: d.get('topic'),
       details: d.get('details'),
       preferred: d.get('preferred'),
@@ -381,7 +418,12 @@ function registerFamily(ui) {
     });
   });
   forms.help = (f, v, d) => {
-    if (ui.role() !== 'family' || !ui.checkPreferred(ui.familyId(), v('preferred'))) return;
+    if (
+      ui.role() !== 'family' ||
+      f.dataset.key !== noteKey(familyContext()) ||
+      !ui.checkPreferred(ui.familyId(), v('preferred'))
+    )
+      return;
     if (!v('topic') && !v('details')) {
       error(t('选一张图，或写下问题。', 'Choose a picture or enter a question.'));
       return;
@@ -437,7 +479,6 @@ function registerFamily(ui) {
       t('已提交求助，可在「联系工作人员」查看回复。', 'Request saved. Check Contact staff for replies.'),
       { intent: 'help', requestId: id, visitId: c.visit.id, actions: [] },
     );
-    helpTopic = '';
     helpNotes.delete(noteKey(c));
     legacyHooks.save();
     legacyHooks.render();
@@ -446,6 +487,6 @@ function registerFamily(ui) {
       `${t('可在本页查看进度与回复。演示不会发出真实通知。', 'Check this page for updates. No real notification is sent.')}`,
     );
   };
-  Object.assign(ui, { requests, alertBlock });
+  Object.assign(ui, { messageSummary: summary, alertBlock });
 }
 export { registerFamily };
