@@ -54,7 +54,7 @@ export function createChecklist(ui) {
         ? btn(
             'edit',
             row.notes ? t('查看记录', 'View notes') : t('记录观察', 'Add note'),
-            row.notes ? action('note-history') : go('care-note'),
+            go(row.notes ? 'care-note/notes' : 'care-note'),
             'plain',
           )
         : '';
@@ -75,7 +75,7 @@ export function createChecklist(ui) {
 
   let midnight;
   function refreshDate() {
-    const list = document.getElementById('care-checklist');
+    const list = document.querySelector('#care-checklist, #care-summary');
     if (list && home() && list.dataset.date !== today() && !dialog.open) legacyHooks.render();
   }
   // A suspended tab can miss the midnight timer. Recheck when it becomes visible.
@@ -238,7 +238,7 @@ export function createChecklist(ui) {
     legacyHooks.toast(done ? t('已记完成', 'Marked as done') : t('已撤销完成标记', 'Completion undone'));
   };
 
-  return function checklist(patient) {
+  return function checklist(patient, summary = false) {
     const [day] = checklistDays(state, patient);
     const canEdit = editable(patient);
     const recentReplies = state.personalCarePlans.filter(
@@ -250,11 +250,24 @@ export function createChecklist(ui) {
     clearTimeout(midnight);
     const next = Date.parse(day.date + 'T00:00:00+08:00') + 86400000;
     midnight = setTimeout(refreshDate, Math.max(0, next - Date.now() + 10));
-    return `<section class="v-box v-stack" id="care-checklist" data-date="${day.date}" data-patient="${h(patient.id)}">
-      <div class="v-between"><h2>${icon('calendar')}${t('今日照护清单', 'Today’s checklist')}</h2>${tag(count(day))}</div>
+    const progress = `<div class="v-between"><h2>${icon('calendar')}${summary ? t('今日照护清单', 'Today’s checklist') : t('照护事项', 'Care tasks')}</h2>${tag(count(day))}</div>
       <div class="care-progress"><small>${day.date} · ${t('北京时间', 'UTC+8')}</small>
         <progress aria-label="${t('今日完成进度', 'Today’s progress')}" value="${day.done}" max="${day.rows.length}"></progress>
-      </div>
+      </div>`;
+    if (summary) {
+      const nextTask = day.rows.find((row) => !row.done);
+      const title = nextTask?.key === 'observe' ? t('日常观察', 'Daily observation') : nextTask?.title;
+      return `<section class="v-box v-stack" id="care-summary" data-date="${day.date}">
+        ${progress}
+        ${
+          nextTask
+            ? `<div class="v-between"><p>${t('下一项', 'Up next')} · <b>${h(title)}</b></p>${btn('calendar', t('查看清单', 'Open checklist'), go('care-home/checklist'), 'soft')}</div>`
+            : `<p>${t('今天的清单已完成。', 'Today’s checklist is complete.')}</p>`
+        }
+      </section>`;
+    }
+    return `<section class="v-box v-stack" id="care-checklist" data-date="${day.date}" data-patient="${h(patient.id)}">
+      ${progress}
       <ul class="care-items">${day.rows.map((row) => renderRow(row, canEdit)).join('')}</ul>
       ${recentReplies.map((plan) => `<div><b>${t('往日安排的新回复', 'New reply to a past task')} · ${h(plan.date)} · ${h(plan.title)}</b>${careThread(plan, ui)}</div>`).join('')}
       <div class="v-between">${canEdit ? btn('plus', t('添加事项', 'Add task'), action('checklist-add'), 'soft') : ''}

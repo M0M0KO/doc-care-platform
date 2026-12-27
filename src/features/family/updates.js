@@ -35,7 +35,7 @@ export function familyUpdates(data, id, t) {
             ? t('新增照护安排', 'New care plan')
             : t('照护安排回复', 'Care plan reply'),
           [caption, r.reply].filter(Boolean).join(' — '),
-          'care-home',
+          'care-home/checklist',
           'plan',
         );
       }
@@ -49,7 +49,7 @@ export function familyUpdates(data, id, t) {
         review.at,
         t('日常观察已复核', 'Observation reviewed'),
         review.reply,
-        'care-note',
+        'care-note/notes',
         'note',
         r.visitId,
       );
@@ -75,7 +75,7 @@ export function familyUpdates(data, id, t) {
       r.at,
       t('阶段随访小结', 'Follow-up summary') + ' · ' + r.date,
       r.brief,
-      'care-home',
+      'care-home/journey',
       'milestone',
     );
   }
@@ -87,7 +87,7 @@ export function familyUpdates(data, id, t) {
         r.at,
         t('工作人员复核说明', 'Care team update'),
         r.brief,
-        'care-home',
+        'care-home/journey',
         'history',
       );
   const a = p.followUp && !waitingContact(p) && familyAppointment(p);

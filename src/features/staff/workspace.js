@@ -4,6 +4,7 @@ import { registerCareReview } from './care-review-view.js';
 import { waitingFeedback } from './care-review.js';
 import { eligible, followStatus, scheduledTime } from './schedule.js';
 import { dialog } from '../../core/dom.js';
+import { currentPanel } from '../../core/navigation.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { listTools } from './lists.js';
 import { registerQueues } from './queues.js';
@@ -20,7 +21,6 @@ function registerStaff(ui) {
     pic,
     action,
     btn,
-    go,
     tag,
     opt,
     field,
@@ -245,18 +245,13 @@ function registerStaff(ui) {
     );
   }
   function recordPanel(c) {
-    return `${ui.collectionBoard(c, true)}${examCards(c)}${registry(c)}${assessments(c)}${assetViews(c)}
+    return `${examCards(c)}${registry(c)}${assessments(c)}${assetViews(c)}
       ${hint(t('保存文字后自动整理。照片和文件只登记信息。', 'Saving text updates the report. Files are listed only.'))}`;
   }
   register('work-records', () => {
     const c = staffContext();
-    return `${intro(
-      'work-records',
-      'camera',
-      btn('database', t('导入资料', 'Import records'), go('work-database'), 'rail-alternative') +
-        btn('file', t('查看综合报告', 'View report'), go('work-reports'), 'soft'),
-    )}
-      ${visits(c, true)}${recordPanel(c)}`;
+    const content = currentPanel() === 'collection' ? ui.collectionBoard(c, true) : recordPanel(c);
+    return intro('work-records', 'camera') + visits(c, true) + content;
   });
   const fileTabs = [
     ['overview', 'person', '概况', 'Overview'],
@@ -280,7 +275,7 @@ function registerStaff(ui) {
       case 'watch':
         return `${c.device ? `<div class="v-box v-between"><div class="v-task-lead">${pic('watch')}<div><b>${h(c.device.id)}</b><p>${c.device.wear.skinTemperature === null ? t('没有读数', 'No reading') : `${t('贴肤温度', 'Skin temperature')} · ${c.device.wear.skinTemperature} °C`}</p></div></div>${btn('watch', t('记录佩戴', 'Log wear'), action('simulate', c.device.id))}</div>` : ''}${ui.wearablePanel(c)}`;
       case 'data':
-        return recordPanel(c);
+        return ui.collectionBoard(c, true) + recordPanel(c);
       case 'report':
         return ui.agentWorkspace(c) + reportPanel(c);
       default: {

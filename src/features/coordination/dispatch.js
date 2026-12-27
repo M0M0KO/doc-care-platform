@@ -386,16 +386,9 @@ export function registerDispatch(ui) {
   ui.staffCoordination = (route) => {
     const me = signedInStaff();
     if (!me) return '';
-    if (route === 'work-history') return ui.statsBlock();
     if (route !== 'work-today') return '';
     const review = ui.reviewLink();
-    return `<div class="v-row coord-bar">${review}<div class="v-row rail-alternative">${transferLink(me.ref)}${btn('chart', t('工作统计', 'Work statistics'), action('work-stats'), 'plain')}</div></div>${handovers()}`;
-  };
-  handlers['work-stats'] = () => {
-    if (signedInStaff()) {
-      ui.expandStats();
-      ui.show('work-history');
-    }
+    return `<div class="v-row coord-bar">${transferLink(me.ref)}${review}</div>${handovers()}`;
   };
   ui.workTags = (task) => {
     const a = assignment(task.id);

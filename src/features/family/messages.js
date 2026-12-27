@@ -202,8 +202,7 @@ export function createMessages(ui, getState, workspace) {
       [...document.querySelectorAll(selector)].find((el) => el.dataset[field] === String(item.ref));
     switch (item.target) {
       case 'note':
-        handlers['note-history']();
-        return match('#dialog [data-note-id]', 'noteId');
+        return match('#family-notes [data-note-id]', 'noteId');
       case 'release':
         return match('[data-brief-ref]', 'briefRef');
       case 'plan':
@@ -234,37 +233,44 @@ export function createMessages(ui, getState, workspace) {
     if (item.target === 'release') {
       if (getState().imaging.visits.some((v) => v.patientId === id && v.id === item.visitId))
         getState().portal.visitId = item.visitId;
-      else item.route = 'care-home'; // A legacy release can outlive the original visit.
+      else item.route = 'care-home/journey'; // A legacy release can outlive the original visit.
     }
     // Mark this receipt before the home page renders its unread count.
     if (current.unread.some((x) => x.key === key) && !current.read.mark(key))
       legacyHooks.toast(t('已读状态未保存，请重试。', 'Could not save. Please retry.'));
-    window.addEventListener(
-      'hashchange',
-      () => {
-        if (!own(id) || currentRoute() !== item.route) return;
-        const el = destination(id, item) || (item.route === 'care-home' && ui.historyEntry(key));
-        if (!el)
-          return legacyHooks.toast(
-            t(
-              '未找到这条记录，请返回消息中心查看。',
-              'Record not found. Return to the inbox to read the update.',
-            ),
-          );
-        for (let n = el; n; n = n.parentElement) if (n.tagName === 'DETAILS') n.open = true;
-        el.tabIndex = -1;
-        el.focus({ preventScroll: true });
-        el.scrollIntoView({ block: 'center' });
-      },
-      { once: true },
-    );
-    show(item.route);
+    // Some plans concern a future date, and older updates may refer to a
+    // prior version. In those cases show the exact original item in history.
+    function openRecord(route) {
+      window.addEventListener(
+        'hashchange',
+        () => {
+          if (!own(id) || location.hash !== '#' + route) return;
+          const history = route === 'care-home/journey';
+          const el = destination(id, item) || (history && ui.historyEntry(key));
+          if (!el && !history) return openRecord('care-home/journey');
+          if (!el)
+            return legacyHooks.toast(
+              t(
+                '未找到这条记录，请返回消息中心查看。',
+                'Record not found. Return to the inbox to read the update.',
+              ),
+            );
+          for (let n = el; n; n = n.parentElement) if (n.tagName === 'DETAILS') n.open = true;
+          el.tabIndex = -1;
+          el.focus({ preventScroll: true });
+          el.scrollIntoView({ block: 'center' });
+        },
+        { once: true },
+      );
+      show(route);
+    }
+    openRecord(item.route);
   };
   handlers['inbox-filter'] = (value) => reveal(ui.familyId(), value === 'unread');
   handlers['inbox-open'] = (key) => {
     const id = ui.familyId();
     if (!own(id)) return;
-    if (currentRoute() === 'care-help') return reveal(id, false, key);
+    if (document.getElementById('family-inbox')) return reveal(id, false, key);
     window.addEventListener('hashchange', () => reveal(id, !key, key), { once: true });
     show('care-help');
   };

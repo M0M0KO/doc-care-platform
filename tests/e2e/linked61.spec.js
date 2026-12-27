@@ -40,6 +40,8 @@ test('只剩清单反馈的患者进入待办，回复后入历史和家属消�
   await loc('#account-login [name=account]').fill(fid);
   await loc('#account-login [name=code]').fill(fc);
   await loc('[form=account-login]').click();
+  await expect(loc('#care-summary')).toBeVisible();
+  await nav('care-home/checklist');
   const item = loc('.care-item-row').filter({ hasText: '整理复诊问题' });
   await item.locator('[data-ui=care-feedback]').click();
   await loc('#care-feedback [name=text]').fill('能改到下午四点吗？');
@@ -77,6 +79,6 @@ test('只剩清单反馈的患者进入待办，回复后入历史和家属消�
     .waitFor();
   if ((await box.innerText()).includes('测试场景')) throw Error('internal data exposed');
   await box.locator('[data-ui=update-open]').first().click();
-  await expect(page).toHaveURL(/#care-home$/);
+  await expect(page).toHaveURL(/#care-home\/checklist$/);
   await expect(item).toContainText('16:00');
 });

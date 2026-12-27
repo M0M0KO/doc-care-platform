@@ -84,7 +84,7 @@ test('家属消息能定位到原观察、旧版简报、往日照护、阶段�
     await expect(dest).toBeInViewport();
     if (await page.locator('#dialog').isVisible()) await page.keyboard.press('Escape');
   };
-  await visitUpdate('已核实的观察1', '#dialog .daily-history');
+  await visitUpdate('已核实的观察1', '#family-notes .daily-history');
   await visitUpdate('简报内容1', '#agent-family details article');
   await visitUpdate('往日清单答复1', '#dialog .care-day details .care-reply');
   await visitUpdate('第1份阶段反馈', '#patient-recovery .recovery-list>li');

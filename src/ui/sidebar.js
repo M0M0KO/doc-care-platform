@@ -1,4 +1,5 @@
 import { adminPreview } from '../config/routes.js';
+import { currentPanel } from '../core/navigation.js';
 import { shortcuts } from '../features/navigation/shortcuts.js';
 import { icon, pic } from './illustrations.js';
 
@@ -22,7 +23,7 @@ export function createSidebar(ui) {
   let current;
   function railFrame(role, links, active) {
     current = { role, links, active };
-    const home = active === 'home' || active === 'care-home';
+    const home = active === 'home' || (active === 'care-home' && currentPanel() === 'today');
     return `<button type="button" class="rail-toggle" ${action('rail-toggle')} aria-controls="family-menu">${icon('panel', 18)}<span></span></button>
       <aside id="family-menu" class="family-rail${home ? ' on-home' : ''}" data-role="${role}">
         <div class="rail-body"></div><div class="rail-tools"></div>
@@ -53,6 +54,7 @@ export function createSidebar(ui) {
 
   function prepareRail(rail, wide) {
     const { role, links, active } = current;
+    if (role === 'volunteer') return;
     const body = rail.querySelector('.rail-body');
     if (!wide && rail.classList.contains('on-home')) {
       body.replaceChildren();
@@ -83,7 +85,8 @@ export function createSidebar(ui) {
           key === 'care-home'
             ? `<button type="button" class="family-menu-toggle" ${action('family-menu')} aria-expanded="false">${icon('menu')}<span>${t('菜单', 'Menu')}</span>${icon('down', 18)}</button>`
             : '';
-        return main + mobile;
+        // The compact Today button already returns to the overview on home subpages.
+        return key === 'care-home' && active === key ? mobile : main + mobile;
       }
       const children = groups[key]?.filter(Boolean) || [];
       const arrow = children.length

@@ -51,6 +51,7 @@ test('工作人员按真实日期对照量表分项、采集、照护和手环�
 test('手机家属英文对照只显示已核对资料，日期翻页、缺失与分项变化可读', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, 'family');
+  await navigate(page, 'care-home/journey');
   await page.locator('[data-ui=language]:visible').first().click();
   await open(page);
   const view = page.locator('#trajectory');

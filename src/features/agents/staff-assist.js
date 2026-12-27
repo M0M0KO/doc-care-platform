@@ -2,7 +2,7 @@ import { checkedForModel } from '../raw/reviews.js';
 import { agentDefinitions, scopeLabels } from '../../../scripts/care-agents.mjs';
 import { state, demoWorkspace } from '../../data/store.js';
 import { demoNames } from '../../demo/patients.js';
-import { currentRoute } from '../../core/navigation.js';
+import { currentPanel, currentRoute } from '../../core/navigation.js';
 import { agentAccess, agentAvailable, runAgent } from '../../services/agent-runtime.js';
 import { renderMarkdown } from '../../ui/markdown.js';
 import { containsPrivateData } from '../assistant/care-boundary.js';
@@ -24,24 +24,28 @@ export function installStaffAssistant(ui, { staffContext, canSign, review }) {
     demoWorkspace &&
     demoNames.has(patientId) &&
     ui.role() === 'staff' &&
-    sessionStorage.getItem('care.access.v2') === 'demo-staff';
+    sessionStorage.getItem('care.access.v2') === 'demo-staff' &&
+    !!ui.signedInStaff() &&
+    !onLeave(state, ui.signedInStaff().ref);
   function actor(patientId, visitId) {
     if (
       !ui.canAskAboutPatient(patientId) ||
-      !['work-patient', 'work-reports', 'work-integrations'].includes(currentRoute()) ||
+      !(
+        currentRoute() === 'work-patient' ||
+        (currentRoute() === 'work-reports' && currentPanel() === 'ask')
+      ) ||
       !ui.staff() ||
       state.staffWorkspace.patientId !== patientId ||
       state.staffWorkspace.visitId !== visitId
     )
       return;
-    const staff = ui.signedInStaff();
-    if (staff && !onLeave(state, staff.ref)) return staff.ref;
+    return ui.signedInStaff().ref;
   }
 
-  ui.staffAssistant = ({ patient, visit }) => {
+  ui.staffAssistant = ({ patient, visit }, expanded = false) => {
     if (patient.archivedAt || visit.patientId !== patient.id || !actor(patient.id, visit.id)) return '';
     const options = tasks.map(([id, def]) => opt(id, t(...def.title), 'staff')).join('');
-    return `<details id="staff-assistant" class="v-more" data-patient="${h(patient.id)}" data-visit="${h(visit.id)}">
+    return `<details id="staff-assistant" class="v-more" ${expanded ? 'open' : ''} data-patient="${h(patient.id)}" data-visit="${h(visit.id)}">
       <summary>${icon('chat')}<span>${t('AI 患者问答与报告草稿', 'Patient Q&A and report drafts')}</span></summary>
       <div class="v-stack">
         <div class="staff-task-line">

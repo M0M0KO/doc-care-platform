@@ -7,11 +7,10 @@ import { currentPanel, currentRoute } from '../../core/navigation.js';
 
 export function registerStats(ui) {
   const { t, h, tag, btn, action, handlers, register, intro, more, adminActor, signedInStaff } = ui;
-  let period = '7',
-    expanded = false;
+  let period = '7';
   const allowed = () =>
     (adminActor() && currentRoute() === 'admin-stats' && currentPanel() !== 'current') ||
-    (signedInStaff() && currentRoute() === 'work-history');
+    (signedInStaff() && currentRoute() === 'work-history' && currentPanel() === 'stats');
   const periods = [
     ['all', '全部', 'All'],
     ['1', '今天', 'Today'],
@@ -114,12 +113,9 @@ export function registerStats(ui) {
       )
     );
   }
-  ui.expandStats = () => {
-    expanded = true;
-  };
   ui.statsBlock = () =>
     allowed()
-      ? `<details class="v-box v-stack work-stats" ${expanded ? 'open' : ''}><summary>${t('工作统计', 'Work statistics')}</summary><div class="v-stack" id="work-stats">${contents()}</div></details>`
+      ? `<section class="v-box v-stack work-stats"><h2>${t('工作统计', 'Work statistics')}</h2><div class="v-stack" id="work-stats">${contents()}</div></section>`
       : '';
   handlers['stats-period'] = (value) => {
     if (!allowed() || !periods.some((x) => x[0] === value)) return;

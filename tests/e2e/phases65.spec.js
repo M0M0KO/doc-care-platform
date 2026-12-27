@@ -50,10 +50,10 @@ test('阶段窗口与周期电话并行，通话后关闭表单可从日历继�
   await navigate(page, 'work-today');
   await page.locator('#v-task-search').fill(id);
   await expect(page.locator('[data-task-id^=PHASE-CHECK-]')).toContainText('阶段随访确认');
-  await navigate(page, 'work-calls');
+  await navigate(page, 'work-calls/calendar');
   await page.reload();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('#call-calendar > summary').click();
+  await expect(page.locator('#call-calendar')).toBeVisible();
   await expect(page.locator('[data-ui=calendar-day][data-val="2026-12-26"] .phase-dot')).toHaveCount(1);
   const open = page.locator('#open-phases');
   await expect(open).toContainText('已联系，待核实');
@@ -76,6 +76,7 @@ test('阶段窗口与周期电话并行，通话后关闭表单可从日历继�
   await page.locator('#v-task-search').fill(id);
   await expect(page.locator('[data-task-id^=PHASE-CHECK-]')).toHaveCount(0);
   await change(page, 'family');
+  await navigate(page, 'care-home/journey');
   await panel.locator(':scope > summary').click();
   await expect(panel).toContainText('家属可见的阶段小结');
   await expect(page.locator('#main')).not.toContainText('仅团队查看的照护随访记录');
@@ -113,6 +114,7 @@ test('志愿者已联系待审核时不关联，审核后自动带入问卷，�
   expect(p.milestones[0].callId).toBe(p.records.find((r) => r.review?.status === 'approved').callId);
   expect(p.milestones[0].brief).toBe('');
   await change(page, 'family');
+  await navigate(page, 'care-home/journey');
   await expect(page.locator('#main')).not.toContainText('队内核实的问卷备注');
 });
 
@@ -121,7 +123,7 @@ test('换班接手前只能补记独立结局，接手后才能核实计划阶�
   const stage = panel.locator('[data-phase=month1]');
   const taskId = 'PHASE-CHECK-' + (await stage.locator('[data-ui=phase-open]').getAttribute('data-val'));
   await navigate(page, 'work-today');
-  await page.locator('.rail-child[data-val=transfer]').click();
+  await page.locator('[data-ui=team-hand]').click();
   const transfer = page.locator('#team-transfer');
   await expect(transfer.locator(`[name=tasks][value="${taskId}"]`)).toBeChecked();
   await control(transfer, 'target').selectOption('team-zhou');

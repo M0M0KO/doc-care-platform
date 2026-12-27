@@ -13,11 +13,11 @@
     display: none;
   }
 }
-.v-mode #main .admin-tabs {
+.v-mode #main :is(.admin-tabs, .page-switcher) {
   flex-wrap: wrap;
   gap: 8px;
 }
-.v-mode #main .admin-tabs .v-btn {
+.v-mode #main :is(.admin-tabs, .page-switcher) .v-btn {
   min-width: 0;
   height: auto;
   text-wrap: balance;
@@ -32,20 +32,31 @@
   color: #476662;
 }
 @media (max-width: 540px) {
-  .v-mode #main .admin-tabs {
+  .v-mode #main :is(.admin-tabs, .page-switcher) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
   }
-  .v-mode #main .admin-tabs .v-btn {
+  .v-mode #main :is(.admin-tabs, .page-switcher) .v-btn {
     padding: 0.4rem;
   }
-  .v-mode #main .admin-tabs .v-btn:last-child:nth-child(odd) {
+  .v-mode #main :is(.admin-tabs, .page-switcher) .v-btn:last-child:nth-child(odd) {
     grid-column: 1/-1;
+  }
+  @container care-screen (width >= 20rem) {
+    .v-mode #main .page-switcher:lang(zh):has(> :nth-child(3):last-child) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .v-mode #main .page-switcher:lang(zh) .v-btn:nth-child(3):last-child {
+      grid-column: auto;
+    }
+    .v-mode #main .page-switcher:lang(zh):has(> :nth-child(3):last-child) .v-btn svg {
+      display: none;
+    }
   }
 }
 @container care-screen (width < 16rem) {
-  .v-mode #main .admin-tabs {
+  .v-mode #main :is(.admin-tabs, .page-switcher) {
     grid-template-columns: minmax(0, 1fr);
   }
 }

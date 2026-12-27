@@ -24,6 +24,7 @@ import { assignTask } from '../staff/ownership.js';
 import { openQuestion } from '../coordination/requests.js';
 import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
+import { currentPanel, panelPath } from '../../core/navigation.js';
 import { state, demoWorkspace } from '../../data/store.js';
 import { CareCloud } from '../../services/demo-cloud.js';
 import { pic } from '../../ui/illustrations.js';
@@ -53,7 +54,6 @@ export function createCalls(ui) {
     area,
     forms,
   } = ui;
-  let section = 'today';
   const identity = () =>
     getRole() === 'volunteer' && enabled('volunteer')
       ? { ...volunteerProfile(currentIssued()), id: currentIssued().id }
@@ -90,10 +90,18 @@ export function createCalls(ui) {
     const target = button.dataset.target;
     const destination = target ? (target.startsWith('history:') ? 'history' : 'today') : key;
     if (!sections.some((x) => x[0] === destination)) return;
-    section = destination;
-    legacyHooks.render();
-    if (target) focusEntry(target, ui);
-    else ui.focusMain();
+    if (destination === currentPanel()) return ui.focusMain();
+    if (target) {
+      // Focus only a row rendered for this volunteer after the destination loads.
+      window.addEventListener(
+        'hashchange',
+        () => {
+          if (identity() && currentPanel() === destination) focusEntry(target, ui);
+        },
+        { once: true },
+      );
+    }
+    ui.show(panelPath('volunteer-calls', destination));
   };
   const callAction = (name, id) =>
     action(name, id) + ' data-call-action' + (CareCloud.callsReady ? '' : ' disabled');
@@ -117,7 +125,7 @@ export function createCalls(ui) {
       .filter(allowed)
       .sort((a, b) => a.id.localeCompare(b.id));
     return renderVolunteer(ui, {
-      section,
+      section: currentPanel(),
       who,
       people,
       canClaim,
@@ -141,8 +149,8 @@ export function createCalls(ui) {
     legacyHooks.toast(CareCloud.active ? t('正在同步分工…', 'Saving assignment…') : message);
   }
   handlers['vol-claim'] = (id) => {
+    if (currentPanel() !== 'today') return;
     if (!CareCloud.callsReady || !claimVolunteerCall(state, patient(id), identity())) return;
-    section = 'today';
     finishRound(t('已认领本轮随访', 'Round claimed'));
     focusEntry('round:' + id, ui);
   };

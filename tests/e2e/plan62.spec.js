@@ -19,7 +19,7 @@ const now = new Date('2026-12-26T02:00:00Z');
 test('签发后复核、周期清单、指定下次复核，家属只见被明确分享的内容', async ({ page }) => {
   await page.clock.setFixedTime(now);
   await login(page, 'staff');
-  await navigate(page, 'work-integrations');
+  await navigate(page, 'work-reports/agents');
   await action(page, 'agent-review').click();
   await page.locator('#agent-sign [name=physician]').fill('模拟审核');
   await page.locator('#agent-sign [name=brief]').fill('下次随访请带近期观察。');
@@ -59,6 +59,7 @@ test('签发后复核、周期清单、指定下次复核，家属只见被明�
   await expect(page.locator('#care-decisions')).toContainText('2026-12-30');
   await expect(page.locator('#care-desk .care-series').first()).toContainText('共 3 次');
   await switchAccount(page, 'family');
+  await navigate(page, 'care-home/checklist');
   await expect(page.locator('#care-checklist')).toContainText('请整理本周的记录。');
   await expect(page.locator('#main')).not.toContainText('内部复核原因 X');
   await page.clock.setFixedTime(new Date('2026-12-27T02:00:00Z'));

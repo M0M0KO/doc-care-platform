@@ -1,5 +1,6 @@
 import { imagingKinds } from '../../config/imaging.js';
 import { dialog } from '../../core/dom.js';
+import { currentPanel } from '../../core/navigation.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { demoWorkspace, state } from '../../data/store.js';
 import { assessmentTotal, CRS_R_FIELDS } from '../assessments/scoring.js';
@@ -172,34 +173,15 @@ function registerReports(ui) {
       }
       ${staff() ? `<p>${h(status)}</p>` : missing.length ? `<p>${t('如有以下资料，可以补充', 'If available, you can add')} · ${h(missing.join(' / '))}</p>` : ''}</section>`;
   }
-  function familyGuide(r) {
-    const rows = r.assessmentSnapshot || [],
-      parts = [];
-    for (const type of ['CRS-R', 'SECONDs']) {
-      const all = rows.filter((x) => x.type === type).sort(compareAssessments);
-      if (!all.length) continue;
-      const now = all.at(-1),
-        before = all.at(-2);
-      const display = (a) =>
-        `${h(assessmentWhen(a))} · ${h(assessmentLabel(a))}${a.reviewed ? '' : t('（待核对）', ' (pending review)')}`;
-      let note = '';
-      if (before && type === 'CRS-R' && [now, before].every((a) => assessmentTotal(a) !== null)) {
-        const names = ['Hearing', 'Vision', 'Movement', 'Oral / verbal', 'Communication', 'Arousal'];
-        const changes = CRS_R_FIELDS.flatMap(([k, cn], i) =>
-          before.scores[k] === now.scores[k]
-            ? []
-            : [`${t(cn, names[i])} ${before.scores[k]} → ${now.scores[k]}`],
-        );
-        note = changes.join(' · ') || t('六项评分与上次相同。', 'All six scores are unchanged.');
-      }
-      if (before && type === 'SECONDs' && now.seconds?.summary) note = t(...now.seconds.summary);
-      parts.push(
-        `<p><strong>${type}</strong> · ${before ? display(before) + ' → ' : ''}${display(now)}</p>${before ? (note ? `<p>${h(note)}</p>` : '') : `<p>${t('本次报告只有一次该量表的记录，暂时无法比较。', 'This report has only one entry for this scale.')}</p>`}`,
-      );
-    }
-    const shown = r.sources.filter(
+  const findings = (r) =>
+    r.sources.filter(
       (s) => s.title !== '家属日常照护记录' && !s.text?.startsWith('已登记') && s.text?.trim(),
     );
+  const block = (symbol, cn, en, body) =>
+    `<section class="family-finding"><h3>${icon(symbol)} ${t(cn, en)}</h3>${body}</section>`;
+  function visitQuestions(r) {
+    const rows = r.assessmentSnapshot || [],
+      shown = findings(r);
     const questions = [];
     if (rows.length)
       questions.push(
@@ -226,8 +208,39 @@ function registerReports(ui) {
       questions.push(
         t('下次复诊前，我们可以记录哪些变化？', 'What changes should we record before the next visit?'),
       );
-    const block = (symbol, cn, en, body) =>
-      `<section class="family-finding"><h3>${icon(symbol)} ${t(cn, en)}</h3>${body}</section>`;
+    return block(
+      'chat',
+      '下次复诊，可以问医生什么？',
+      'Questions for the next visit',
+      `<ul>${questions.map((q) => `<li>${h(q)}</li>`).join('')}</ul>`,
+    );
+  }
+  function familyGuide(r) {
+    const rows = r.assessmentSnapshot || [],
+      parts = [];
+    for (const type of ['CRS-R', 'SECONDs']) {
+      const all = rows.filter((x) => x.type === type).sort(compareAssessments);
+      if (!all.length) continue;
+      const now = all.at(-1),
+        before = all.at(-2);
+      const display = (a) =>
+        `${h(assessmentWhen(a))} · ${h(assessmentLabel(a))}${a.reviewed ? '' : t('（待核对）', ' (pending review)')}`;
+      let note = '';
+      if (before && type === 'CRS-R' && [now, before].every((a) => assessmentTotal(a) !== null)) {
+        const names = ['Hearing', 'Vision', 'Movement', 'Oral / verbal', 'Communication', 'Arousal'];
+        const changes = CRS_R_FIELDS.flatMap(([k, cn], i) =>
+          before.scores[k] === now.scores[k]
+            ? []
+            : [`${t(cn, names[i])} ${before.scores[k]} → ${now.scores[k]}`],
+        );
+        note = changes.join(' · ') || t('六项评分与上次相同。', 'All six scores are unchanged.');
+      }
+      if (before && type === 'SECONDs' && now.seconds?.summary) note = t(...now.seconds.summary);
+      parts.push(
+        `<p><strong>${type}</strong> · ${before ? display(before) + ' → ' : ''}${display(now)}</p>${before ? (note ? `<p>${h(note)}</p>` : '') : `<p>${t('本次报告只有一次该量表的记录，暂时无法比较。', 'This report has only one entry for this scale.')}</p>`}`,
+      );
+    }
+    const shown = findings(r);
     return (
       block(
         'time',
@@ -242,12 +255,6 @@ function registerReports(ui) {
         'What do the records say?',
         shown.map((s) => `<p><b>${h(sourceLabel(s))}</b><br>${h(sourceBody(s))}</p>`).join('') ||
           `<p>${t('还没有检查结论。有报告时，可以在「传资料」里补充。', 'No findings entered yet. Add them in Add records when available.')}</p>`,
-      ) +
-      block(
-        'chat',
-        '下次复诊，可以问医生什么？',
-        'Questions for the next visit',
-        `<ul>${questions.map((q) => `<li>${h(q)}</li>`).join('')}</ul>`,
       )
     );
   }
@@ -296,6 +303,7 @@ function registerReports(ui) {
       ${ui.crsTrend(r.assessmentSnapshot || [])}
       ${ui.secondsTrend(r.assessmentSnapshot || [])}
       ${staff() ? '' : familyGuide(r)}
+      ${!staff() && forFile ? visitQuestions(r) : ''}
       ${dates.some((d) => d !== r.referenceDate) ? hint(t(`本次资料日期为 ${dates.join('、')}，请和档案日期核对。`, `Check the record dates (${dates.join(', ')}) against the visit date.`), true) : ''}
       ${count ? more(t(`已有资料和来源（${count}）`, `Records and sources (${count})`), sourceList(r), staff() || forFile, 'folder') : ''}
       ${detail ? more(t('评估和随访', 'Assessments and follow-up'), detail, staff() || forFile, 'notes') : ''}
@@ -415,7 +423,7 @@ function registerReports(ui) {
     if (!r) return;
     modal(
       version(r),
-      reportContent(r),
+      reportContent(r) + (!staff() ? visitQuestions(r) : ''),
       '',
       '',
       btn('save', t('导出此版', 'Export this version'), action('export', id)),
@@ -434,22 +442,31 @@ function registerReports(ui) {
   };
   register('my-report', () => {
     const c = familyContext();
-    return `${intro('my-report', 'report')}${visits(c)}${ui.familyRelease(c)}${reportPanel(c)}`;
+    const body =
+      currentPanel() === 'prepare' ? ui.familyPrepare(c) : ui.familyRelease(c) + reportPanel(c);
+    return intro('my-report', 'report') + visits(c) + body;
   });
   register('work-reports', () => {
     const c = staffContext();
+    const header = intro('work-reports', 'report');
+    const controls = visits(c, true);
+    if (currentPanel() === 'ask')
+      return (
+        header +
+        controls +
+        (ui.staffAssistant(c, true) ||
+          hint(
+            t('当前账号或患者暂不可用 AI 问答。', 'AI Q&A is unavailable for this account or patient.'),
+          ))
+      );
+    if (currentPanel() === 'agents') return header + controls + ui.agentWorkspace(c, true);
     const latest = new Map();
     for (const r of state.informationReports) latest.set(`${r.patientId}:${r.visitId}`, r);
     const library = `      ${latest.size ? more(t('报告列表', 'Report library'), (demoWorkspace ? [...latest.values()].sort((a, b) => a.patientId.localeCompare(b.patientId)) : Array.from(latest.values()).reverse()).map((r) => `<div class="v-line v-between"><span>${h(staff() ? ui.patientOption(r.patientId) : ui.displayName())} · ${h(r.referenceDate)} · ${version(r)}${overview(r, true)}</span>${btn('file', t('打开', 'Open'), action('report-pick', r.id))}</div>`).join(''), ui.admin(), 'folder') : ''}`;
-    return `${intro(
-      'work-reports',
-      'report',
-      btn('chart', t('分析工具', 'Analysis tools'), go('work-integrations'), 'rail-alternative') +
-        btn('camera', t('补充资料', 'Add records'), go('work-records'), 'soft'),
-    )}
+    return `${header}
       ${ui.admin() ? library : ''}
-      ${visits(c, true)}
-      <section class="v-stack" id="v-report-result">${ui.agentWorkspace(c)}${reportPanel(c)}</section>
+      ${controls}
+      <section class="v-stack" id="v-report-result">${reportPanel(c)}</section>
       ${ui.admin() ? '' : library}`;
   });
   handlers['report-pick'] = (id) => {
@@ -460,7 +477,7 @@ function registerReports(ui) {
     requestAnimationFrame(() => document.querySelector('#v-report-result')?.scrollIntoView());
   };
   Object.assign(ui, {
-    familyGuide,
+    visitQuestions,
     reportPanel,
     version,
     success,

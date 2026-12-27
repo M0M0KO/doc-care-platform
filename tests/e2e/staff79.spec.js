@@ -38,8 +38,8 @@ test('从筛选后的患者行进时间轴，切换七个分区和独立工具�
   await expect(visit).toHaveValue(original);
   await navigate(page, 'work-reports');
   await expect(page.locator('#professional-patient')).toHaveValue('DOC-0003');
-  await page.locator('.rail-expand[data-val=work-patients]').click();
-  await action(page, 'rail-child', 'timeline').click();
+  await page.locator('.rail-main[data-val=work-patients]').click();
+  await action(page, 'timeline-open', 'DOC-0003').click();
   await tab(page, 'data');
   await expect(visit).toHaveValue(original);
   await navigate(page, 'work-patients');
@@ -65,7 +65,7 @@ test('家属求助的归属、状态和关键词可组合，离开再返回不�
   await expect(action(page, 'rail-child', 'pending')).toHaveCount(0);
 });
 
-test('从后续计划切到志愿者审核时取消日期条件，列表和数量一致', async ({ page }) => {
+test('志愿者审核与随访列表独立，切回列表保留原日期筛选', async ({ page }) => {
   await login(page, 'volunteer');
   await action(page, 'vol-claim', 'DOC-0001').click();
   await action(page, 'vol-transfer', 'DOC-0001').click();
@@ -80,12 +80,12 @@ test('从后续计划切到志愿者审核时取消日期条件，列表和数�
   await navigate(page, 'work-calls');
   const when = page.locator('#call-when');
   await when.selectOption('later');
-  await action(page, 'filter', 'checks').click();
+  await action(page, 'rail-child', 'reviews').click();
   await expect(when).toHaveCount(0);
   await expect(page.locator('#v-count')).toContainText('共 1 条');
   await expect(page.locator('#v-results [data-ui=read-volunteer]')).toBeVisible();
-  await action(page, 'filter', 'all').click();
-  await expect(when).toHaveValue('all');
+  await action(page, 'rail-child', 'calls').click();
+  await expect(when).toHaveValue('later');
 });
 
 test('大字手机中英文可切换患者档案的所有分区，无页面横向溢出', async ({ page }) => {

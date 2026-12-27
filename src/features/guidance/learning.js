@@ -82,7 +82,7 @@ export function registerLearning(ui) {
        `<section class="v-line"><b>${i + 1}. ${q}</b><div class="v-row">${answers.map((txt, j) => btn('', txt, action('lesson-try', i + '-' + j) + ' aria-pressed="false"', 'plain')).join('')}</div><p role="status"></p></section>`,
    )
    .join('')}</details>
- <div class="v-row">${btn('edit', t('去记录一次观察', 'Make an observation'), go('care-note'), 'solid')}${btn('phone', t('请工作人员帮忙', 'Ask for help'), go('care-help'), 'plain')}</div></section>`;
+ <div class="v-row">${btn('edit', t('去记录一次观察', 'Make an observation'), go('care-note'), 'solid')}${btn('phone', t('请工作人员帮忙', 'Ask for help'), go('care-help/request'), 'plain')}</div></section>`;
   handlers['lesson-try'] = (key, b) => {
     if (currentRoute() !== 'care-learning') return;
     const [i, j] = key.split('-').map(Number),
@@ -127,6 +127,6 @@ export function registerLearning(ui) {
     <p>${day.notes ? t('今天已记录观察。如有新的变化，可以再记一笔。', 'Today’s observations are saved. Add a note if anything changes.') : t('如果日常照护中看到新的动作，记下时间、情境和具体变化。', 'When you notice a new movement, record the time, context and what changed.')}</p>
     ${recent ? `<div><b>${t('最近申请复核的观察', 'Latest review request')} · ${h(recent.date)}</b>${ui.observationProgress(recent)}</div>` : ''}
     ${last ? `<p>${t('本次访视有医生简报', 'A brief is available for this visit')} · ${h(last.at.replace('T', ' '))}</p>` : ''}
-    <div class="v-row">${btn('book', t('学做观察', 'Observation lesson'), go('care-learning'), 'soft')}${btn('edit', t('记下变化', 'Record a change'), go('care-note'), 'plain')}${pending.length ? btn('check', t('回到清单', 'Open checklist'), go('care-home'), 'plain') : ''}${last ? btn('file', t('看医生简报', 'Read brief'), go('my-report'), 'plain') : ''}</div></aside>`;
+    <div class="v-row">${btn('edit', t('记下变化', 'Record a change'), go('care-note'), 'plain')}${pending.length ? btn('check', t('回到清单', 'Open checklist'), go('care-home/checklist'), 'plain') : ''}${last ? btn('file', t('看医生简报', 'Read brief'), go('my-report'), 'plain') : ''}</div></aside>`;
   };
 }

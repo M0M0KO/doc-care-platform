@@ -1,9 +1,6 @@
 /* On phones and when the rail is tucked away, keep the illustrated launchers. */
 @media (min-width: 1100px) {
-  .v-mode
-    #v-top:has(.family-rail[data-role='family']:not(.is-closed))
-    + .app-shell
-    :is(.family-actions, .family-request-link, .family-recent [data-ui='family-history']) {
+  .v-mode #v-top:has(.family-rail[data-role='family']:not(.is-closed)) + .app-shell .family-actions {
     display: none;
   }
 }

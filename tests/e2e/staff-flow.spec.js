@@ -133,7 +133,7 @@ test('佩戴登记产生同一条手表待办，从随访核实后跨页归档',
   const device = page.locator('#simulate-wear-form [name="device"]');
   await expect(device).toHaveValue('');
   await page.locator('#dialog .dialog-header button').first().click();
-  await choose(page, 'devices');
+  await page.locator('.rail-child[data-val=devices]').click();
   await page.locator('#v-task-search').fill('S-001');
   const row = task(page, 'DOC-0001');
   await row.locator('[data-ui="simulate"]').click();
@@ -142,7 +142,7 @@ test('佩戴登记产生同一条手表待办，从随访核实后跨页归档',
   await page.locator('#simulate-wear-form [name="minutes"]').fill('70');
   await submit(page, 'simulate-wear-form');
   await expect(row).toContainText('已摘下');
-  await choose(page, 'all');
+  await page.locator('.rail-child[data-val=watch]').click();
   await expect(row).toHaveCount(1);
   await navigate(page, 'work-calls');
   await choose(page, 'watch');
@@ -186,7 +186,7 @@ test('资料登记、导入、报告和分析准备沿用同一位患者和资�
   ]) {
     const shortcut = { 'work-database': 'import', 'work-integrations': 'analysis' }[key];
     if (shortcut) await page.locator(`.rail-child[data-val="${shortcut}"]`).click();
-    else await page.locator(`#main [data-ui="go"][data-val="${key}"]`).first().click();
+    else await page.locator(`.rail-main[data-val="${key}"]`).click();
     await expect(page).toHaveURL(new RegExp('#' + key + '$'));
     await expect(patient).toHaveValue('DOC-0002');
     await expect(visit).toHaveValue(visitId);

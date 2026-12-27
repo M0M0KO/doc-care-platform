@@ -46,14 +46,14 @@ test('工作人员逐项核对授权摘要，切换患者丢弃迟到的回答�
 
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page, 'staff', entry);
-    await navigate(page, 'work-integrations');
+    await navigate(page, 'work-reports/ask');
     const panel = page.locator('#staff-assistant');
     const generate = panel.locator('#staff-generate');
     const task = panel.locator('#staff-task');
     const patient = page.locator('#professional-patient');
     const open = async (id) => {
       await expect(panel).toHaveAttribute('data-patient', id);
-      await panel.locator('> summary').click();
+      await expect(panel).toHaveJSProperty('open', true);
       await expect(generate).toBeEnabled();
     };
     const request = async (id) => {
@@ -121,6 +121,7 @@ test('工作人员逐项核对授权摘要，切换患者丢弃迟到的回答�
     await review.locator('[name=physician]').fill('林医生');
     await review.locator('[name=confirm]').check();
     await page.locator('[form=agent-sign]').click();
+    await navigate(page, 'work-reports/agents');
     await expect(page.locator('#agent-workspace>summary')).toContainText('已签发');
     expect((await demoState(page)).patients[0].reportReleases).toMatchObject([
       { professional: '**仅供团队核对的内容**', brief: '家属可见的审核后简报' },

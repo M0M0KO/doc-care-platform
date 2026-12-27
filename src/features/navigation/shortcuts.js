@@ -1,186 +1,82 @@
 import { currentRoute, currentPanel, panelPath } from '../../core/navigation.js';
 import { state } from '../../data/store.js';
 
-// Keep the rendered page (including drafts) intact for same-page destinations.
-function onPage(ui, route, run) {
-  return () => {
-    if (currentRoute() === route) return run();
-    window.addEventListener(
-      'hashchange',
-      () => {
-        if (currentRoute() === route) run();
-      },
-      { once: true },
-    );
-    ui.show(route);
-  };
-}
+import { familyPanels, staffPanels } from '../../config/panels.js';
+import { staffSection, titles } from '../../config/routes.js';
 
-function section(ui, route, selector) {
-  return onPage(ui, route, () => {
-    const target = document.querySelector('#main ' + selector);
-    if (!target) return;
-    const details = target.closest('details');
-    if (details) details.open = true;
-    if (target.tabIndex < 0) target.tabIndex = -1;
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: 'start' });
-  });
-}
-
-function staffLinks(ui) {
-  const { handlers, show } = ui;
+// Both the rail and the compact switcher resolve the same permitted destinations.
+function pageLinks(ui, role) {
   const route = currentRoute();
-  const selected = state.staffWorkspace;
-  const hasPatient = state.patients.some((p) => !p.archivedAt);
-  return {
-    'work-today': [
-      [
-        'transfer',
-        '交接任务',
-        'Hand over',
-        'arrow',
-        () => handlers['team-hand'](ui.signedInStaff().ref),
-      ],
-    ],
-    'work-patients': [
-      route !== 'work-patients' && [
-        'new-file',
-        '新建档案',
-        'New file',
-        'plus',
-        () => handlers['new-patient'](),
-      ],
-      // A list search is not a patient selection. Only link to an explicitly visible file.
-      hasPatient &&
-        ['work-records', 'work-database', 'work-integrations', 'work-reports'].includes(
-          currentRoute(),
-        ) && [
-          'timeline',
-          '时间轴 · ' + selected.patientId,
-          'Timeline · ' + selected.patientId,
-          'history',
-          () => handlers['timeline-open'](selected.patientId),
-        ],
-    ],
-    'work-calls': [
-      ['calendar', '随访日历', 'Calendar', 'calendar', section(ui, 'work-calls', '#call-calendar')],
-      route !== 'work-calls' && [
-        'schedule',
-        '安排随访',
-        'Schedule call',
-        'plus',
-        () => handlers.schedule(),
-      ],
-      route !== 'work-calls' && [
-        'reviews',
-        '志愿者审核',
-        'Volunteer reviews',
-        'check',
-        () => ui.openQueue('work-calls', 'checks'),
-      ],
-    ],
-    'work-watch': [
-      hasPatient &&
-        route !== 'work-watch' && [
-          'monitor',
-          '连续监测',
-          'Monitoring',
-          'chart',
-          () => ui.openQueue('work-watch', 'monitor'),
-        ],
-    ],
-    'work-records': hasPatient
-      ? [
-          [
-            'collection',
-            '多模态采集',
-            'Collection',
-            'folder',
-            section(ui, 'work-records', '#collection-board'),
-          ],
-          [
-            'import',
-            '导入资料',
-            'Import records',
-            'database',
-            () => show('work-database'),
-            currentRoute() === 'work-database',
-          ],
-        ]
-      : [],
-    'work-reports': hasPatient
-      ? [
-          ui.canAskAboutPatient(selected.patientId) && [
-            'ask',
-            '患者问答',
-            'Patient Q&A',
-            'chat',
-            section(ui, 'work-reports', '#staff-assistant'),
-          ],
-          [
-            'agents',
-            '智能体工作台',
-            'Agent workspace',
-            'bot',
-            section(ui, 'work-reports', '#agent-workspace'),
-          ],
-          [
-            'analysis',
-            '分析工具',
-            'Analysis tools',
-            'chart',
-            () => show('work-integrations'),
-            currentRoute() === 'work-integrations',
-          ],
-        ]
-      : [],
-    'work-history': [
-      [
-        'stats',
-        '工作统计',
-        'Work statistics',
-        'chart',
-        section(ui, 'work-history', 'details.work-stats'),
-      ],
-    ],
-  };
+  const isStaff = role === 'staff';
+  const patientId = state.staffWorkspace?.patientId;
+  const hasPatient = !isStaff || state.patients.some((p) => !p.archivedAt);
+  const entries = Object.entries(isStaff ? staffPanels : familyPanels);
+  const links = {};
+  for (const [parent, items] of entries) {
+    if (!hasPatient && ['work-records', 'work-reports'].includes(parent)) continue;
+    links[parent] = items
+      .filter(([id]) => {
+        if (id === 'ask') return ui.role() === 'staff' && ui.canAskAboutPatient(patientId);
+        return id !== 'stats' || ui.role() === 'staff';
+      })
+      .map(([id, zh, en, symbol, standalone]) => {
+        const target = standalone || panelPath(parent, id);
+        const here = standalone ? route === standalone : route === parent && currentPanel() === id;
+        return [
+          id,
+          zh,
+          en,
+          symbol,
+          () => {
+            if (!here) ui.show(target);
+          },
+          here,
+        ];
+      });
+  }
+  return links;
 }
 
-function familyLinks(ui) {
-  return {
-    'care-home': [
-      ['checklist', '今日清单', 'Daily checklist', 'check', section(ui, 'care-home', '#care-checklist')],
-      ['journey', '照护历程', 'Care history', 'history', section(ui, 'care-home', '#family-history')],
-    ],
-    'care-note': [
-      [
-        'temp',
-        '记录体温',
-        'Temperature',
-        'edit',
-        section(ui, 'care-note', '#v-daily [name=temperature]'),
-      ],
-      ['notes', '历史记录', 'Past notes', 'history', ui.handlers['note-history']],
-    ],
-    'my-report': [['prepare', '复诊准备', 'Prepare for visit', 'notes', ui.handlers['family-prepare']]],
-    'care-watch': [
-      ['monitor', '连续监测', 'Monitoring', 'chart', section(ui, 'care-watch', '#wearable-panel')],
-    ],
-    'care-assistant': [
-      [
-        'learning',
-        '照护知识',
-        'Care topics',
-        'book',
-        () => ui.show('care-learning'),
-        currentRoute() === 'care-learning',
-      ],
-    ],
-    'care-help': [
-      ['inbox', '消息与回复', 'Inbox', 'chat', section(ui, 'care-help', '#family-inbox details')],
-      ['request', '提交求助', 'Ask for help', 'phone', section(ui, 'care-help', '#v-help')],
-    ],
+export function installPageSwitcher(ui) {
+  const { t, action, btn, h } = ui;
+  const group = () => {
+    const route = currentRoute();
+    const parent = route === 'care-learning' ? 'care-assistant' : staffSection(route);
+    const role = ui.staff() ? 'staff' : 'family';
+    return { parent, role };
+  };
+  ui.handlers.panel = (id) => {
+    const { parent, role } = group();
+    if (ui.role() !== role && ui.role() !== 'admin') return;
+    pageLinks(ui, role)[parent]?.find((entry) => entry[0] === id)?.[4]();
+  };
+  // Keep the live form in place when the rail is collapsed or a phone rotates.
+  return (main, railVisible) => {
+    const { parent, role } = group();
+    const container = main.querySelector('.v-area.v-' + currentRoute());
+    if (!container) return '';
+    const items = pageLinks(ui, role)[parent];
+    if (!items || items.length < 2) return '';
+    const selected = items.find((item) => item[5]);
+    const existing = container.querySelector(':scope > .page-switcher');
+    if (railVisible) existing?.remove();
+    else if (!existing) {
+      const label = h(t(...titles[parent]));
+      const controls = items.map(([id, zh, en, symbol, , here]) =>
+        btn(
+          symbol,
+          t(zh, en),
+          action('panel', id) + (here ? ' aria-current="page"' : ''),
+          here ? 'solid' : 'soft',
+        ),
+      );
+      const nav =
+        '<nav class="page-switcher v-row" aria-label="' + label + '">' + controls.join('') + '</nav>';
+      const first = container.firstElementChild;
+      if (first?.matches('h1') || first?.querySelector('h1')) first.insertAdjacentHTML('afterend', nav);
+      else container.insertAdjacentHTML('afterbegin', nav);
+    }
+    return selected ? t(selected[1], selected[2]) : '';
   };
 }
 
@@ -236,12 +132,11 @@ export function installAdminPanels(ui) {
   };
 }
 
-// The action registry is rebuilt for the signed-in role. Read-only family previews
-// retain their main routes but never receive the family's form shortcuts.
+// A family preview may navigate through pages but it never receives write actions.
 export function shortcuts(ui, role) {
+  if (role === 'family' && ui.role() === 'admin') return pageLinks(ui, role);
   if (role !== ui.role()) return {};
-  if (role === 'staff' && ui.signedInStaff()) return staffLinks(ui);
-  if (role === 'family') return familyLinks(ui);
   if (role === 'admin') return adminLinks(ui);
+  if (role === 'family' || (role === 'staff' && ui.signedInStaff())) return pageLinks(ui, role);
   return {};
 }

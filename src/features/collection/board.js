@@ -139,6 +139,6 @@ export function registerCollection(ui) {
     selection.imagingPatientId = patient;
     selection.imagingVisitId = visit;
     expand = true;
-    ui.show('work-records');
+    ui.show('work-records/collection');
   };
 }

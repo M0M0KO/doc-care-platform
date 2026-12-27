@@ -198,7 +198,6 @@
   .v-mode .v-bubble > div {
     max-width: 100%;
   }
-  .v-mode .v-area .care-links,
   .v-mode #main .v-tiles.family-actions,
   .v-mode #main .v-tiles.admin-links {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));

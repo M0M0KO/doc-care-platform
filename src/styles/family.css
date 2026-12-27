@@ -397,50 +397,17 @@
   scroll-margin-top: 110px;
 }
 
-.v-mode .care-shelf,
 .v-mode .callback-info {
   background: #e8f5ef;
   border: 1px solid #cde7dc;
   border-radius: 22px;
   padding: 14px 20px 20px;
 }
-.v-mode .care-shelf h2,
 .v-mode .callback-info h2 {
   display: flex;
   align-items: center;
   gap: 9px;
   margin: 0;
-}
-.v-mode .care-links {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 8px;
-}
-.v-mode .care-links button {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  border: 1px solid #d4e7df;
-  border-radius: 16px;
-  background: white;
-  color: #163f39;
-  font: inherit;
-  padding: 12px 4px;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-.v-mode .care-links button:hover {
-  border-color: #106c59;
-  background: #f8fffc;
-}
-.v-mode .care-links button > *:first-child {
-  width: 54px;
-  height: 54px;
-  object-fit: contain;
 }
 .v-mode .callback-info {
   display: flex;
@@ -457,16 +424,6 @@
   margin: 6px 0 0;
 }
 @media (max-width: 850px) {
-  .v-mode .care-links {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .v-mode .care-shelf {
-    padding: 10px;
-  }
-  .v-mode .care-links button {
-    font-size: 0.9375rem;
-  }
   .v-mode .callback-info {
     padding: 14px;
     gap: 10px;
@@ -474,11 +431,6 @@
   .v-mode .callback-info > *:first-child {
     width: 48px;
     height: 48px;
-  }
-}
-@media (max-width: 420px) {
-  html[lang^='en'] .v-mode .care-links {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

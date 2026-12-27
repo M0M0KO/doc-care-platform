@@ -91,7 +91,7 @@ for (const [width, height] of [
     await check('[form=v-chat]');
     await navigate(page, 'my-report');
     await check('.v-report-state [data-ui=export]');
-    await navigate(page, 'care-help');
+    await navigate(page, 'care-help/request');
     await check('[form=v-help]');
     await navigate(page, 'care-note');
     await page.locator('.v-lang').click();

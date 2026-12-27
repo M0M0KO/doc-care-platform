@@ -33,6 +33,7 @@ test('工作人员复核后建立照护计划，家属反馈和答复可见，�
   const desk = page.locator('#care-desk');
   await expect(desk).toContainText('工作人员核实编号 Z010');
   await changeRole(page, 'family');
+  await navigate(page, 'care-home/checklist');
   await page.setViewportSize({ width: 375, height: 812 });
   const list = page.locator('#care-checklist');
   const item = list.locator('.care-item-row').filter({ hasText: '整理复诊问题' });
@@ -61,6 +62,7 @@ test('工作人员复核后建立照护计划，家属反馈和答复可见，�
   await action(page, 'case-tab', 'timeline').click();
   await expect(page.locator('#main')).toContainText('调整照护计划');
   await changeRole(page, 'family');
+  await navigate(page, 'care-home/checklist');
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(item).toHaveCount(1);
   await expect(item).toContainText('已按您的时间调整');

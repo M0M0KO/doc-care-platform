@@ -15,8 +15,8 @@ import { callPrompts, guideQuestion } from './guide.js';
 import { guideDetails } from './guide-view.js';
 
 export const sections = [
-  ['today', 'phone', '今日随访', 'Today'],
-  ['people', 'person', '我的患者', 'My patients'],
+  ['today', 'call', '今日随访', 'Today'],
+  ['people', 'folder', '我的患者', 'My patients'],
   ['history', 'notes', '随访记录', 'Call history'],
 ];
 
@@ -160,6 +160,10 @@ export function renderVolunteer(
     let controls = '';
     if (fix) {
       controls = nextStep('fix:' + p.id, t('查看补充要求', 'See request'));
+    } else if (directory) {
+      if (active || claim) controls = nextStep('round:' + p.id, t('查看随访', 'Open call'));
+      else if (own.length && (awaiting || p.status === 'done'))
+        controls = nextStep('history:' + p.id, t('查看记录', 'View history'));
     } else if (claim) {
       controls = btn(
         'person',
@@ -167,10 +171,6 @@ export function renderVolunteer(
         callAction('vol-claim', p.id),
         'solid',
       );
-    } else if (directory) {
-      if (active) controls = nextStep('round:' + p.id, t('查看随访', 'Open call'));
-      else if (own.length && (awaiting || p.status === 'done'))
-        controls = nextStep('history:' + p.id, t('查看记录', 'View history'));
     } else if (active) {
       controls = `<div class="v-row vol-round-actions">
         ${btn('phone', t('模拟拨打', 'Simulate call'), callAction('vol-call', p.id), 'soft')}
@@ -221,14 +221,15 @@ export function renderVolunteer(
       ${group('available', t('可认领的随访', 'Available follow-ups'), available, 'person', !count.today)}
       <p class="v-muted">${t('模拟拨打不会接通真实电话。', 'Simulation only. No real calls are placed.')}</p>`;
   }
+  const [, art, zh, en] = sections.find(([id]) => id === section);
   return `<section class="v-area v-stack vol-hub">
-    <header class="v-intro">${pic('call')}<div><h1>${t('我的电话随访', 'My follow-up calls')}</h1>
+    <header class="v-intro">${pic(art)}<div><h1>${t(zh, section === 'today' ? 'Today’s calls' : en)}</h1>
       <p class="v-muted">${h(who.name)} · ${t('仅显示分配给您的患者编号', 'Only your assigned patient IDs')}</p>
     </div></header>
     <nav class="vol-nav" aria-label="${t('随访导航', 'Call navigation')}">${sections
       .map(
         ([key, ic, cn, en]) =>
-          `<button ${action('vol-section', key)} aria-pressed="${key === section}">${icon(ic)}<span>${t(cn, en)}</span><b>${count[key]}</b></button>`,
+          `<button type="button" ${action('vol-section', key)} aria-pressed="${key === section}"${key === section ? ' aria-current="page"' : ''}>${pic(ic)}<span>${t(cn, en)}</span><b>${count[key]}</b></button>`,
       )
       .join('')}</nav>
     ${list()}

@@ -9,7 +9,7 @@ async function change(page, who) {
 }
 test('预置分析按来源单独导出，医生审核后才给家属，志愿者隔离', async ({ page }) => {
   await login(page, 'staff');
-  await navigate(page, 'work-integrations');
+  await navigate(page, 'work-reports/agents');
   await action(page, 'agent-open', 'eeg').click();
   const download = page.waitForEvent('download');
   await action(page, 'agent-download').click();
@@ -28,7 +28,9 @@ test('预置分析按来源单独导出，医生审核后才给家属，志愿�
   await expect(page.locator('#agent-workspace>summary')).toContainText('已签发');
   expect((await demoState(page)).patients[0].reportReleases).toHaveLength(1);
   await navigate(page, 'work-reports');
-  await page.locator('#agent-workspace>summary').click();
+  await expect(page.locator('#agent-workspace')).toHaveCount(0);
+  await navigate(page, 'work-reports/agents');
+  await expect(page.locator('#agent-workspace')).toHaveJSProperty('open', true);
   await expect(action(page, 'agent-review')).toHaveCount(0);
   await change(page, 'family');
   await navigate(page, 'my-report');
@@ -41,7 +43,9 @@ test('小屏管理员只读查看分析，不能签发或下载', async ({ page 
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, '900001');
   await navigate(page, 'work-reports');
-  await page.locator('#agent-workspace>summary').click();
+  await expect(page.locator('#agent-workspace')).toHaveCount(0);
+  await navigate(page, 'work-reports/agents');
+  await expect(page.locator('#agent-workspace')).toHaveJSProperty('open', true);
   await expect(action(page, 'agent-review')).toHaveCount(0);
   await action(page, 'agent-open', 'all').click();
   await expect(page.locator('#dialog')).toContainText('多模态综合摘要');
@@ -51,7 +55,7 @@ test('小屏管理员只读查看分析，不能签发或下载', async ({ page 
 
 test('第十位模拟患者各 MRI 序列有各自独立的示例，切换患者不会串用结果', async ({ page }) => {
   await login(page, 'staff');
-  await navigate(page, 'work-integrations');
+  await navigate(page, 'work-reports/agents');
   const chooser = page.locator('#professional-patient');
   await chooser.selectOption('DOC-0010');
   for (const id of ['t1', 't2', 'diffusion', 'rest', 'asl']) {

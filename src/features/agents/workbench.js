@@ -139,7 +139,7 @@ export function registerAgents(ui) {
     const other = rows.filter((x) => x.status !== 'ready');
     const card = (x) =>
       `<div class="agent-card" data-agent="${h(x.key)}"><div class="v-between"><b>${h(x.title)}</b>${tag(status(x), 'quiet')}</div><p class="v-muted">${h(x.summary)}</p>${btn('file', t('单项报告', 'Individual report'), action('agent-open', x.key) + ' aria-label="' + h(x.title + ' · ' + t('单项报告', 'Individual report')) + '"', 'soft')}</div>`;
-    return `${ui.staffAssistant(d)}<details id="agent-workspace" class="v-box agency" ${expanded ? 'open' : ''}><summary class="v-between"><strong>${icon('chart')}${t('多模态智能体', 'Multimodal agents')} · ${ready.length} ${t('项可用', 'available')}</strong><span>${tag(current ? t('已签发', 'Released') : history.length ? t('有更新，待审核', 'Changes to review') : t('模拟草稿', 'Demo draft'), current ? '' : 'warm')}<span class="agent-arrow" aria-hidden="true"></span></span></summary>
+    return `<details id="agent-workspace" class="v-box agency" ${expanded ? 'open' : ''}><summary class="v-between"><strong>${icon('chart')}${t('多模态智能体', 'Multimodal agents')} · ${ready.length} ${t('项可用', 'available')}</strong><span>${tag(current ? t('已签发', 'Released') : history.length ? t('有更新，待审核', 'Changes to review') : t('模拟草稿', 'Demo draft'), current ? '' : 'warm')}<span class="agent-arrow" aria-hidden="true"></span></span></summary>
     <div class="v-stack"><span class="v-muted">${warning(rows)}</span>${overview(rows)}${changes(d.changes)}
     <div class="v-row">${ready.length ? btn('file', synthesisName() + ' · ' + title(version), action('agent-open', 'all'), 'soft') : ''}${canSign(d) ? reviewBtn() : ''}${current ? careButton(d, d.latest) : ''}</div>
     <div class="agent-grid">${ready.map(card).join('')}</div>

@@ -228,9 +228,7 @@ export function rawPanel(ui, { patient, visit }) {
                 'Included in the draft reports. Not yet released.',
               ),
             );
-            const box = document.querySelector('#raw-panel');
-            if (box) box.open = false;
-            document.querySelector('#agent-workspace')?.scrollIntoView({ block: 'start' });
+            ui.show('work-reports/agents');
           };
         };
         job.postMessage({ kind: id, sample, ...files });

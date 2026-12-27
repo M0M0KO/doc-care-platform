@@ -17,10 +17,8 @@ test('旧发布页保存的记录在多文件版本中可读取、追加并刷�
   await login(page, 'family', './previous.html');
   await saveNote(page, '旧版虚构观察');
   const before = await demoState(page);
-  await page.goto('./index.html#care-note');
-  await page.locator('[data-ui="note-history"]').click();
-  await expect(page.locator('#dialog')).toContainText('旧版虚构观察');
-  await page.locator('#dialog .dialog-header button').first().click();
+  await page.goto('./index.html#care-note/notes');
+  await expect(page.locator('#family-notes')).toContainText('旧版虚构观察');
   await saveNote(page, '新版虚构观察');
   await page.reload();
   const after = await demoState(page);

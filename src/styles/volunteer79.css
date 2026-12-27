@@ -3,6 +3,7 @@
   flex-wrap: nowrap;
 }
 .v-mode .vol-hub .vol-nav {
+  --size: 30px;
   padding: 0;
 }
 .v-mode #main .vol-hub .vol-nav b {

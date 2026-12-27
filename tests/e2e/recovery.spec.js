@@ -25,6 +25,7 @@ test('阶段结局关联患者时间轴，只向家属分享单独填写的小�
   await expect(page.locator('#account-login')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'family');
+  await navigate(page, 'care-home/journey');
   await panel.locator(':scope > summary').click();
   await expect(panel).toContainText('这次已记录家中的照护安排');
   await expect(page.locator('#main')).not.toContainText('仅限团队查阅的阶段记录');

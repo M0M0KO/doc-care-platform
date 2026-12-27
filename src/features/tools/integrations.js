@@ -19,7 +19,6 @@ function registerTools(ui) {
     staff,
     ctx,
     action,
-    go,
     btn,
     tag,
     opt,
@@ -177,7 +176,7 @@ function registerTools(ui) {
     const conflict = b?.records.some((r) =>
       ['mapping-conflict', 'stale', 'version-conflict'].includes(r.status),
     );
-    return `${intro('work-database', 'database', btn('folder', t('返回资料管理', 'Back to records'), go('work-records')))}${visits(c, true)}
+    return `${intro('work-database', 'database')}${visits(c, true)}
       ${hint(t('请先去除个人身份信息。不要填写账号密码。', 'Remove personal identifiers and passwords before importing.'))}
       <div class="v-box v-stack"><div class="v-between"><h2>${t('先预览，再核对', 'Preview and check')}</h2>${btn('folder', t('载入模板', 'Load template'), action('db-example'), 'soft')}</div>
         ${more(
@@ -277,7 +276,7 @@ function registerTools(ui) {
       'metadata-blocked': 'Check details and permission',
       'runtime-pending': 'Waiting for analysis service',
     };
-    return `${intro('work-integrations', 'chart', btn('file', t('返回综合报告', 'Back to reports'), go('work-reports')) + btn('notes', t('检查准备情况', 'Check inputs'), action('plan-inputs'), 'solid'))}${visits(c, true)}${rawPanel(ui,c)}${ui.agentWorkspace(c, true)}
+    return `${intro('work-integrations', 'chart', btn('notes', t('检查准备情况', 'Check inputs'), action('plan-inputs'), 'solid'))}${visits(c, true)}${rawPanel(ui, c)}
       ${hint(t('「检查准备情况」只核对资料登记。文件计算需单独运行。', 'Check inputs reviews registrations only. File analysis runs separately.'))}
       ${job ? more(t(`上次核对 · ${job.id}`, `Last check · ${job.id}`), job.tasks.map((task) => `<div class="v-between v-line"><b>${h(t(task.name, agentNames[task.agentId]))}</b>${tag(t(taskLabel(task.status), statuses[task.status]))}</div>`).join(''), true, 'notes') : ''}
       `;

@@ -16,24 +16,34 @@ test.use({
 const workspaces = {
   family: [
     'care-home',
+    'care-home/checklist',
+    'care-home/journey',
     'care-note',
+    'care-note/notes',
     'my-info',
     'my-report',
+    'my-report/prepare',
     'care-watch',
+    'care-watch/monitor',
     'care-assistant',
     'care-learning',
     'care-help',
+    'care-help/request',
   ],
   staff: [
     'work-today',
     'work-patients',
     'work-patient',
     'work-calls',
+    'work-calls/reviews',
     'work-requests',
     'work-watch',
+    'work-watch/devices',
+    'work-watch/monitor',
     'work-records',
     'work-database',
     'work-reports',
+    'work-reports/agents',
     'work-integrations',
     'work-history',
     'budget',
@@ -152,6 +162,15 @@ for (const width of [1440, 390]) {
             }
             if (route === 'work-records') {
               await both((page) =>
+                page
+                  .locator(
+                    width >= 1100
+                      ? '.rail-child[data-val=collection]'
+                      : '.page-switcher [data-val=collection]',
+                  )
+                  .click(),
+              );
+              await both((page) =>
                 expect(page.locator('#collection-board')).toHaveJSProperty('open', true),
               );
               await compare('采集总览');
@@ -164,10 +183,22 @@ for (const width of [1440, 390]) {
             if (route === 'work-calls') {
               await both((page) =>
                 page
-                  .locator(width >= 1100 ? '.rail-child[data-val=calendar]' : '#call-calendar summary')
+                  .locator(
+                    width >= 1100
+                      ? '.rail-child[data-val=calendar]'
+                      : '.page-switcher [data-val=calendar]',
+                  )
                   .click(),
               );
+              await both((page) => expect(page.locator('#call-calendar')).toBeVisible());
               await compare('随访日历');
+              await both((page) =>
+                page
+                  .locator(
+                    width >= 1100 ? '.rail-child[data-val=calls]' : '.page-switcher [data-val=calls]',
+                  )
+                  .click(),
+              );
               await both((page) => page.getByRole('button', { name: '安排随访', exact: true }).click());
               await both((page) =>
                 page.locator('#schedule-form [name="patient"]').selectOption('DOC-0001'),
@@ -181,24 +212,30 @@ for (const width of [1440, 390]) {
             if (route === 'work-history') {
               await both((page) =>
                 page
-                  .locator(width >= 1100 ? '.rail-child[data-val=stats]' : '.work-stats > summary')
+                  .locator(
+                    width >= 1100 ? '.rail-child[data-val=stats]' : '.page-switcher [data-val=stats]',
+                  )
                   .click(),
               );
+              await both((page) => expect(page.locator('#work-stats')).toBeVisible());
               await compare('工作统计');
             }
-            if (route === 'care-home') {
-              await both((page) => page.locator('[data-ui="family-prepare"]').click());
-              await compare('复诊准备');
-              await both((page) => page.keyboard.press('Escape'));
-            }
+
             if (route === 'volunteer-calls') {
               await both((page) => page.locator('[data-ui="vol-section"][data-val="people"]').click());
+              await both((page) => expect(page.locator('.vol-directory')).toBeVisible());
               await compare('分配给我的患者');
+              await both((page) =>
+                page
+                  .locator('.vol-directory [data-vol-patient="DOC-0001"] [data-ui=vol-section]')
+                  .click(),
+              );
               await both((page) => page.locator('[data-ui="vol-claim"]').first().click());
               await both((page) => page.locator('[data-ui="vol-transfer"]').first().click());
               await compare('转交工作人员');
               await both((page) => page.keyboard.press('Escape'));
               await both((page) => page.locator('[data-ui="vol-section"][data-val="history"]').click());
+              await both((page) => expect(page).toHaveURL(/#volunteer-calls\/history$/));
               await compare('随访记录');
             }
             if (route === 'my-info') {

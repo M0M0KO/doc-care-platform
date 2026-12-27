@@ -20,8 +20,7 @@ export function monthEntries(data, tasks, month, now = workTime()) {
 
 export function createCalendar(ui, scoped, scope = () => 'team') {
   const { h, t, action, btn, tag, handlers } = ui;
-  let selected = workTime().slice(0, 10),
-    expanded = false;
+  let selected = workTime().slice(0, 10);
   ui.selectCalendarDay = (date) => {
     selected = date;
   };
@@ -132,13 +131,6 @@ export function createCalendar(ui, scoped, scope = () => 'team') {
     const form = document.getElementById('schedule-form');
     if (form) form.dataset.day = selected;
   };
-  document.addEventListener(
-    'toggle',
-    (e) => {
-      if (e.target.id === 'call-calendar' && e.target.isConnected) expanded = e.target.open;
-    },
-    true,
-  );
   return (tasks) =>
-    `<details class="v-box" id="call-calendar" ${expanded ? 'open' : ''}><summary>${ui.icon('calendar', 21)}${t('随访日历', 'Follow-up calendar')}</summary><div id="call-month">${content(tasks)}</div></details>`;
+    `<section class="v-box" id="call-calendar"><h2>${t('随访日历', 'Follow-up calendar')}</h2><div id="call-month">${content(tasks)}</div></section>`;
 }

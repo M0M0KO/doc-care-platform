@@ -1,6 +1,6 @@
 import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
-import { currentRoute } from '../../core/navigation.js';
+import { currentPanel, currentRoute } from '../../core/navigation.js';
 import { state } from '../../data/store.js';
 import { workTime, scheduledTime, eligible } from '../staff/schedule.js';
 import {
@@ -83,8 +83,8 @@ export function registerWearable(ui) {
       visits(p).at(-1);
     if (!visit) return;
     Object.assign(state.staffWorkspace, { patientId: p.id, visitId: visit.id, tab: 'overview' });
-    ui.selectMonitor();
     owner = '';
+    if (currentPanel() !== 'monitor') return ui.show('work-watch/monitor');
     redraw(true);
   }
   handlers['wearable-view'] = (value) => {

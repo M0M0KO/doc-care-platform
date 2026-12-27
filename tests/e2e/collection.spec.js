@@ -10,7 +10,7 @@ const save = (page) => page.locator('button[form="collection-editor"]').click();
 
 test('多模态资料按访视隔离，补采进入工作人员待办，关闭留痕', async ({ page }) => {
   await login(page, 'staff');
-  await navigate(page, 'work-records');
+  await navigate(page, 'work-records/collection');
   await open(page);
   await expect(page.locator('[data-collection-row="CRS-R"]')).toContainText('5 份评估');
   await expect(page.locator('[data-collection-row="eeg"]')).toContainText('09:10');
@@ -68,7 +68,7 @@ test('多模态资料按访视隔离，补采进入工作人员待办，关闭�
 test('手机采集筛选与管理员只读预览', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, '900001');
-  await navigate(page, 'work-records');
+  await navigate(page, 'work-records/collection');
   await open(page);
   await page.locator('[data-ui=collection-filter][data-val=present]').click();
   await expect(page.locator('[data-collection-row=asl]')).not.toBeVisible();

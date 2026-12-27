@@ -117,11 +117,10 @@ test('家属主动提交观察，可见处理结果和公开回复，内部记�
   await review.locator('[name=reply]').fill('您描述的情况已记录，谢谢补充。');
   await submit(page, 'behavior-review');
   await switchAccount(page, 'family');
-  await navigate(page, 'care-note');
-  await page.locator('[data-ui=note-history]').click();
-  const entry = page.locator('#dialog .daily-history').filter({ hasText: text });
+  await navigate(page, 'care-note/notes');
+  const entry = page.locator('#family-notes .daily-history').filter({ hasText: text });
   await expect(entry.locator('[data-review-progress]')).toContainText('已核实反馈');
   await expect(entry).toContainText('您描述的情况已记录，谢谢补充。');
-  await expect(page.locator('#dialog')).not.toContainText('仅供团队复核的内部记录');
+  await expect(page.locator('#family-notes')).not.toContainText('仅供团队复核的内部记录');
   await expect(page.locator('[data-ui=behavior-process]')).toHaveCount(0);
 });

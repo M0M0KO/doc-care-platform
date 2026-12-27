@@ -118,15 +118,6 @@
   height: 10px;
   margin-top: auto;
 }
-.v-mode .work-stats summary {
-  cursor: pointer;
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: #105f52;
-}
-.v-mode .work-stats[open] summary {
-  margin-bottom: 16px;
-}
 .v-mode .coord-table {
   overflow-x: auto;
   max-width: 100%;
@@ -256,8 +247,7 @@
   min-width: 0;
 }
 .v-mode .family-today .v-box > .v-btn,
-.v-mode .family-callback > .v-btn,
-.v-mode [data-ui='family-history'] {
+.v-mode .family-callback > .v-btn {
   justify-self: start;
   align-self: flex-start;
 }
@@ -398,7 +388,7 @@
     text-align: center;
     font-size: 0.94rem;
   }
-  .v-mode .vol-nav button .v-icon {
+  .v-mode .vol-nav button .v-art {
     display: none;
   }
   .v-mode .family-events li {

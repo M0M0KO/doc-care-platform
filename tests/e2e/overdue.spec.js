@@ -67,6 +67,9 @@ test('今日待办可查看超时原因，交接确认后只保留求助提醒�
   await expect(task(page, 'CHECK-CLOCK')).toContainText('审核超时');
   await navigate(page, 'work-calls');
   await page.locator('#call-when').selectOption('late');
+  await expect(task(page, 'CHECK-CLOCK')).toHaveCount(0);
+  await page.locator('.rail-child[data-val=reviews]').click();
+  await act(page, 'filter', 'late').click();
   await act(page, 'read-volunteer', 'CHECK-CLOCK').click();
   await expect(page.locator('#call-check')).toContainText('审核超时');
   await page.locator('#call-check [name="decision"]').selectOption('approved');

@@ -6,7 +6,7 @@ import { assessmentWhen } from '../assessments/visits.js';
 import { createCalendar } from './calendar.js';
 import { createTeam } from './team.js';
 import { dueBucket, taskTiming, workTime, scheduledTime } from './schedule.js';
-import { currentRoute } from '../../core/navigation.js';
+import { currentPanel, currentRoute } from '../../core/navigation.js';
 import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { companionNow } from '../../core/records.js';
@@ -344,12 +344,12 @@ export function registerQueues(ui) {
     'work-history': ['calendar', '还没有已处理记录', 'No completed tasks yet'],
   };
   const views = new Map();
-  function view(route) {
-    if (!views.has(route)) {
-      // Only the view choice survives refresh. Patient identity stays in the authorized workspace.
-      const monitor = route === 'work-watch' && currentRoute() === route && history.state?.watchMonitor;
-      views.set(route, {
-        filter: monitor ? 'monitor' : 'all',
+  function view(route, panel = currentRoute() === route ? currentPanel() : '') {
+    // Searches and owner filters stay with their list. The calendar uses the calls list scope.
+    const key = ['devices', 'reviews'].includes(panel) ? route + '/' + panel : route;
+    if (!views.has(key)) {
+      views.set(key, {
+        filter: 'all',
         scope: 'team',
         when: 'all',
         query: '',
@@ -357,7 +357,7 @@ export function registerQueues(ui) {
         size: 10,
       });
     }
-    return views.get(route);
+    return views.get(key);
   }
 
   // A future call can already have a handover that needs attention.
@@ -373,6 +373,9 @@ export function registerQueues(ui) {
   // 同一条手表电话任务可以从待办、电话随访或手表监测处理，始终使用原任务 ID。
   function queue(route) {
     if (route === 'work-history') return { rows: historyRows(), bar: '' };
+    if (route === 'work-watch' && currentPanel() === 'devices')
+      return { rows: activeDevices(state), bar: '' };
+    const reviews = currentPanel() === 'reviews';
     const now = workTime();
     const alerts = new Set(state.careAlerts.map((a) => a.id));
     const upcoming = [];
@@ -380,7 +383,8 @@ export function registerQueues(ui) {
     const tasks = staffTasks().filter((task) => {
       const clock = taskDeadline(task, state, now);
       clocks.set(task.id, clock);
-      if (route === 'work-calls') return task.category === 'contact' || !!task.callId;
+      if (route === 'work-calls')
+        return reviews ? !!task.callId : task.category === 'contact' && !task.callId;
       if (route === 'work-requests') return task.category === 'service';
       if (route === 'work-watch') return alerts.has(task.id) || task.careKind === 'band';
       if (dueToday(clock, now)) return true;
@@ -401,8 +405,7 @@ export function registerQueues(ui) {
     return { ...team(tasks, route, upcoming), clocks };
   }
   function bucket(route, task) {
-    if (route === 'work-calls')
-      return task.callId ? 'checks' : task.id.startsWith('FOLLOW-') ? 'regular' : 'watch';
+    if (route === 'work-calls') return task.id.startsWith('FOLLOW-') ? 'regular' : 'watch';
     if (route === 'work-requests') {
       const request = state.serviceRequests.find((r) => r.id === task.id);
       return request?.needsReply ||
@@ -414,6 +417,7 @@ export function registerQueues(ui) {
   }
 
   function filters(route, tasks, filter, nLate) {
+    if (route === 'work-watch') return '';
     const count = (key) => tasks.filter((task) => bucket(route, task) === key).length;
     if (route === 'work-today' || route === 'work-history')
       return `<section class="v-tiles v-filters" aria-label="${t('按工作筛选', 'Filter tasks')}">
@@ -430,24 +434,22 @@ export function registerQueues(ui) {
           )
           .join('')}</section>`;
     const tabs = {
-      'work-calls': [
-        ['all', '全部电话', 'All calls', tasks.length],
-        ['regular', '常规随访', 'Routine calls', count('regular')],
-        ['watch', '手表核实', 'Watch checks', count('watch')],
-        ['checks', '志愿者审核', 'Call reviews', count('checks')],
-      ],
+      'work-calls':
+        currentPanel() === 'reviews'
+          ? [
+              ['all', '全部待审核', 'All pending reviews', tasks.length],
+              ['late', '已逾期', 'Overdue', nLate],
+            ]
+          : [
+              ['all', '全部电话', 'All calls', tasks.length],
+              ['regular', '常规随访', 'Routine calls', count('regular')],
+              ['watch', '手表核实', 'Watch checks', count('watch')],
+            ],
       'work-requests': [
         ['all', '全部求助', 'All open', tasks.length],
         ['pending', '待处理', 'Pending', count('pending')],
         ['progress', '跟进中', 'In progress', count('progress')],
         ['late', '已逾期', 'Overdue', nLate],
-      ],
-      'work-watch': [
-        ['all', '待核实提醒', 'Open alerts', tasks.length],
-        ['devices', '全部手表', 'All watches', activeDevices(state).length],
-        ...(state.patients.some((p) => !p.archivedAt || ui.admin())
-          ? [['monitor', '连续监测', 'Monitoring']]
-          : []),
       ],
     };
     return `<div class="v-row queue-tabs" role="group" aria-label="${t('筛选列表', 'Filter list')}">
@@ -467,14 +469,15 @@ export function registerQueues(ui) {
     const stateView = view(route);
     const { query, filter, size } = stateView;
     const q = query.trim().toLowerCase();
-    const devices = route === 'work-watch' && filter === 'devices';
+    const devices = route === 'work-watch' && currentPanel() === 'devices';
+    const reviews = route === 'work-calls' && currentPanel() === 'reviews';
     const completed = route === 'work-history';
-    const rows = devices ? activeDevices(state) : (tasks ?? queue(route).rows);
+    const rows = tasks ?? queue(route).rows;
     const matches = rows.filter((task) => {
       if (isLateFilter(filter)) {
         if (!matchesLate(taskDeadline(task, state), filter)) return false;
       } else if (!devices && filter !== 'all' && bucket(route, task) !== filter) return false;
-      if (route === 'work-calls' && filter !== 'checks' && stateView.when !== 'all') {
+      if (route === 'work-calls' && !reviews && stateView.when !== 'all') {
         const timing = taskTiming(task, state);
         if (
           stateView.when === 'late'
@@ -519,6 +522,8 @@ export function registerQueues(ui) {
         );
       } else if (devices) {
         html = empty('watch', t('尚未关联手表', 'No watches linked'));
+      } else if (reviews) {
+        html = empty('check', t('暂无待审核的志愿者随访', 'No volunteer calls awaiting review'));
       } else {
         html = empty(
           art,
@@ -528,9 +533,6 @@ export function registerQueues(ui) {
                 '随访、资料核对和家属求助完成后，可以在这里查看处理结果。',
                 'Completed calls, reviews and requests appear here.',
               )
-            : '',
-          route === 'work-watch'
-            ? btn('watch', t('查看全部手表', 'View all watches'), action('filter', 'devices'))
             : '',
         );
       }
@@ -601,16 +603,20 @@ export function registerQueues(ui) {
   );
   function renderQueue(route) {
     lastMinute = workTime();
-    if (route === 'work-watch') {
-      const options = view(route);
-      if (options.filter === 'monitor' && !state.patients.some((p) => !p.archivedAt || ui.admin()))
-        options.filter = 'all';
-      const watchMonitor = options.filter === 'monitor';
-      if (Boolean(history.state?.watchMonitor) !== watchMonitor)
-        history.replaceState({ ...history.state, watchMonitor }, '');
+    const panel = currentPanel();
+    if (panel === 'stats') return intro(route, pages[route][0]) + ui.statsBlock();
+    if (panel === 'monitor') {
+      const available = state.patients.some((p) => !p.archivedAt || ui.admin());
+      return (
+        intro(route, pages[route][0]) +
+        (available
+          ? ui.wearablePanel(ui.ctx())
+          : empty('watch', t('暂无在管患者', 'No active patients')))
+      );
     }
     const { filter, query, size } = view(route);
     const { rows: tasks, bar, clocks } = queue(route);
+    if (panel === 'calendar') return intro(route, pages[route][0]) + bar + calendar(tasks);
     const statuses = clocks ? tasks.map((r) => clocks.get(r.id)) : [];
     const nLate = statuses.filter((s) => s.overdue).length;
     const priority = tasks.filter(
@@ -626,15 +632,18 @@ export function registerQueues(ui) {
         : intro(
             route,
             pages[route][0],
-            route === 'work-calls'
+            panel === 'calls'
               ? btn('plus', t('安排随访', 'Schedule call'), action('schedule'), 'solid')
-              : route === 'work-watch' && activeDevices(state).length
+              : panel === 'watch' && activeDevices(state).length
                 ? btn('edit', t('记录佩戴', 'Log wear'), action('simulate'), 'soft')
                 : '',
           );
     const tabs = filters(route, tasks, filter, nLate);
-    if (route === 'work-watch' && filter === 'monitor')
-      return heading + tabs + ui.wearablePanel(ui.ctx());
+    const title = {
+      reviews: t('志愿者审核', 'Volunteer reviews'),
+      devices: t('全部手表', 'All watches'),
+      watch: t('待核实提醒', 'Open alerts'),
+    }[panel];
     const { html, count } = results(route, tasks);
     const clear =
       route === 'work-today' || route === 'work-history'
@@ -646,11 +655,11 @@ export function registerQueues(ui) {
           )
         : '';
     const placeholder =
-      route === 'work-watch' && filter === 'devices'
+      panel === 'devices'
         ? t('搜患者姓名、编号或手表编号', 'Search by name, ID or watch')
         : t('搜姓名、编号、任务或负责人', 'Search name, ID, task or staff');
     const timeFilter =
-      route === 'work-calls' && filter !== 'checks'
+      panel === 'calls'
         ? `<label class="queue-size">${t('时间', 'Due')}<select id="call-when">${[
             ['all', '全部时间', 'Any time'],
             ['late', '已逾期', 'Overdue'],
@@ -671,8 +680,9 @@ export function registerQueues(ui) {
             filter === 'late' ? 'solid' : 'wait-button',
           )
         : '';
-    return `${heading}${ui.staffCoordination(route)}${bar}${route === 'work-calls' ? calendar(tasks) : ''}${tabs}
+    return `${heading}${ui.staffCoordination(route)}${bar}${tabs}
       <section class="v-box v-stack">
+        ${title ? `<h2>${title}</h2>` : ''}
         <div class="v-between v-tools">
           ${clear}${overdue}${timeFilter}<span role="status" id="v-count">${count}</span>
           <label class="queue-size">${t('每页', 'Per page')}<select id="task-size">${[5, 10, 20].map((n) => opt(n, n, size)).join('')}</select></label>
@@ -684,15 +694,15 @@ export function registerQueues(ui) {
   }
   for (const route of Object.keys(pages)) register(route, () => renderQueue(route));
 
-  ui.openQueue = (route, filter = 'all', scope = view(route).scope) => {
-    if (!ui.signedInStaff() || !Object.hasOwn(pages, route)) return;
-    Object.assign(view(route), { scope, filter, when: 'all', query: '', page: 1 });
-    ui.show(route);
+  handlers['work-overdue'] = () => {
+    if (!ui.signedInStaff()) return;
+    Object.assign(view('work-today'), { filter: 'late', query: '', page: 1 });
+    ui.show('work-today');
   };
-  handlers['work-overdue'] = () => ui.openQueue('work-today', 'late');
-  ui.openReviews = () => ui.openQueue('work-calls', 'checks', 'team');
-  ui.selectMonitor = () => {
-    Object.assign(view('work-watch'), { filter: 'monitor', page: 1, query: '' });
+  ui.openReviews = () => {
+    if (!ui.signedInStaff()) return;
+    Object.assign(view('work-calls', 'reviews'), { scope: 'team', query: '', page: 1, filter: 'all' });
+    ui.show('work-calls/reviews');
   };
   function updateTasks() {
     const el = document.getElementById('v-results');
@@ -703,17 +713,15 @@ export function registerQueues(ui) {
   }
   handlers.filter = (key) => {
     const current = view(currentRoute());
-    if (currentRoute() === 'work-watch' && key !== current.filter) current.query = '';
     current.filter =
       current.filter === key && ['work-today', 'work-history'].includes(currentRoute()) ? 'all' : key;
-    if (key === 'checks') current.when = 'all';
     current.page = 1;
     legacyHooks.render();
   };
   handlers['clear-tasks'] = () => {
     const current = view(currentRoute());
     current.query = '';
-    if (current.filter !== 'devices') current.filter = 'all';
+    current.filter = 'all';
     current.when = 'all';
     current.page = 1;
     legacyHooks.render();

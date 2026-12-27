@@ -1,21 +1,6 @@
 .repeat-plan [hidden] {
   display: none !important;
 }
-#call-calendar summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 750;
-  cursor: pointer;
-}
-#call-calendar summary::after {
-  content: '+';
-  margin-inline-start: auto;
-  font-size: 1.35em;
-}
-#call-calendar[open] summary::after {
-  content: '−';
-}
 .month-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);

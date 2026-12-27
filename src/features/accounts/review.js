@@ -1,6 +1,6 @@
 import { staffSections, staffSection } from '../../config/routes.js';
 import { legacyHooks } from '../../core/hooks.js';
-import { currentRoute } from '../../core/navigation.js';
+import { currentPanel, currentRoute } from '../../core/navigation.js';
 import { state, selection, replaceState } from '../../data/store.js';
 
 // 管理员预览使用独立副本，离开时恢复原记录和上次选择的访视。
@@ -90,6 +90,7 @@ export function createReview(ui, { admin, reviewing, patientExists, patientOptio
       selectForReview(e.target.value);
       if (
         staff() &&
+        !(currentRoute() === 'work-watch' && currentPanel() === 'monitor') &&
         !['work-records', 'work-reports', 'work-integrations', 'work-database'].includes(currentRoute())
       )
         show('work-patient');

@@ -4,7 +4,7 @@ import { transferRecurringOwners } from '../features/staff/recurrence.js';
 import { titles } from '../config/routes.js';
 import { dialog, main } from '../core/dom.js';
 import { legacyHooks } from '../core/hooks.js';
-import { currentRoute, routeFor } from '../core/navigation.js';
+import { currentPanel, currentRoute, routeFor } from '../core/navigation.js';
 import { demoWorkspace, state } from '../data/store.js';
 import { renderWorkspace, saveWorkspace } from '../legacy/index.js';
 import { staffTasks } from '../legacy/staff.js';
@@ -36,10 +36,11 @@ function mountShell(ui, access, navigation, seedRecords) {
     familyId,
     reviewBar,
   } = access;
-  const { managementMenu, top, prepareRail } = navigation;
+  const { managementMenu, volunteerMenu, top, prepareRail, placeSwitcher } = navigation;
   const head = document.createElement('header');
   const wideFamily = window.matchMedia('(min-width: 1100px)');
   let collapsed = false;
+  let pageLabel = '';
   function arrangeRail() {
     const rail = head.querySelector('.family-rail'),
       toggle = head.querySelector('.rail-toggle');
@@ -51,6 +52,16 @@ function mountShell(ui, access, navigation, seedRecords) {
     toggle.querySelector('span').textContent = closed ? t('展开', 'Show') : t('收起', 'Hide');
     rail.classList.toggle('is-closed', closed);
     rail.inert = wideFamily.matches && closed;
+    const visible = wideFamily.matches && !closed;
+    const menuRole = rail.dataset.role;
+    if (menuRole === 'volunteer') {
+      // Move the same three buttons so counters, selection and focus stay in sync.
+      const nav = document.querySelector('.vol-nav');
+      if (visible && nav) rail.querySelector('.rail-body').append(nav);
+      else if (nav && rail.contains(nav)) main.querySelector('.vol-hub > header')?.after(nav);
+    } else if (reviewing() || menuRole !== 'admin') {
+      pageLabel = placeSwitcher(main, visible && menuRole !== 'admin');
+    }
     toggle.setAttribute('aria-expanded', String(!closed));
     toggle.title = closed ? t('展开导航', 'Show menu') : t('收起导航', 'Hide menu');
     toggle.setAttribute('aria-label', toggle.title);
@@ -174,6 +185,10 @@ function mountShell(ui, access, navigation, seedRecords) {
       const oldPage = admin() && oldAdminPages.get(currentRoute());
       history.replaceState(null, '', '#' + (oldPage || start()));
     }
+    // The read-only preview has neither personal statistics nor model access.
+    if (admin() && ['ask', 'stats'].includes(currentPanel())) {
+      history.replaceState(null, '', '#' + currentRoute());
+    }
     if (role && !reviewing()) {
       endReview();
       if (role === 'staff' || role === 'admin') {
@@ -211,11 +226,11 @@ function mountShell(ui, access, navigation, seedRecords) {
     if (role === 'volunteer') {
       endReview();
       if (dialog.open) dialog.close();
-      head.innerHTML = plainHead();
-      placeAccount();
+      head.innerHTML = plainHead() + volunteerMenu();
       main.innerHTML = volunteerView();
-      document.title = t('我的电话随访', 'My follow-up calls');
-      lastRoute = start();
+      placeAccount();
+      document.title = main.querySelector('h1')?.textContent || t('我的电话随访', 'My follow-up calls');
+      lastRoute = location.hash.slice(1);
       return;
     }
     if (!role || (admin() && !reviewing())) {
@@ -243,6 +258,9 @@ function mountShell(ui, access, navigation, seedRecords) {
       if (available.length && !available.some((p) => p.id === selected.patientId)) {
         Object.assign(selected, { patientId: available[0].id, visitId: '', tab: 'overview' });
       }
+      if (currentPanel() === 'ask' && !ui.canAskAboutPatient(selected.patientId)) {
+        history.replaceState(null, '', '#work-reports');
+      }
       if (
         !available.length &&
         ['work-records', 'work-reports', 'work-patient', 'work-database', 'work-integrations'].includes(
@@ -259,13 +277,14 @@ function mountShell(ui, access, navigation, seedRecords) {
 
     const thread = document.querySelector('.v-thread');
     if (thread) thread.scrollTop = thread.scrollHeight;
-    document.title = `${t(...(titles[route] || titles[home()]))} · ${t('意识障碍照护平台', 'Disorders of Consciousness Care Platform')}`;
+    document.title = `${pageLabel || t(...(titles[route] || titles[home()]))} · ${t('意识障碍照护平台', 'Disorders of Consciousness Care Platform')}`;
     document.querySelector('.ux-skip').textContent = t('跳到主要内容', 'Skip to content');
-    if (lastRoute && lastRoute !== route) {
+    const path = location.hash.slice(1);
+    if (lastRoute && lastRoute !== path) {
       if (dialog.open) dialog.close();
       focusMain();
     }
-    lastRoute = route;
+    lastRoute = path;
   };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ui]');

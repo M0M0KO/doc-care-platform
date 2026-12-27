@@ -26,7 +26,7 @@ async function setup(page, account = 'family') {
   data.dailyCareRecords = [{ patientId: 'DOC-0002', date: today, observation: '别人的记录' }];
   await page.evaluate((s) => sessionStorage.setItem('care.demo.records', JSON.stringify(s)), data);
   await page.reload();
-  if (account === '900001') await navigate(page, 'care-home');
+  await navigate(page, 'care-home/checklist');
   await expect(page.locator(list)).toContainText('已完成 0 / 2');
   return page.locator(list);
 }
@@ -58,14 +58,14 @@ test('家属按计划勾选、添加和撤销，保存真实观察后自动完�
   await page.locator('#v-daily [name="detail"]').fill('今天有一次睁眼');
   await page.locator('[form="v-daily"]').click();
   await expect(page.locator('#dialog')).toContainText('今天有一次睁眼');
-  await navigate(page, 'care-home');
+  await navigate(page, 'care-home/checklist');
   await expect(home).toContainText('已完成 1 / 3');
   await expect(home).toContainText('已保存 1 条观察记录');
   await expect(home.locator('[data-val="observe"]')).toHaveCount(0);
-  await home.locator('[data-ui="note-history"]').click();
-  await expect(page.locator('#dialog')).toContainText('今天有一次睁眼');
-  await expect(page.locator('#dialog')).not.toContainText('别人的记录');
-  await page.keyboard.press('Escape');
+  await home.locator('[data-val="care-note/notes"]').click();
+  await expect(page.locator('#family-notes')).toContainText('今天有一次睁眼');
+  await expect(page.locator('#family-notes')).not.toContainText('别人的记录');
+  await page.goBack();
   page.once('dialog', (dialog) => dialog.accept());
   await home.locator('[data-ui="checklist-remove"]').click();
   await expect(home).toContainText('已完成 1 / 2');

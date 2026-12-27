@@ -27,8 +27,7 @@ export function createTeam(ui, view) {
   function team(rows, route, upcoming = []) {
     const current = signedInStaff();
     const filters = view(route);
-    if (!current || route === 'work-history' || ['devices', 'monitor'].includes(filters.filter))
-      return { rows, bar: '' };
+    if (!current || route === 'work-history') return { rows, bar: '' };
     const members = staffMembers();
     const owners = ownersOf(rows, members);
     const list = (scope) => scopeTasks(rows, scope, current, owners);

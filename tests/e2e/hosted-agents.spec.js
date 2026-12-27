@@ -182,8 +182,8 @@ test('管理员切换工作人员后仅提交所选量表摘要，调用元数�
   await page.locator('[data-ui=role-demo]').click();
   await page.locator('#dialog [data-ui=try-role][data-val=staff]').click();
   await expect(page).toHaveURL(/#work-today$/);
-  await navigate(page, 'work-reports');
-  await page.locator('#staff-assistant > summary').click();
+  await navigate(page, 'work-reports/ask');
+  await expect(page.locator('#staff-assistant')).toHaveJSProperty('open', true);
   await page.locator('#staff-task').selectOption('scales');
   await expect(page.locator('#staff-ai-status')).toContainText('demo-base · 剩余 4');
   await expect(page.locator('#staff-evidence > summary')).toContainText('已核对量表');

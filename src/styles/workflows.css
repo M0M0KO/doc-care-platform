@@ -1,21 +1,4 @@
-/* Expanded desktop navigation owns cross-page shortcuts. Keep in-page actions
-   when the rail is collapsed, on touch layouts and in read-only previews. */
 @media (min-width: 1100px) {
-  .v-mode
-    #v-top:has(.family-rail[data-role='staff']:not(.is-closed) #branch-work-calls:not([hidden]))
-    + .app-shell
-    #call-calendar:not([open]),
-  .v-mode
-    #v-top:has(.family-rail[data-role='staff']:not(.is-closed) #branch-work-history:not([hidden]))
-    + .app-shell
-    details.work-stats:not([open]),
-  .v-mode
-    #v-top:has(.family-rail[data-role='staff']:not(.is-closed))
-    + .app-shell
-    #main
-    :is(.rail-alternative, .coord-bar:not(:has([data-ui='review-inbox']))) {
-    display: none;
-  }
   .v-mode #main .v-filters .v-tile {
     min-height: 88px;
     padding: 10px 5%;

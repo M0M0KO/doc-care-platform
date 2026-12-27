@@ -1,4 +1,4 @@
-import { test, expect, login } from './fixtures.js';
+import { test, expect, login, navigate } from './fixtures.js';
 
 const nav = (page) => page.locator('.family-rail nav');
 const main = (page, key) => nav(page).locator(`button.rail-main[data-val="${key}"]`);
@@ -10,10 +10,16 @@ async function expectBranch(page, key) {
   await expect(arrow(page, key)).toHaveAttribute('aria-expanded', 'true');
 }
 
-async function expectPage(page, route, parent = route) {
+async function expectPage(page, route, parent = route.split('/')[0]) {
   await expect(page).toHaveURL(new RegExp('#' + route + '$'));
   await expect(nav(page).locator('.rail-main[aria-current=page]')).toHaveAttribute('data-val', parent);
-  await expectBranch(page, parent);
+  if (['work-patients', 'work-today', 'work-requests'].includes(parent)) {
+    await expect(arrow(page, parent)).toHaveCount(0);
+  } else {
+    await expectBranch(page, parent);
+    await expect(nav(page).locator('.rail-child[aria-current=location]')).toHaveCount(1);
+  }
+  await expect(page.locator('#main .page-switcher')).toHaveCount(0);
 }
 
 test('桌面菜单使用对应页面的插图，常用中文标题和角标在窄桌面上保持单行', async ({ page }) => {
@@ -40,20 +46,14 @@ test('从不同页面直接进入采集、报告工作台、设备和工作统�
     ['work-records', 'collection', '#collection-board'],
     ['work-reports', 'agents', '#agent-workspace'],
     ['work-watch', 'monitor', '#wearable-panel'],
-    ['work-history', 'stats', 'details.work-stats'],
+    ['work-history', 'stats', '#work-stats'],
   ]) {
     await arrow(page, parent).click();
     await child(page, key).click();
-    if (key === 'monitor') {
-      await expect(page).toHaveURL(/#work-watch$/);
-      await expect(main(page, parent)).toHaveAttribute('aria-current', 'page');
-      await expect(page.locator('#main [data-ui=filter][data-val=monitor]')).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-    } else await expectPage(page, parent);
-    await expect(page.locator(target)).toBeInViewport();
-    if (key !== 'monitor') await expect(page.locator(target)).toHaveJSProperty('open', true);
+    await expectPage(page, parent + '/' + key);
+    await expect(child(page, key)).toHaveAttribute('aria-current', 'location');
+    await expect(page.locator(target)).toBeVisible();
+    await expect(page.locator('#v-results')).toHaveCount(0);
   }
 });
 
@@ -63,7 +63,7 @@ test('今日待办仅在列表切换归属，侧栏数量与当前列表一致',
   await expect(nav(page).locator('.rail-main')).toHaveCount(8);
   await main(page, 'work-history').click();
   await expect(main(page, 'work-history')).toHaveAttribute('aria-current', 'page');
-  await arrow(page, 'work-today').click();
+  await expect(arrow(page, 'work-today')).toHaveCount(0);
   await expect(page).toHaveURL(/#work-history$/);
   await main(page, 'work-today').click();
   for (const scope of ['mine', 'unassigned', 'team']) {
@@ -81,25 +81,29 @@ test('随访可直接安排、展开日历或跨页进入志愿者审核', async
   await login(page, 'staff');
   await arrow(page, 'work-calls').click();
   await expectBranch(page, 'work-calls');
-  await child(page, 'schedule').click();
-  await expect(page).toHaveURL(/#work-today$/);
+  await expect(child(page, 'schedule')).toHaveCount(0);
+  await child(page, 'calls').click();
+  await expectPage(page, 'work-calls');
+  await page.locator('#main [data-ui=schedule]').first().click();
   const patient = page.locator('#schedule-form select[name=patient]');
   await expect(patient).toBeVisible();
   await expect(patient).toHaveValue('');
   await page.locator('#dialog .dialog-header button').first().click();
   await child(page, 'calendar').click();
-  await expectPage(page, 'work-calls');
-  await expect(page.locator('#call-calendar')).toHaveJSProperty('open', true);
+  await expectPage(page, 'work-calls/calendar');
+  await expect(page.locator('#v-results')).toHaveCount(0);
   await expect(page.locator('#call-month')).toBeVisible();
   await main(page, 'work-requests').click();
   await expect(main(page, 'work-requests')).toHaveAttribute('aria-current', 'page');
   await arrow(page, 'work-calls').click();
   await child(page, 'reviews').click();
-  await expectPage(page, 'work-calls');
-  await expect(page.locator('#main [data-ui=filter][data-val=checks]')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expectPage(page, 'work-calls/reviews');
+  await expect(page.locator('#call-calendar, #main [data-ui=filter][data-val=checks]')).toHaveCount(0);
+  await expect(page.locator('#v-results')).toBeVisible();
+  await page.reload();
+  await expectPage(page, 'work-calls/reviews');
+  await page.goBack();
+  await expectPage(page, 'work-requests');
 });
 
 test('导入、分析和时间轴沿用所选患者，子页高亮对应的主入口', async ({ page }) => {
@@ -119,8 +123,10 @@ test('导入、分析和时间轴沿用所选患者，子页高亮对应的主�
   await expectPage(page, 'work-integrations', 'work-reports');
   await expect(patient).toHaveValue('DOC-0003');
   await expect(visit).toHaveValue(selectedVisit);
-  await arrow(page, 'work-patients').click();
-  await child(page, 'timeline').click();
+  await expect(arrow(page, 'work-patients')).toHaveCount(0);
+  await main(page, 'work-patients').click();
+  await page.locator('#v-patient-search').fill('DOC-0003');
+  await page.locator('#v-patients [data-ui=timeline-open][data-val="DOC-0003"]').click();
   await expectPage(page, 'work-patient', 'work-patients');
   await expect(page.locator('#main h1')).toContainText('DOC-0003');
   await expect(page.locator('#main [data-ui=case-tab][data-val=timeline]')).toHaveAttribute(
@@ -167,9 +173,13 @@ test('家属切换分支和折叠侧栏时保留当前页面与未保存记录',
 test('家属从首页定位清单与照护历程，并跨页打开知识和消息中心', async ({ page }) => {
   await login(page, 'family');
   await child(page, 'journey').click();
-  await expect(page.locator('#family-history')).toBeInViewport();
+  await expectPage(page, 'care-home/journey');
+  await expect(page.locator('#family-history')).toBeVisible();
+  await expect(page.locator('#care-checklist, #care-summary')).toHaveCount(0);
   await child(page, 'checklist').click();
-  await expect(page.locator('#care-checklist')).toBeInViewport();
+  await expectPage(page, 'care-home/checklist');
+  await expect(page.locator('#care-checklist')).toBeVisible();
+  await expect(page.locator('#family-history, #care-summary')).toHaveCount(0);
   await arrow(page, 'care-assistant').click();
   await child(page, 'learning').click();
   await expectPage(page, 'care-learning', 'care-assistant');
@@ -179,8 +189,8 @@ test('家属从首页定位清单与照护历程，并跨页打开知识和消�
   await expect(page.locator('#family-inbox')).toBeInViewport();
   await arrow(page, 'care-home').click();
   await child(page, 'journey').click();
-  await expectPage(page, 'care-home');
-  await expect(page.locator('#family-history')).toBeInViewport();
+  await expectPage(page, 'care-home/journey');
+  await expect(page.locator('#family-history')).toBeVisible();
 });
 
 test('管理员从首页跨页新建账号、筛选未分配任务并进入只读预览', async ({ page }) => {
@@ -222,4 +232,60 @@ test('管理员从首页跨页新建账号、筛选未分配任务并进入只�
     'true',
   );
   await expect(child(page, 'volunteers')).toHaveCount(0);
+});
+
+test('收起导航或切换屏幕宽度时只保留一套分区入口，并保留当前页面', async ({ page }) => {
+  await login(page, 'staff');
+  await main(page, 'work-calls').click();
+  await child(page, 'calendar').click();
+  await expect(page.locator('#call-calendar')).toBeVisible();
+  await expect(page.locator('#v-results')).toHaveCount(0);
+  const switcher = page.locator('#main .page-switcher');
+  await page.locator('.rail-toggle').click();
+  await expect(switcher.locator('[aria-current=page]')).toHaveAttribute('data-val', 'calendar');
+  await switcher.locator('[data-val=reviews]').click();
+  await expect(page.locator('#v-results')).toBeVisible();
+  await expect(page.locator('#call-calendar, #call-when')).toHaveCount(0);
+  await page.reload();
+  await expectPage(page, 'work-calls/reviews');
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(switcher.locator('[aria-current=page]')).toHaveAttribute('data-val', 'reviews');
+  await switcher.locator('[data-val=calls]').click();
+  await expect(page.locator('#call-when')).toBeVisible();
+  await page.setViewportSize({ width: 1290, height: 800 });
+  await expectPage(page, 'work-calls');
+  await navigate(page, 'work-reports/ask', 'work-reports');
+  await expect(child(page, 'reports')).toHaveAttribute('aria-current', 'location');
+});
+
+test('家属手机清单、历程和概览独立展示，保留唯一的返回概览入口', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await login(page, 'family');
+  const switcher = page.locator('#main .page-switcher');
+  await expect(page.locator('#care-summary')).toBeVisible();
+  await switcher.locator('[data-val=checklist]').click();
+  await expect(page.locator('#care-checklist')).toBeVisible();
+  await expect(page.locator('#care-summary, .family-nav [data-val=care-home]')).toHaveCount(0);
+  await switcher.locator('[data-val=journey]').click();
+  await expect(page).toHaveURL(/#care-home\/journey$/);
+  await expect(page.locator('#care-summary, #care-checklist')).toHaveCount(0);
+  await switcher.locator('[data-val=today]').click();
+  await expect(page.locator('#care-summary')).toBeVisible();
+});
+
+test('管理员只读预览可切换工作分区，个人统计和患者问答不开放', async ({ page }) => {
+  await login(page, '900001');
+  await page.locator('[data-ui=role-demo]').click();
+  await page.locator('#dialog [data-ui=admin-view][data-val=staff]').click();
+  await page.locator('#review-section').selectOption('work-calls');
+  await page.locator('.page-switcher [data-val=calendar]').click();
+  await expect(page.locator('#call-calendar')).toBeVisible();
+  await navigate(page, 'work-history/stats', 'work-history');
+  await expect(page.locator('#work-stats, #main .page-switcher')).toHaveCount(0);
+  await navigate(page, 'work-reports/ask', 'work-reports');
+  await expect(page.locator('#staff-task, .page-switcher [data-val=ask]')).toHaveCount(0);
+  await navigate(page, 'work-watch/monitor');
+  await page.locator('#admin-patient').selectOption('DOC-0002');
+  await expect(page.locator('#admin-patient')).toHaveValue('DOC-0002');
+  await expect(page).toHaveURL(/#work-watch\/monitor$/);
 });

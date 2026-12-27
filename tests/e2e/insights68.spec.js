@@ -33,7 +33,7 @@ test('工作人员复核、分开分享、家属完成清单后进入变化待�
   await navigate(page, 'care-help');
   await expect(page.locator('#family-inbox')).toContainText('请记录本次照护情况');
   await expect(page.locator('#main')).not.toContainText('只供团队核对');
-  await navigate(page, 'care-home');
+  await navigate(page, 'care-home/checklist');
   await page.locator('#care-checklist [data-ui="checklist-toggle"]').first().click();
   await switchRole('staff');
   const task = page.locator('[data-task-id^="CHANGES-"]');

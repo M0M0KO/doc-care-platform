@@ -1,12 +1,28 @@
 import { titles } from '../config/routes.js';
-import { currentRoute } from '../core/navigation.js';
+import { currentPanel, currentRoute } from '../core/navigation.js';
 import { icon } from '../ui/illustrations.js';
 
 function createVoice({ t, h, modal, hint, btn, go, home }) {
   const guides = {
     'care-home': [
-      '点本子，记变化。点手机，传资料。点放大镜，看报告。点手表，看佩戴。点对话框，问助手。点电话，联系工作人员。',
-      'Tap the notebook for a note. The phone camera adds records. The chart opens your report. The watch shows wear time. The chat icon opens the assistant. The phone is for help.',
+      '这里可以查看今天的安排和新回复。点今日清单，逐项记录完成情况。点照护历程，回顾之前的变化。',
+      'Check today’s plans and new replies. Open Daily checklist to mark tasks done, or Care history to review earlier changes.',
+    ],
+    'care-home/checklist': [
+      '对照今天的安排，完成一项就勾选一项。也可以查看以往的清单。',
+      'Mark each item when it is done. You can also review earlier checklists.',
+    ],
+    'care-home/journey': [
+      '这里汇总之前的照护和评估记录。按时间查看最近有哪些变化。',
+      'Review care and assessment records over time to see what has changed.',
+    ],
+    'care-note/notes': [
+      '在这里查看之前记下的体温和观察。要记下新的变化，请选择日常记录。',
+      'Review previous temperatures and observations. Select New note to record a change.',
+    ],
+    'my-report/prepare': [
+      '复诊前，查看最近的记录和需要补充的资料，记下想问工作人员的问题。',
+      'Before a visit, review recent records, missing information and questions for staff.',
     ],
     'my-info': [
       '有评估表可以直接录入评分。拿不准是哪份资料，点问助手。选照片或文件，可以记下文件名和日期。点写文字，填入检查结论，复诊或随访时就能在一份报告里查看。',
@@ -29,8 +45,16 @@ function createVoice({ t, h, modal, hint, btn, go, home }) {
       'Check the watch readings. If there is a reminder, tap it to explain what happened.',
     ],
     'care-help': [
-      '请留下您的问题，工作人员收到后会按顺序给您打电话。紧急情况请立即联系医护人员或当地急救服务。',
-      'Staff call back in order for non-urgent requests. In an emergency, contact medical staff or local emergency services immediately.',
+      '这里可以查看求助进度和回复。要提出新问题，请点提交求助。紧急情况请立即联系医护人员或当地急救服务。',
+      'Check progress and replies here. Select Ask for help for a new question. In an emergency, contact medical staff or local emergency services immediately.',
+    ],
+    'care-help/request': [
+      '请选择需要的帮助，填写问题后提交。可以在消息与回复中查看进度。紧急情况请立即联系医护人员或当地急救服务。',
+      'Select the help you need and submit a question. Track it in Messages. In an emergency, contact medical staff or local emergency services immediately.',
+    ],
+    'care-watch/monitor': [
+      '选择日期，查看手表的连续记录和没有读数的时段。',
+      'Choose a date to review watch readings and gaps.',
     ],
     'care-learning': [
       '点你想了解的图片。可以查看照护计划，或请工作人员解答。',
@@ -45,8 +69,40 @@ function createVoice({ t, h, modal, hint, btn, go, home }) {
       'Open a request to update its status and reply to the family. Completed requests appear in work history.',
     ],
     'work-watch': [
-      '先处理待核实的手表提醒。选择已关联的手表，可以记录佩戴情况。',
-      'Check open alerts first. Select a watch to record wear and readings.',
+      '请核实未处理的提醒。要查看或管理设备，请选择全部手表。',
+      'Review the open alerts. To manage devices, choose All watches.',
+    ],
+    'work-watch/devices': [
+      '选择手表，查看设备和佩戴情况。',
+      'Select a watch to check the device and wear status.',
+    ],
+    'work-watch/monitor': [
+      '选择患者和日期，查看连续记录和缺测时段。',
+      'Choose a patient and date to review readings and gaps.',
+    ],
+    'work-history/stats': [
+      '选择统计期间，查看完成情况和随访覆盖率。',
+      'Choose a period to review completion and follow-up coverage.',
+    ],
+    'work-calls/calendar': [
+      '选择日期，查看当天安排的电话随访。',
+      'Choose a day to review scheduled calls.',
+    ],
+    'work-calls/reviews': [
+      '核对志愿者提交的随访记录。需要补充时，请说明原因。',
+      'Review volunteer call notes. Explain any missing details when returning a note.',
+    ],
+    'work-records/collection': [
+      '先核对患者和访视，再查看各项资料的采集和质控情况。',
+      'Check the patient and visit, then review collection and quality checks.',
+    ],
+    'work-reports/ask': [
+      '先核对患者和发送给模型的摘要，再输入问题。',
+      'Check the patient and the summary to be sent before asking a question.',
+    ],
+    'work-reports/agents': [
+      '按访视查看各项报告草稿和已核对的资料。',
+      'Review draft reports and checked records for the visit.',
     ],
     'work-records': [
       '选择患者和资料日期，补充检查资料、录入量表或导入已有资料。',
@@ -97,10 +153,11 @@ function createVoice({ t, h, modal, hint, btn, go, home }) {
       return;
     }
     const sentence = t(
-      ...(guides[currentRoute()] || [
-        `${t(...(titles[currentRoute()] || ['首页', 'Home']))}。点图选择，点首页返回。`,
-        'Choose a picture to begin. Use the top menu to go back.',
-      ]),
+      ...(guides[currentRoute() + '/' + currentPanel()] ||
+        guides[currentRoute()] || [
+          `${t(...(titles[currentRoute()] || ['首页', 'Home']))}。点图选择，点首页返回。`,
+          'Choose a picture to begin. Use the top menu to go back.',
+        ]),
     );
     const fallback = () => {
       stopVoice();

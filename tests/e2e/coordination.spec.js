@@ -93,9 +93,9 @@ test('随访分工、退回补充和审核保留通话原件，专业问题单�
 });
 test('家属预约和改约经工作人员确认，追问保留办结记录和家属可见历史', async ({ page }) => {
   await login(page, 'family');
-  await action(page, 'family-prepare').click();
-  await expect(page.locator('#dialog')).toContainText('下次复诊');
-  await page.locator('.dialog-header button').first().click();
+  await navigate(page, 'my-report/prepare');
+  await expect(page.locator('#family-prepare')).toContainText('下次复诊');
+  await navigate(page, 'care-home');
   await page.locator('.family-callback [data-ui="help-topic"]').click();
   const first = '2026-12-28T13:00',
     second = '2026-12-29T09:30';
@@ -124,6 +124,7 @@ test('家属预约和改约经工作人员确认，追问保留办结记录和�
   expect((await demoState(page)).patients[0].followUp.at).toBe(second);
   await change(page, 'family');
   await expect(page.locator('.family-callback')).toContainText('2026-12-29 09:30');
+  await navigate(page, 'care-home/journey');
   await action(page, 'journey-group', 'messages').click();
   await expect(page.locator('#family-history')).toContainText('改约已确认');
   await navigate(page, 'care-help');
@@ -145,7 +146,7 @@ test('家属预约和改约经工作人员确认，追问保留办结记录和�
 });
 test('交接需接班人确认，管理员可按组分配、查询记录并调整任务', async ({ page }) => {
   await login(page, 'staff');
-  await page.locator('.rail-child[data-val=transfer]').click();
+  await page.locator('#main [data-ui=team-hand]').click();
   const tasks = control(page, 'team-transfer', 'tasks');
   const ids = await tasks.evaluateAll((inputs) => inputs.map((el) => el.value));
   expect(ids.length).toBeGreaterThan(1);
@@ -194,7 +195,7 @@ test('交接需接班人确认，管理员可按组分配、查询记录并调�
   await expect(action(page, 'stats-period', '7')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#work-stats')).toContainText('2026-12-20');
   await change(page, 'family');
-  await navigate(page, 'care-help');
+  await navigate(page, 'care-help/request');
   await control(page, 'v-help', 'details').fill('分组后的求助');
   await submit(page, 'v-help');
   await page.locator('.dialog-header button').first().click();
@@ -322,6 +323,7 @@ test('未接通审核与内部重试独立，家属仍可申请回拨且不显�
   const latest = await demoState(page);
   expect(latest.handledTasks.map((t) => t.id)).toEqual([id]);
   expect(latest.patients[0].followUp.at).toBe('2026-12-29T10:00');
+  await page.locator('#branch-work-calls .rail-child[data-val=calls]').click();
   await action(page, 'filter', 'regular').click();
   await expect(page.locator('[data-task-id="' + callId + '"]')).toContainText('2026-12-29 10:00');
   await change(page, 'family');

@@ -3,11 +3,13 @@ import { currentRoute } from '../core/navigation.js';
 import { headerTools } from '../ui/header-tools.js';
 import { icon, logo } from '../ui/illustrations.js';
 import { createSidebar } from '../ui/sidebar.js';
-import { installAdminPanels } from '../features/navigation/shortcuts.js';
+import { installAdminPanels, installPageSwitcher } from '../features/navigation/shortcuts.js';
 
 function createNavigation(ui, { reviewing, accountBar }) {
   const { t, h, staff, home, action, btn, go } = ui;
   const { railFrame, prepareRail } = createSidebar(ui);
+  const placeSwitcher = installPageSwitcher(ui);
+  const volunteerMenu = () => railFrame('volunteer', [], '');
   installAdminPanels(ui);
   const familyActions = [
     ['care-note', 'note', 'butter'],
@@ -71,6 +73,6 @@ function createNavigation(ui, { reviewing, accountBar }) {
     </div></div>
     ${isStaff ? staffNav(selected) : familyNav(selected)}`;
   }
-  return { familyActions, managementMenu, top, prepareRail };
+  return { familyActions, managementMenu, volunteerMenu, top, prepareRail, placeSwitcher };
 }
 export { createNavigation };

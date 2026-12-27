@@ -45,7 +45,7 @@ test('选中模拟家属后可只读或切换角色，停用账号不会进入�
   await page.locator('#demo-actions [data-ui=try-role]').click();
   await expect(page).toHaveURL(/#care-home$/);
   await expect(page.locator('.v-review')).toHaveCount(0);
-  await expect(page.locator('#care-checklist')).toBeVisible();
+  await expect(page.locator('#care-summary')).toBeVisible();
   await page.locator('.family-profile summary').click();
   await page.locator('[data-ui=back-admin]').click();
   await expect(launcher(page)).toBeVisible();

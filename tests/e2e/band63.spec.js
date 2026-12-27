@@ -6,8 +6,7 @@ const fit = (page) => page.evaluate(() => document.documentElement.scrollWidth <
 async function open(page) {
   await page.clock.setFixedTime(new Date('2026-12-26T12:00:00Z'));
   await login(page, 'staff');
-  await navigate(page, 'work-watch');
-  await page.locator('[data-ui=filter][data-val=monitor]').click();
+  await navigate(page, 'work-watch/monitor');
   const panel = page.locator('#wearable-panel');
   await expect(panel).toHaveAttribute('data-patient', 'DOC-0001');
   return panel;
@@ -50,8 +49,7 @@ test('手环核实按需创建，补传与办结分离，随访带入时段，�
   await page.locator('#band-check [name=result]').fill('内部结论 819 已补传');
   await submit(page, 'band-check');
   await expect(task).toHaveCount(0);
-  await navigate(page, 'work-watch');
-  await page.locator('[data-ui=filter][data-val=monitor]').click();
+  await navigate(page, 'work-watch/monitor');
   await expect(trigger).toHaveCount(0);
   await expect(panel.locator('.wb-gaps')).toContainText('内部结论 819');
   data = await demoState(page);
@@ -61,7 +59,7 @@ test('手环核实按需创建，补传与办结分离，随访带入时段，�
   await action(page, 'logout').click();
   await expect(page.locator('#account-login')).toBeVisible();
   await login(page, 'family');
-  await navigate(page, 'care-watch');
+  await navigate(page, 'care-watch/monitor');
   await expect(panel.locator('.wb-gaps')).toContainText('已核实');
   await expect(panel).not.toContainText('内部结论');
   await expect(panel).not.toContainText('内部原因');

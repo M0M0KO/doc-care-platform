@@ -50,7 +50,7 @@ export function familyEvents(data, id, ui) {
 }
 
 export function registerJourney(ui) {
-  const { t, h, btn, go, action, handlers, modal, icon, tag } = ui;
+  const { t, h, btn, go, action, handlers, icon, tag } = ui;
   const filters = [
     ['all', '全部', 'All'],
     ['care', '日常照护', 'Care'],
@@ -64,8 +64,6 @@ export function registerJourney(ui) {
     c.assessments
       .filter((a) => a.reviewed && assessmentTotal(a) !== null)
       .sort((a, b) => a.date.localeCompare(b.date));
-  ui.noPlans = () =>
-    `<section class="v-box v-stack"><h2>${icon('calendar')}${t('今日照护计划', 'Today’s care plan')}</h2><p class="v-muted">${t('今天还没有登记个人计划。', 'No personal plan recorded for today.')}</p>${btn('edit', t('记录今天的观察', 'Add today’s note'), go('care-note'), 'soft')}</section>`;
   const missing = (c) => {
     const board = getCollection(state, c.patient.id, c.visit.id);
     return ['clinical', 'eeg', 'mri', 'pet']
@@ -92,14 +90,10 @@ export function registerJourney(ui) {
          ${btn('plus', t('补资料', 'Add records'), go('my-info'), 'soft')}</div>`
       : '';
     const stale = c.report && !c.matchingReport;
-    const report = btn(
-      'file',
-      stale ? t('查看并更新报告', 'Review and update') : t('看报告', 'View report'),
-      go('my-report'),
-      'soft',
-    );
-    return `<section class="v-box v-stack family-recent"><div class="v-between"><h2>${icon('file')}${t('近期变化', 'Recent changes')}</h2>
-      <div class="v-row">${report}${btn('calendar', t('复诊准备', 'Prepare for a visit'), action('family-prepare'), 'plain')}${btn('time', t('查看照护历程', 'See care history'), action('family-history'), 'plain')}</div></div>
+    const report = stale
+      ? btn('file', t('查看并更新报告', 'Review and update'), go('my-report'), 'soft')
+      : '';
+    return `<section class="v-box v-stack family-recent"><div class="v-between"><h2>${icon('file')}${t('近期变化', 'Recent changes')}</h2>${report}</div>
       ${missingRecords}
       ${trends || `<p class="v-muted">${t('还没有可比较的已核对评分。', 'No reviewed scores to compare yet.')}</p>`}
     </section>`;
@@ -109,17 +103,14 @@ export function registerJourney(ui) {
     (ui.admin() || (ui.role() === 'family' && ui.familyId() === state.portal.patientId))
       ? familyContext()
       : null;
-  handlers['family-prepare'] = () => {
-    const c = context();
-    if (!c) return;
+  ui.familyPrepare = (c) => {
     const gaps = missing(c);
-    modal(
-      t('复诊准备', 'Prepare for a visit'),
-      `<div class="v-stack"><h3>${t('可以带上哪些资料？', 'What can I bring?')}</h3>
+    return `<section class="v-box v-stack" id="family-prepare"><h2>${icon('calendar')}${t('复诊准备', 'Prepare for a visit')}</h2>
+    <h3>${t('可以带上哪些资料？', 'What can I bring?')}</h3>
    <p>${t('带上近期照护记录、已有的检查和评估报告，记下想问的问题。', 'Bring recent care notes, test and assessment reports, and a list of questions.')}</p>
-   ${gaps.length ? `<p>${t('如有以下资料，可在「传资料」中补充', 'If available, you can upload')} · ${h(gaps.join('、'))}</p>` : ''}
-   ${ui.familyGuide({ sources: c.sources, assessmentSnapshot: checked(c) })}</div>`,
-    );
+   ${gaps.length ? `<p>${t('如有以下资料，可在「传资料」中补充', 'If available, you can upload')} · ${h(gaps.join(t('、', ', ')))}</p>` : ''}
+   ${gaps.length ? btn('plus', t('补资料', 'Add records'), go('my-info'), 'soft') : ''}
+   ${ui.visitQuestions({ sources: c.sources, assessmentSnapshot: checked(c) })}</section>`;
   };
   ui.familyJourney = (c) => {
     if (owner !== c.patient.id) {
@@ -130,7 +121,7 @@ export function registerJourney(ui) {
     const items = familyEvents(state, owner, ui).filter(
       (x) => filter === 'all' || x.category === filter,
     );
-    return `<section class="v-box v-stack" id="family-history" tabindex="-1"><div class="v-between"><h2>${icon('time')}${t('照护历程', 'Care history')}</h2>${tag(t('共 ' + items.length + ' 条', items.length + ' entries'))}</div>
+    return `<section class="v-box v-stack" id="family-history" tabindex="-1"><div class="v-between"><h2>${icon('time')}${t('照护记录', 'Care entries')}</h2>${tag(t('共 ' + items.length + ' 条', items.length + ' entries'))}</div>
     <div class="v-row">${filters.map(([key, cn, en]) => btn('', t(cn, en), action('journey-group', key) + ` aria-pressed="${key === filter}"`, key === filter ? 'solid' : 'soft')).join('')}</div>
     <ol class="family-events">${items
       .slice(0, limit)
@@ -141,9 +132,6 @@ export function registerJourney(ui) {
       .join('')}</ol>
     ${!items.length ? `<p>${t('还没有这类记录。', 'No entries here yet.')}</p>` : items.length > limit ? btn('', t('查看更多', 'Show more'), action('journey-group', 'more'), 'soft') : ''}
    </section>`;
-  };
-  handlers['family-history'] = () => {
-    document.getElementById('family-history')?.focus();
   };
   // A shared update can predate the five visible rows or the selected filter.
   ui.historyEntry = (key) => {
@@ -169,6 +157,6 @@ export function registerJourney(ui) {
       limit = 5;
     } else return;
     legacyHooks.render();
-    handlers['family-history']();
+    document.getElementById('family-history')?.focus();
   };
 }

@@ -16,7 +16,6 @@ function registerShared(ui) {
     icon,
     action,
     btn,
-    tag,
     opt,
     field,
     input,
@@ -244,19 +243,6 @@ function registerShared(ui) {
     legacyHooks.render();
     legacyHooks.toast(t('已切换日期', 'Visit selected'));
   };
-  function plans(pid) {
-    const plans = patientPlans(pid);
-    if (!plans.length) return '';
-    return `<section class="v-box v-stack"><div class="v-between"><h2>${icon('calendar')}${t('今日照护计划', 'Today’s care plan')}</h2>${tag(`${plans.filter((p) => p.completed).length} / ${plans.length}`)}</div>
-      ${plans
-        .map(
-          (
-            p,
-          ) => `<div class="v-between v-line"><div><b>${h(p.time)} · ${h(p.title)}</b><p class="v-muted">${h(p.source)} · ${h(p.operator)}</p></div>
-        ${p.completed ? tag(t('已记完成', 'Done')) : btn('check', t('已完成', 'Mark done'), action('done', p.id), 'soft')}</div>`,
-        )
-        .join('')}</section>`;
-  }
   handlers.done = (id) => {
     const p = patientPlans(ctx().patient.id).find((p) => p.id === id);
     if (!p || p.completed) return;
@@ -344,6 +330,6 @@ function registerShared(ui) {
       dialog.querySelector('#v-error').textContent = text;
     else oldToast(text);
   };
-  Object.assign(ui, { label, options, stageTitle, stageButton, visits, plans, recent, noteText });
+  Object.assign(ui, { label, options, stageTitle, stageButton, visits, recent, noteText });
 }
 export { registerShared };

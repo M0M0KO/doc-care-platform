@@ -1,9 +1,8 @@
 import { createChecklist } from './checklist-view.js';
 import { createMessages } from './messages.js';
 import { workTime } from '../staff/schedule.js';
-import { dialog } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
-import { currentRoute } from '../../core/navigation.js';
+import { currentRoute, currentPanel } from '../../core/navigation.js';
 import { newCareId, companionNow } from '../../core/records.js';
 import { state, demoWorkspace } from '../../data/store.js';
 import { patientDailyRecords, addCompanionMessage, familyMessages } from '../../legacy/companion.js';
@@ -41,21 +40,16 @@ function registerFamily(ui) {
     more,
     label,
     stageButton,
-    plans,
     intro,
   } = ui;
-  const topics = (ui.careTopics = [
+  ui.careTopics = [
     ['temperature', 'thermo', '量体温', 'Temperature', 'temperature'],
     ['turning', 'family', '翻身照护', 'Positioning', 'plan'],
     ['oral', 'oral', '口腔护理', 'Oral care', 'plan'],
     ['feeding', 'nutrition', '营养和管路', 'Feeding and tubes', 'help'],
     ['complications', 'inpatient', '并发症', 'Complications', 'help'],
     ['rehab', 'rehab', '康复活动', 'Rehabilitation', 'help'],
-  ]);
-  ui.careShelf = function shelf() {
-    return `<section class="care-shelf"><div class="v-between"><h2>${icon('book')} ${t('照护知识', 'Care topics')}</h2>${btn('book', t('查看全部', 'View all'), go('care-learning'), 'plain')}</div>
-      <div class="care-links">${topics.map(([id, art, cn, en]) => `<button type="button" ${action('topic', id)}>${pic(art)}<strong>${h(t(cn, en))}</strong></button>`).join('')}</div></section>`;
-  };
+  ];
   const checklist = createChecklist(ui);
   const { summary, requests } = createMessages(
     ui,
@@ -71,8 +65,16 @@ function registerFamily(ui) {
     return `<div class="v-priority">${icon('alert', 27)}<div><b>${a.recovered ? t('手表已恢复，仍需核对', 'Readings resumed. Please check.') : t('手表没有持续传回数据', 'The watch missed readings')}</b><p>${t(`中断 ${a.elapsed} 分钟，请告诉我们原因。`, `${a.elapsed} minutes without data. What happened?`)}</p></div>${btn('watch', t('反馈情况', 'Reply'), action('reply', a.id), 'solid')}</div>`;
   }
   register('care-home', () => {
-    const c = familyContext(),
-      j = careJourney(c.patient.id);
+    const c = familyContext();
+    if (currentPanel() === 'checklist')
+      return intro('care-home', 'calendar', '', t('今日清单', 'Daily checklist')) + checklist(c.patient);
+    if (currentPanel() === 'journey')
+      return (
+        intro('care-home', 'home', '', t('照护历程', 'Care history')) +
+        ui.familyJourney(c) +
+        ui.recovery(c.patient)
+      );
+    const j = careJourney(c.patient.id);
     const { unread, open, banner } = summary(c.patient.id);
     const badge = (text, count = '!') =>
       `<span class="v-stamp" aria-label="${h(text)}" title="${h(text)}">${h(count)}</span>`;
@@ -81,7 +83,7 @@ function registerFamily(ui) {
         <div class="v-hero-profile"><span>${icon('person', 18)}${h(ui.displayName())}</span>${stageButton(c.patient.id)}</div>
       </div></section>
       <div class="family-today">
-        ${checklist(c.patient)}
+        ${checklist(c.patient, true)}
         <div class="v-stack family-notices">
           ${banner}
           ${ui.familyScheduling(c.patient, unread ? 0 : open)}
@@ -107,9 +109,7 @@ function registerFamily(ui) {
           .join('')}
       </section>
       ${ui.familyRecent(c)}
-      ${j.contact || j.stage === 'discharge' ? `<div class="v-box v-between"><div><h2>${icon('family')}${t('出院交接', 'Going home')}</h2><p>${j.contact ? `${t('联系人', 'Contact')} · ${h(j.contact)}` : t('和团队确认照护计划、手表和下次联系。', 'Check your plan, watch and next call with the team.')}</p></div>${btn('phone', t('找工作人员', 'Get help'), go('care-help'), 'soft')}</div>` : ''}
-      ${ui.recovery(c.patient)}${ui.familyJourney(c)}
-      ${ui.careShelf()}`;
+      ${j.contact || j.stage === 'discharge' ? `<div class="v-box v-between"><div><h2>${icon('family')}${t('出院交接', 'Going home')}</h2><p>${j.contact ? `${t('联系人', 'Contact')} · ${h(j.contact)}` : t('和团队确认照护计划、手表和下次联系。', 'Check your plan, watch and next call with the team.')}</p></div>${btn('phone', t('找工作人员', 'Get help'), go('care-help/request'), 'soft')}</div>` : ''}`;
   });
   const observations = [
     ['眼睛睁开过', 'eye'],
@@ -143,10 +143,12 @@ function registerFamily(ui) {
     f.querySelector('[data-error]').textContent = '';
   });
   register('care-note', () => {
+    if (currentPanel() === 'notes')
+      return intro('care-note', 'note', '', t('历史记录', 'Past notes')) + noteHistory();
     const c = familyContext(),
       key = noteKey(c),
       d = noteDrafts.get(key) || {};
-    return `${intro('care-note', 'note', btn('time', t('以前的记录', 'Past notes'), action('note-history'), 'soft'))}${plans(c.patient.id)}
+    return `${intro('care-note', 'note')}
       <form class="v-box v-stack" id="v-daily" data-key="${h(key)}" data-ui-form="daily">
         <div class="v-between"><h2>${t('您看到了什么？', 'What did you notice?')}</h2>
           ${field(t('观察日期', 'Observed on'), date('date', d.date ?? workTime().slice(0, 10), `required aria-label="${t('观察日期', 'Observed on')}"`), 'inline')}</div>
@@ -168,7 +170,7 @@ function registerFamily(ui) {
         <div class="v-end">${submit('v-daily', t('保存记录', 'Save note'))}</div>
       </form>`;
   });
-  handlers['note-history'] = () => {
+  function noteHistory() {
     const rows = patientDailyRecords(familyContext().patient.id)
       .slice()
       .reverse()
@@ -183,13 +185,9 @@ function registerFamily(ui) {
         return `<article class="v-line daily-history" data-note-id="${h(r.id)}"><div class="v-between"><b>${h([r.date, r.time].filter(Boolean).join(' '))}</b>${temp ? `<span>${pic('thermo')}${h(r.temperature)} °C</span>` : ''}</div>${words ? `<p>${h(words)}</p>` : ''}${ui.observationProgress(r)}</article>`;
       })
       .join('');
-    legacyHooks.openDialog(
-      t('以前的记录', 'Past notes'),
-      `<section class="v-area v-stack">${body || t('保存后，您可以在这里回看记录。', 'Your saved notes will appear here.')}</section>`,
-      btn('', t('关闭', 'Close'), 'data-action="close-dialog"', 'soft'),
-    );
-    dialog.querySelector('.dialog-header button').setAttribute('aria-label', t('关闭', 'Close'));
-  };
+    return `<section class="v-box v-stack" id="family-notes"><h2>${icon('time')}${t('日常观察与体温', 'Observations and temperature')}</h2>
+      ${body || `<p>${t('保存后，您可以在这里回看记录。', 'Your saved notes will appear here.')}</p>`}</section>`;
+  }
   handlers.logtemp = () => {
     window.addEventListener(
       'hashchange',
@@ -266,8 +264,9 @@ function registerFamily(ui) {
     );
   };
   register('care-watch', () => {
-    const c = familyContext(),
-      device = c.device,
+    const c = familyContext();
+    if (currentPanel() === 'monitor') return intro('care-watch', 'watch') + ui.wearablePanel(c);
+    const device = c.device,
       w = device?.wear;
     const worn = w ? Math.max(0, Math.min(w.wornMinutes, 1440 - (w.removedMinutes || 0))) : 0;
     const hours = Math.floor(worn / 60),
@@ -287,7 +286,7 @@ function registerFamily(ui) {
        </section>`
           : ui.empty('watch', t('还没关联手表', 'No watch linked'))
       }
-      ${ui.wearablePanel(c)}<div class="v-row">${btn('phone', t('手表需要帮助', 'Watch help'), action('help-topic', '手表需要帮助'), 'solid')}${btn('edit', t('记手测体温', 'Log temperature'), action('logtemp'))}</div>`;
+      <div class="v-row">${btn('phone', t('手表需要帮助', 'Watch help'), action('help-topic', '手表需要帮助'), 'solid')}${btn('edit', t('记手测体温', 'Log temperature'), action('logtemp'))}</div>`;
   });
   handlers.reply = (id) => {
     if (
@@ -374,29 +373,30 @@ function registerFamily(ui) {
           ),
         );
     };
-    if (currentRoute() === 'care-help') {
+    if (currentRoute() === 'care-help' && currentPanel() === 'request') {
       const form = document.getElementById('v-help');
       if (!form || form.dataset.key !== key) return;
       if (draft.topic) form.elements.topic.value = draft.topic;
       focus();
     } else {
       window.addEventListener('hashchange', focus, { once: true });
-      show('care-help');
+      show('care-help/request');
     }
   };
   handlers['help-topic'] = (topic) => ui.openFamilyHelp({ topic });
   register('care-help', () => {
     const c = familyContext(),
       d = helpNotes.get(noteKey(c)) || {};
-    const callback = ui.requestCallback(c.patient);
-    const write = btn(
-      'edit',
-      t('提交求助', 'Ask for help'),
-      action('help-topic'),
-      'soft family-request-link',
-    );
-    const actions = (callback ? `<div class="family-callback">${callback}</div>` : '') + write;
-    return `${intro('care-help', 'call', actions)}${callback ? '' : ui.familyScheduling(c.patient)}${requests(c.patient.id)}
+    if (currentPanel() === 'inbox') {
+      const callback = ui.requestCallback(c.patient);
+      const actions = callback ? `<div class="family-callback">${callback}</div>` : '';
+      return (
+        intro('care-help', 'call', actions) +
+        (callback ? '' : ui.familyScheduling(c.patient)) +
+        requests(c.patient.id)
+      );
+    }
+    return `${intro('care-help', 'call')}
       <form class="v-box v-stack" id="v-help" tabindex="-1" data-key="${h(noteKey(c))}" data-ui-form="help">
       <h2>${icon('chat')}${t('提交非紧急问题', 'Submit a non-urgent question')}</h2>
       <div class="v-choices v-four">${helpOptions.map(([word, art]) => choice('topic', word, art, label(word), d.topic === word ? 'checked' : '')).join('')}</div>
@@ -481,11 +481,25 @@ function registerFamily(ui) {
     );
     helpNotes.delete(noteKey(c));
     legacyHooks.save();
-    legacyHooks.render();
-    ui.success(
-      t('问题已保存', 'Question saved'),
-      `${t('可在本页查看进度与回复。演示不会发出真实通知。', 'Check this page for updates. No real notification is sent.')}`,
+    window.addEventListener(
+      'hashchange',
+      () => {
+        if (
+          currentRoute() === 'care-help' &&
+          currentPanel() === 'inbox' &&
+          ui.familyId() === c.patient.id
+        )
+          ui.success(
+            t('问题已保存', 'Question saved'),
+            t(
+              '可在本页查看进度与回复。演示不会发出真实通知。',
+              'Check this page for updates. No real notification is sent.',
+            ),
+          );
+      },
+      { once: true },
     );
+    show('care-help');
   };
   Object.assign(ui, { messageSummary: summary, alertBlock });
 }

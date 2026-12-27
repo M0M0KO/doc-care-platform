@@ -1,4 +1,5 @@
 import { legacyHooks } from './hooks.js';
+import { workspacePanelIds } from '../config/panels.js';
 
 const routeNames = {
   overview: '平台总览',
@@ -11,6 +12,8 @@ const routeNames = {
 };
 // Only these subpages inherit the parent route's role checks.
 const panels = {
+  ...workspacePanelIds,
+  'volunteer-calls': ['today', 'people', 'history'],
   'admin-stats': ['quality', 'current', 'workload'],
   'admin-settings': ['reminders', 'limits', 'api', 'sync'],
   'admin-team': ['assign', 'members'],

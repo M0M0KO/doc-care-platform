@@ -16,7 +16,8 @@ test('随访日历添加计划，预计日期不会提前创建任务，完成�
   await login(page, 'staff');
   await navigate(page, 'work-calls');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('#call-calendar summary').click();
+  await page.locator('.page-switcher [data-val=calendar]').click();
+  await expect(page.locator('#v-results')).toHaveCount(0);
   await action(page, 'calendar-day', '2026-12-27').last().click();
   await action(page, 'calendar-add').click();
   const form = page.locator('#schedule-form');
@@ -42,6 +43,8 @@ test('随访日历添加计划，预计日期不会提前创建任务，完成�
   await expect(page.locator('#call-calendar')).toContainText('Follow-up calendar');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('#lang, [data-ui="language"]').first().click();
+  await page.locator('.page-switcher [data-val=calls]').click();
+  await expect(page.locator('#call-calendar')).toHaveCount(0);
   await page.locator('#v-task-search').fill('DOC-0001');
   await action(page, 'follow', 'DOC-0001').click();
   await page.locator('#followup-form label:has([value="contacted"])').click();

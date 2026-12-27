@@ -2,15 +2,24 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-自有域名第 80 版 · 中文 / English · GPT 演示站保留第 52 版
+自有域名第 81 版 · 中文 / English · GPT 演示站保留第 52 版
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在「管理首页 → 角色演示」切换角色。
 
 仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步」连接模拟库。协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
 
-This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v80. The GPT demo remains on v52.
+This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v81. The GPT demo remains on v52.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+### 第 81 版 · 按工作内容分开页面 · Separate views for each task
+
+- 工作人员在「电话随访」分别查看随访列表、随访日历和志愿者审核。「手表监测」「资料管理」「综合报告」「已处理记录」也按子菜单分开。患者问答仅在当前账号和患者可用时出现。
+- 家属在「首页」切换今日概览、今日清单和照护历程。在「记一笔」查历史记录，在「看报告」做复诊准备，在「联系工作人员」查看回复或提交求助。「看手表」和「问助手」分别提供连续监测和照护知识页。
+- 志愿者可直接进入今日随访、我的患者或随访记录。任务和患者范围沿用原有分配。
+- 展开侧栏时，子菜单直接切换右侧内容。手机或收起侧栏时，在页内切换。同一列表的筛选和针对当前记录的操作仍放在列表里。
+
+Each submenu opens a dedicated page. Staff can switch between call lists, calendars and volunteer reviews. Families can check today's tasks, look back at care history or prepare for a visit. Volunteers can switch between today's calls, assigned patients and call history. On narrow screens and with the sidebar collapsed, the same destinations appear in the page.
 
 ### 第 80 版 · 管理导航和模拟库设置同步 · Admin navigation and shared defaults
 
@@ -88,7 +97,7 @@ Case 10 includes a separate preset MRI workflow. Local demo staff can run separa
 
 ## 采集与照护
 
-- 工作人员打开「资料管理 → 多模态采集总览」，或在患者档案的「补资料」中按访视查看。分开登记各项的实际采集起止时间、原始数据、书面报告和分析结果，支持只填日期。临床信息可登记具体病因、受伤时间、用药及干预。计划内已收按项目计算，登记不代表原件已经上传或通过分析质控。
+- 工作人员打开「资料管理 → 多模态采集」，或在患者档案的「补资料」中按访视查看。分开登记各项的实际采集起止时间、原始数据、书面报告和分析结果，支持只填日期。临床信息可登记具体病因、受伤时间、用药及干预。计划内已收按项目计算，登记不代表原件已经上传或通过分析质控。
 - 「需跟进」筛选待核对、缺项和补采任务。指定补采原因、负责人和期限后，可从「今日待办 → 资料补采」返回对应患者和访视。取消继续跟进会保留历史。前九位虚构患者提供不同的登记与缺项示例。
 - 行为量表保存实际日期、可选时刻和所属访视。综合报告使用该访视当天及此前六天内明确归属该访视的评估。更早的记录保留在评估历史中。
 - 工作人员从档案中安排照护或复核计划，确认依据后再答复或调整。家属可在「今日照护清单」查看变动并反馈困难。无手环或检查报告时仍可使用照护功能。
@@ -100,8 +109,8 @@ In **Records → Multimodal collection**, staff track planned and received mater
 - 工作人员打开「电话随访 → 随访日历」，按月查看安排，点日期看当天电话。「安排随访 → 重复安排」可设 1 至 365 天的间隔及结束日期。预计日期仅供排期。本轮完成后才生成下一轮，志愿者提交的结果需先审核通过。未接通时继续安排本轮重试。
 - 志愿者在本人任务中填写电话随访表。接通、未接通、约回拨和转交问题会显示相应选项。工作人员可核对原记录、退回补充，或接手问题。
 - 管理员在「全部患者」或「团队管理」跨页勾选并批量分配。「团队管理」可设置请假替班。页面打开时按北京时间检查排班，期满归还仍由替班人代管的未结任务。关闭页面期间没有后台定时任务，下次进入时更新。「全部患者」按随访状态筛选「已归档」后可只读查看或恢复档案。
-- 家属首页的「今日照护清单」汇总当日计划和观察记录。可以添加当天事项、标记完成、撤销和回看往日清单。
-- 工作人员在「工作统计」、管理员在「数据统计」选择时段，查看电话接通率、时限内首次回复和首次审核、志愿者随访一次通过率。导出的 CSV 包含汇总和团队成员统计，省略患者姓名、编号及通话原文。
+- 家属在「首页 → 今日清单」查看当日计划和观察记录。可以添加当天事项、标记完成、撤销和回看往日清单。
+- 工作人员在「已处理记录 → 工作统计」、管理员在「数据统计 → 期间质量」选择时段，查看电话接通率、时限内首次回复和首次审核、志愿者随访一次通过率。导出的 CSV 包含汇总和团队成员统计，省略患者姓名、编号及通话原文。
 
 Staff can plan repeat calls in the calendar and review structured volunteer follow-ups. Administrators can assign work in batches, arrange temporary cover and archive or restore patient files. Families can track daily care on the home page. Staff and administrators can export aggregate quality metrics as CSV.
 

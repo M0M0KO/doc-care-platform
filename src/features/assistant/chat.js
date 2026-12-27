@@ -135,8 +135,8 @@ function registerAssistant(ui) {
       const { total, done } = message.snapshot;
       return total
         ? t(
-            `今天有 ${total} 项安排，已完成 ${done} 项。点“记一笔”查看。`,
-            `Today’s plan: ${done} of ${total} done. Open Daily note to see it.`,
+            `今天有 ${total} 项安排，已完成 ${done} 项。请在“今日清单”查看。`,
+            `Today’s plan: ${done} of ${total} done. Open the daily checklist.`,
           )
         : t(
             '还没有今天的个人计划。可以先记录观察，或请工作人员补充安排。',
@@ -161,7 +161,10 @@ function registerAssistant(ui) {
     const links = {
       report: ['file', '看报告', 'Report', 'my-report'],
       info: ['folder', '补资料', 'Add records', 'my-info'],
-      daily: ['edit', '记一笔', 'Daily note', 'care-note'],
+      daily:
+        m.intent === 'care' && m.snapshot?.total
+          ? ['calendar', '今日清单', 'Daily checklist', 'care-home/checklist']
+          : ['edit', '记一笔', 'Daily note', 'care-note'],
       handoff: ['phone', '联系工作人员', 'Contact staff', 'care-help'],
       learning: ['book', '照护知识', 'Care topics', 'care-learning'],
       alert: ['watch', '看手表', 'Watch', 'care-watch'],
@@ -323,7 +326,7 @@ function registerAssistant(ui) {
         <form id="v-chat" class="v-row" data-ui-form="chat">${area('question', draft.get(draftKey(c)), t('想问什么？', 'What would you like to ask?'), `aria-label="${t('输入问题', 'Question')}" required maxlength="1000"`)}${submit('v-chat', t('发送', 'Send'), 'chat')}</form>
         <div class="v-end assistant-contact">${updates}${btn('phone', t('联系工作人员', 'Contact staff'), ui.admin() ? go('care-help') : action('handoff'), 'plain')}</div>
       </section>
-      ${ui.careCoach(c)}${ui.careShelf()}`;
+      ${ui.careCoach(c)}`;
   });
   function ask(question) {
     if (ui.staff() || !question) return;
@@ -370,7 +373,7 @@ function registerAssistant(ui) {
   };
   register(
     'care-learning',
-    () => `${intro('care-learning', 'book', btn('chat', t('回到助手', 'Assistant'), go('care-assistant')))}${ui.observationLesson()}
+    () => `${intro('care-learning', 'book')}${ui.observationLesson()}
     <div class="v-tiles">${topics.map(([id, art, cn, en], i) => tile(art, cn, en, action('topic', id), ['mint', 'butter', 'sky', 'peach', 'aqua', 'lilac'][i])).join('')}</div>
     ${hint(t('点开图片看照护提示。具体操作请按医护人员为您家人制定的计划进行。', 'Choose a picture for a tip. Follow your family member’s care plan.'))}`,
   );
@@ -387,7 +390,7 @@ function registerAssistant(ui) {
       btn(
         plan ? 'edit' : 'phone',
         plan ? t('记一笔', 'Daily note') : t('联系工作人员', 'Contact staff'),
-        go(plan ? 'care-note' : 'care-help'),
+        go(plan ? 'care-note' : 'care-help/request'),
         'solid',
       ),
     );
