@@ -2,17 +2,27 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-自有域名第 69 版 · 中文 / English · GPT 演示站保留第 52 版
+自有域名第 70 版 · 中文 / English · GPT 演示站保留第 52 版
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
-仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。体验第 69 版协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
+仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
 
-This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v69. The GPT demo remains on v52.
+This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v70. The GPT demo remains on v52.
 
 The `docs/` directory contains the static GitHub Pages release.
 
-### 第 69 版 · 域名版家属 AI 问答 · Release 69
+### 第 70 版 · 多角色智能体与本机文件分析 · Release 70
+
+默认启用 16 项任务。管理员可在「智能体」分别调整模型、思考强度、提示词、资料范围、调用次数和输出上限。留空的模型沿用系统设置。修改后点「保存到下次授权」，再到「系统设置」生成临时授权。
+
+在同一标签页从「账号管理」进入工作人员或志愿者账号。工作人员可在档案、报告或分析工具中核对资料摘要并生成草稿。志愿者在获派随访中使用提纲和记录整理。家属仍可从系统设置里的「体验家属助手」进入。每个任务同时受总授权和分项限额约束。
+
+「分析工具」可在浏览器内计算虚构 EEG、MRI 和 PET 的工程指标。文件不上传。核对后可纳入报告草稿，勾选并核对将发送的摘要后再调用模型。家属只看到人工签发的简报。详见下文「工作人员本机计算」。
+
+On the custom domain, 16 tasks share one tab-scoped grant. Staff can review local measurements from synthetic EEG, MRI and PET files, then opt in to include checked metrics in a model request. Volunteers can draft outlines and call notes for assigned follow-ups. Clinician sign-off is required to share a brief with the family.
+
+### 域名版临时授权与家属问答 · Temporary access and family Q&A
 
 1. 打开[系统设置](https://momokoyjt.top/doc-care-platform/#admin-settings)，登录演示管理员，保持在本地演示工作区。选择 OpenAI 或 DeepSeek，填写你可用的模型 ID 和一把短期、低额度的测试密钥。域名版的接口地址由服务端固定。
 2. 设置 1–100 次调用和未来 24 小时内的失效时间，按需调整思考强度和输出上限。点「生成临时授权」时不会请求模型。连接测试可跳过，发往供应商的每次请求都占一次，包括失败的请求，供应商可能计费。
@@ -134,9 +144,9 @@ npm run dev
 
 In the local demo, open **Staff → Analysis tools → Raw data analysis**. Choose a synthetic sample or file, review the results, then add the measurements to the current visit’s draft. Browsers process continuous EDF/EDF+C (64 MiB) or NIfTI-1 .nii/.nii.gz (128 MiB expanded, up to 33,554,432 samples). DWI requires matching .bval and .bvec files. Only explicitly selected, reviewed summaries can be sent to an authorized model. Reloading requires a fresh computation and review for model use. Built-in test signals do not represent patient measurements. These checks have no clinical validation.
 
-#### 本机多角色智能体
+#### 多角色智能体
 
-本段适用于当前源码的本机测试服务。公开站点仍使用各自的已发布版本。
+本段适用于自有域名的 HTTPS 主入口及本机测试服务。仅在本地演示工作区提供，GPT 演示站保持原版本。
 
 1. 以演示管理员打开「智能体」，选择任务，设置开关、模型、思考强度、补充提示词、可读摘要、调用次数和单次输出上限。点「保存到下次授权」，再到「系统设置」生成临时授权。修改草案不改变已发出的授权。如需立即停止调用，在系统设置中停用当前授权。各项上限与总授权同时生效。
 2. 「测试与效果对比」按当前授权使用固定虚构样例，手动测试一次会占一次额度。页面可对照该任务最近两次成功结果。「调用记录与用量」在本标签页保留最近 100 条智能体请求的任务、模型、时间、耗时、供应商返回的用量和失败类别，日志不收录问题、资料正文、回复或密钥。
@@ -211,7 +221,7 @@ Connection tests, the two handover scenarios at `/` and family AI questions shar
 
 ## Development
 
-For the multi-role agent trial, run `npm run agent:test`. Set each agent’s scopes and limits under **Agent management**, then create a new grant in **System settings**. Settings are per tab. Individual caps and the shared allowance both apply. Each manual test uses one call. Only use fictional records. The local trial supports authorized text summaries, volunteer call drafts, and clinician review before releasing the family brief. Raw files are excluded. The public sites keep their published versions.
+Use the [custom domain](https://momokoyjt.top/doc-care-platform/) or run `npm run agent:test` locally. Set each agent’s scopes and limits under **Agent management**, then create a new grant in **System settings**. Settings are per tab. Individual caps and the shared allowance both apply. Each manual test uses one call. Only use fictional records. Raw files are excluded from model requests.
 
 Admins assign patients and monitor workload, handovers, overdue tasks and unanswered requests. Staff can delegate calls, review submissions, and hand over one or more tasks. The current owner remains responsible until the recipient accepts. Volunteers see assigned IDs and their own calls. Questions referred to staff are separate from internal notes. Families can request a callback or a new time, read replies, ask follow-up questions and view their care history.
 
