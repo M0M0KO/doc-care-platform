@@ -2,15 +2,21 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-自有域名第 70 版 · 中文 / English · GPT 演示站保留第 52 版
+自有域名第 71 版 · 中文 / English · GPT 演示站保留第 52 版
 
 这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在账号管理中切换角色。
 
 仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步设置」连接模拟库。协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
 
-This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v70. The GPT demo remains on v52.
+This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v71. The GPT demo remains on v52.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+### 第 71 版 · 树形侧栏 · Release 71 · Sidebar navigation
+
+桌面端点击菜单名称进入页面，点击右侧箭头展开子菜单。展开或收起菜单会保留当前页面填写的内容。工作人员可从「电话随访」进入随访日历和志愿者审核，家属可从「首页」查看今日清单和照护历程，管理员可从「团队管理」查看分工和待接手的任务。手机端保留原有图文菜单。
+
+On desktop, select a menu label to open its page or use the arrow to browse shortcuts without leaving a draft. Staff can open the calendar and volunteer reviews under **Follow-up calls**. Families can find the daily checklist and care history under **Home**. Administrators can find members and handovers under **Team**. Phones keep the illustrated menu.
 
 ### 第 70 版 · 多角色智能体与本机文件分析 · Release 70
 
