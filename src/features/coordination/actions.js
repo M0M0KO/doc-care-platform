@@ -29,6 +29,7 @@ export function eventName(event, t) {
     create: ['创建账号', 'Account created'],
     enable: ['恢复账号', 'Account enabled'],
     assign: ['调整分配', 'Patient assignment'],
+    duties: ['更新成员分工', 'Duties updated'],
     accountOff: ['停用账号', 'Account disabled'],
     claim: ['接手求助', 'Request accepted'],
     assignStaff: ['任务分配', 'Task assigned'],

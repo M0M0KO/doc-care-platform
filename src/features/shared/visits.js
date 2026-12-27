@@ -178,6 +178,14 @@ function registerShared(ui) {
   };
   function visits(c, patientPick = false, inFile = false) {
     const patientId = c.patient.id;
+    const reportView = ui.admin() && inFile && state.staffWorkspace.tab === 'report';
+    const dates = state.imaging.visits.filter((v) => v.patientId === patientId);
+    const savedVisits =
+      reportView && dates.length > 1
+        ? new Set(
+            state.informationReports.filter((r) => r.patientId === patientId).map((r) => r.visitId),
+          )
+        : null;
     return `<div class="v-visit">
       ${
         staff() && patientPick
@@ -200,12 +208,14 @@ function registerShared(ui) {
       }
       ${field(
         t('资料日期', 'Visit'),
-        `<select aria-label="${t('资料日期', 'Visit')}" id="${staff() ? 'professional-visit' : 'ux-family-visit'}">${state.imaging.visits
-          .filter((v) => v.patientId === patientId)
-          .map((v) => opt(v.id, `${v.date} · ${label(v.label)}`, c.visit.id))
+        `<select aria-label="${t('资料日期', 'Visit')}" id="${staff() ? 'professional-visit' : 'ux-family-visit'}">${dates
+          .map((v) => {
+            const saved = savedVisits?.has(v.id) ? t(' · 有报告', ' · Report available') : '';
+            return opt(v.id, `${v.date} · ${label(v.label)}${saved}`, c.visit.id);
+          })
           .join('')}</select>`,
       )}
-      ${btn('plus', t('添加另一天的资料', 'Add records for another day'), action('visit'), 'soft')}</div>`;
+      ${reportView ? '' : btn('plus', t('添加另一天的资料', 'Add records for another day'), action('visit'), 'soft')}</div>`;
   }
   handlers.visit = () => {
     const c = ctx();

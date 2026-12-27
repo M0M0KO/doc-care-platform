@@ -296,6 +296,7 @@ export function createCalls(ui) {
       if (
         !checkCall(p, row, who, 'resubmit', val('addition').slice(0, 1000), workTime(), updates, {
           answers,
+          data: state,
         })
       )
         return error(t('请补充随访表或填写说明。', 'Update the questionnaire or add a clarification.'));

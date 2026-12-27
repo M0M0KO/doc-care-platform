@@ -299,9 +299,9 @@
 .v-area .watch-actions {
   justify-content: flex-end;
 }
-.v-mode #main .v-work-records .v-exam {
+.v-mode #main :is(.v-work-records, .v-work-patient) .v-exam {
   display: grid;
-  grid-template-rows: 1fr auto auto auto;
+  grid-template-rows: 1fr auto auto;
   min-width: 0;
 }
 @media (min-width: 1100px) and (max-width: 1260px) {

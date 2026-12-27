@@ -15,6 +15,64 @@ const openPatient = async (page) => {
   await expect(page.locator('h1')).toContainText('DOC-0001');
 };
 
+test('为患者一次制定多项重复计划，单次调整独立生效，家属可见，管理员只读', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-26T02:00:00Z'));
+  await login(page, 'staff');
+  await openPatient(page);
+  const desk = page.locator('#care-desk');
+  await desk.locator('[data-ui=plan]').click();
+  const form = page.locator('#care-plan-review');
+  const save = page.locator('[form=care-plan-review]');
+  await page.setViewportSize({ width: 360, height: 790 });
+  await expect(form.locator('[data-plan-remove]')).toBeHidden();
+  await form.locator('[data-plan-example]').first().click();
+  await expect(form.locator('[name=title]')).toHaveValue('记录清醒时段');
+  await form.locator('[name=time]').fill('17:00');
+  await form.locator('[data-plan-add]').click();
+  await expect(form.locator('[data-plan-remove]').first()).toBeVisible();
+  await form.locator('[name=title]').last().fill('准备本周随访清单');
+  await form.locator('[name=time]').last().fill('14:00');
+  await form.locator('[data-plan-add]').click();
+  await form.locator('[data-plan-remove]').last().click();
+  await expect(form.locator('[data-care-task]')).toHaveCount(2);
+  await form.locator('[name=source]').fill('团队内部计划编号 T83');
+  await form.locator('[name=repeat]').selectOption('1');
+  await form.locator('[name=until]').fill('2026-12-28');
+  await expect(form.locator('[data-repeat-count]')).toContainText('共 6 次');
+  expect(await page.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await save.click();
+  await expect(form).toBeHidden();
+  const record = desk.locator('.care-plan-row').filter({ hasText: '准备本周随访清单' }).first();
+  await expect(record).toContainText('今天 · 14:00');
+  await record.locator('[data-plan-adjust]').click();
+  await expect(form.locator('[name=decision]')).toHaveValue('adjust');
+  await form.locator('[name=time]').fill('15:00');
+  await form.locator('[name=reply]').fill('本次延后一个小时。');
+  await form.locator('[name=source]').fill('与家属核实');
+  await save.click();
+  await expect(form).toBeHidden();
+  const records = (await demoState(page)).personalCarePlans.filter(
+    (r) => r.title === '准备本周随访清单',
+  );
+  expect(records.map((r) => r.time)).toEqual(['15:00', '14:00', '14:00']);
+  expect(records.every((r) => r.patientId === 'DOC-0001')).toBe(true);
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await changeRole(page, 'family');
+  await navigate(page, 'care-home/checklist');
+  const family = page.locator('#care-checklist');
+  await expect(family).toContainText('15:00 · 准备本周随访清单');
+  await expect(family).toContainText('17:00 · 记录清醒时段');
+  await expect(family).not.toContainText('T83');
+  await changeRole(page, '900001');
+  await navigate(page, 'admin-patients');
+  await action(page, 'admin-view', 'file:DOC-0001').first().click();
+  await action(page, 'case-tab', 'care').click();
+  await expect(desk).toContainText('15:00 · 准备本周随访清单');
+  await expect(desk.locator('[data-ui=plan],[data-ui=care-review],[data-ui=care-decision]')).toHaveCount(
+    0,
+  );
+});
+
 test('工作人员复核后建立照护计划，家属反馈和答复可见，调整替换原安排且仅展示家属内容', async ({
   page,
 }) => {

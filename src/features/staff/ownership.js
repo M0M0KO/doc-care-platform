@@ -48,6 +48,7 @@ export function assignTask(data, task, member, actor, at = workTime(), detail = 
     updatedAt: at,
     history,
     ...(previous?.volunteer ? { volunteer: previous.volunteer } : {}),
+    ...(previous?.callCover ? { callCover: previous.callCover } : {}),
     ...(previous?.staffOnly ? { staffOnly: true } : {}),
   };
   return true;

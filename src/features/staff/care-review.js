@@ -73,6 +73,27 @@ export function sourceName(source, t) {
 export const canAdjust = (plan, today) => !plan.completed && plan.date >= today;
 export const planCaption = (p) => [p.time, p.title].filter(Boolean).join(' · ');
 
+// Validate the entire day plan on an append-only copy. A conflict on a later
+// day or task must not leave earlier tasks on the family's checklist.
+export function scheduleCarePlan(data, patient, actor, values, items, at = workTime()) {
+  if (
+    !eligible(patient) ||
+    !items.length ||
+    values.id ||
+    values.decision !== 'add' ||
+    data.patients.filter((p) => p.id === patient.id).length !== 1 ||
+    !data.patients.includes(patient)
+  )
+    return 'unavailable';
+  const draft = { ...data, personalCarePlans: [...data.personalCarePlans] };
+  for (const { title, time } of items) {
+    const problem = reviewPlan(draft, patient, actor, { ...values, title, time }, at);
+    if (problem) return problem;
+  }
+  data.personalCarePlans = draft.personalCarePlans;
+  return '';
+}
+
 function resolveBasis(data, patient, plan, values, at) {
   const source =
     values.basis === 'manual'

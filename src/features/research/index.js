@@ -1,4 +1,4 @@
-import { currentRoute } from '../../core/navigation.js';
+import { currentPanel, currentRoute } from '../../core/navigation.js';
 import { state, demoWorkspace } from '../../data/store.js';
 import { workTime, scheduledTime } from '../staff/schedule.js';
 import { collectionKeys } from '../collection/model.js';
@@ -38,14 +38,8 @@ function load() {
 }
 
 export function registerResearch(ui) {
-  const { register, adminActor, handlers, intro, t, h, btn, action, hint } = ui;
+  const { register, adminActor, handlers, intro, t, h, tag, hint } = ui;
   const views = researchViews(ui);
-  const tabs = [
-    ['overview', '采集概览', 'Overview'],
-    ['sites', '中心分配', 'Sites'],
-    ['cohort', '科研队列', 'Cohorts'],
-    ['activity', '授权与记录', 'Activity'],
-  ];
   const labels = {
     assign: ['调整所属中心', 'Site assignment'],
     save: ['保存动态队列', 'Cohort saved'],
@@ -59,8 +53,7 @@ export function registerResearch(ui) {
     adminActor()?.ref === 'admin';
   const allowed = () => currentRoute() === route && isDemo();
   const root = () => document.querySelector('#main [data-research]');
-  let tab = 'overview',
-    filter = fresh(),
+  let filter = fresh(),
     scope = 'all',
     site = 'all',
     from = 'eeg',
@@ -137,13 +130,14 @@ export function registerResearch(ui) {
   };
   function activity() {
     const logs = ui.researchActivity().reverse();
-    return `<section class="v-box v-stack"><h2>${t('操作记录', 'Activity log')}</h2>
+    return `<section class="v-box v-stack"><h2>${t('授权与记录', 'Approvals and activity')}</h2>
     <small>${t('每次授权仅限当前范围下载一次，切换页面或筛选条件即失效。时间为北京时间。', 'Each approval allows one download for the current selection. Navigating or changing filters revokes it. Times are UTC+8.')}</small>
     ${logs.map((e) => `<article class="v-line v-between"><div><b>${h(e.title)}</b><p>${h([e.by, e.detail].filter(Boolean).join(' · '))}</p></div><small>${h(scheduledTime(e.at))}</small></article>`).join('') || t('暂无操作记录', 'No activity yet')}</section>`;
   }
   function content(message = '') {
     const ledger = load();
     if (!ledger) return hint(storageError(), true);
+    const tab = currentPanel();
     const rows = researchRows(state, ledger.assignments);
     const panel =
       tab === 'overview'
@@ -153,8 +147,7 @@ export function registerResearch(ui) {
           : tab === 'cohort'
             ? views.screening(cohort(rows, filter), filter, ledger.saved, approved)
             : activity();
-    return `<div class="v-row rs-tabs">${tabs.map(([k, cn, en]) => btn('', t(cn, en), action('research-tab', k) + ` aria-pressed="${tab === k}"`, tab === k ? 'solid' : 'soft')).join('')}</div>
-      ${message ? `<p class="rs-status" role="status">${h(message)}</p>` : ''}${panel}`;
+    return `${message ? `<p class="rs-status" role="status">${h(message)}</p>` : ''}${panel}`;
   }
   function refresh(message, focus) {
     const box = root();
@@ -167,28 +160,29 @@ export function registerResearch(ui) {
     if (!allowed())
       return hint(t('仅演示管理员可查看虚构数据。', 'Available to the demo administrator only.'));
     return (
-      intro(route, 'database') +
-      `<p class="v-muted">${t('仅限内置、未归档的虚构患者。中心分配、队列和日志仅保存在当前标签页。', 'Built-in, active synthetic cases only. Sites, cohorts and logs stay in this browser tab.')}</p>
-      <div class="v-stack" data-research>${content()}</div>`
+      intro(route, 'database', tag(t('演示数据 · 仅本标签页', 'Demo data · This tab only'), 'quiet')) +
+      ui.adminTabs('research') +
+      `<div class="v-stack" data-research>${content()}</div>`
     );
   });
   const handle = (name, page, callback) => {
     handlers['research-' + name] = (value, button) => {
-      if (!allowed() || !root()?.contains(button) || (page && page !== tab)) return;
+      if (!allowed() || !root()?.contains(button) || page !== currentPanel()) return;
       if (name !== 'download') revoke();
       callback(value);
     };
   };
-  handle('tab', '', (k) => {
-    if (!tabs.some(([key]) => k === key)) return;
-    tab = k;
-    refresh('', '[data-ui="research-tab"][aria-pressed="true"]');
+  handle('details', 'overview', (key) => {
+    const ledger = load();
+    if (!ledger) return refresh(storageError());
+    views.details(cohort(researchRows(state, ledger.assignments), { center: scope }), key, scope);
   });
   document.addEventListener('change', (e) => {
     const box = root(),
       el = e.target;
     if (!box?.contains(el) || !allowed()) return;
     revoke();
+    const tab = currentPanel();
     const value = (name) => box.querySelector(`[name="${name}"]`)?.value;
     if (tab === 'overview') {
       if (el.name === 'site') scope = el.value;

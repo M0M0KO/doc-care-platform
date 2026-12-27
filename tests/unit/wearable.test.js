@@ -9,7 +9,13 @@ import {
   minute,
   stamp,
 } from '../../src/features/wearable/devices.js';
-import { signalDay, trends, addGap, restoreGap } from '../../src/features/wearable/stream.js';
+import {
+  signalDay,
+  trends,
+  addGap,
+  restoreGap,
+  lastReadingDay,
+} from '../../src/features/wearable/stream.js';
 import { alignVisit, wearableReport, validLink } from '../../src/features/wearable/report.js';
 
 const actor = { ref: 'staff-1', name: '工作人员' };
@@ -31,6 +37,18 @@ function issued(start = at('09:00')) {
   return { state, p, binding: activeBinding(p.wearable).id };
 }
 
+test('最近手环数据日排除仅绑定和整段缺测，保留回收前的有效数据', () => {
+  const { state, p, binding } = issued();
+  assert.equal(lastReadingDay(state, p, at('09:00')), '');
+  assert.equal(lastReadingDay(state, p, at('09:01')), day);
+  const gap = { binding, kind: 'missing', start: at('09:00'), end: at('09:30') };
+  assert.equal(addGap(state, p.id, actor, gap, at('09:30')), '');
+  assert.equal(lastReadingDay(state, p, at('09:30')), '');
+  assert.equal(change(state, p, 'return', at('10:00')), '');
+  assert.equal(lastReadingDay(state, p, '2026-12-27T01:00'), day);
+  assert.equal(lastReadingDay(state, state.patients[13], at('10:00')), '');
+});
+
 test('设备编号全局唯一，绑定不计入佩戴，校验过期请求与经办说明', () => {
   const state = initialState(),
     p = state.patients[12],
@@ -41,6 +59,7 @@ test('设备编号全局唯一，绑定不计入佩戴，校验过期请求与�
   assert.equal(change(state, p, 'bind', time, 'S-001'), 'inUse');
   assert.equal(change(state, p, 'bind', time, 'TEST', { note: '  ' }), 'reason');
   assert.equal(change(state, p, 'bind', time, ' wb-02 '), '');
+  assert.equal(lastReadingDay(state, p, at('10:00')), '');
   assert.equal(change(state, q, 'bind', time, 'WB-02'), 'inUse');
   assert.equal(change(state, p, 'issue', time, '', { version }), 'stale');
   assert.equal(trends(state, p.id, day, 'day', at('10:00')).coverage, null);

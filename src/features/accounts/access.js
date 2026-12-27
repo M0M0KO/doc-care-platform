@@ -5,12 +5,14 @@ import { installAccessGuards } from './guards.js';
 import { createReview } from './review.js';
 import { createRoleDemo } from './role-demo.js';
 import { startRoute, canAccessRoute, isFamilyRoute, isManagementRoute } from './routes.js';
-import { adminPreview, adminSections } from '../../config/routes.js';
 import { dialog, main } from '../../core/dom.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { currentRoute } from '../../core/navigation.js';
-import { demoWorkspace, state } from '../../data/store.js';
-import { demoNames, examples, exampleFor } from '../../demo/patients.js';
+import { demoWorkspace, state, persistState, replaceState } from '../../data/store.js';
+import { enrollmentFields, patientRecord } from '../shared/enrollment.js';
+import { demoNames, examples } from '../../demo/patients.js';
+import { accountData } from './account-data.js';
+import { registerDuties } from './member-duties.js';
 import { createCalls } from '../volunteer/calls.js';
 import { CareCloud } from '../../services/demo-cloud.js';
 import { clearHostedGrant, isCareDomain } from '../../services/hosted-agent.js';
@@ -18,9 +20,9 @@ import { headerTools } from '../../ui/header-tools.js';
 import { icon, logo } from '../../ui/illustrations.js';
 
 function createAccess(ui) {
-  const openTrialSettings =
+  const adminEntry =
     (import.meta.env.CARE_LOCAL_TRIAL || isCareDomain()) &&
-    currentRoute() === 'admin-settings' &&
+    ['admin-settings', 'admin-assistants'].includes(currentRoute()) &&
     location.hash;
   const {
     t,
@@ -31,7 +33,6 @@ function createAccess(ui) {
     staff,
     tag,
     opt,
-    tile,
     routes,
     stopVoice,
     focusMain,
@@ -101,32 +102,12 @@ function createAccess(ui) {
   const displayName = () => patientLabel(currentId());
   const patientExists = (id) => state.patients.some((p) => p.id === id);
   const canEnroll = (id) => state.patients.some((p) => p.id === id && !p.archivedAt);
-  function adminLinks() {
-    const group = (title, links, cls = '') => `<section class="admin-group">
-      <h2>${title}</h2><div class="v-tiles admin-links ${cls}">${links
-        .map(([id, cn, en, art, tone]) => {
-          const extra =
-            id === 'patients'
-              ? tag(String(state.patients.filter((p) => !p.archivedAt).length))
-              : adminPreview(id)
-                ? tag(t('只读', 'Read only'), 'quiet')
-                : '';
-          return tile(art, cn, en, action('admin-view', id), tone, extra);
-        })
-        .join('')}</div></section>`;
-    const split = adminSections.findIndex(([id]) => id === 'research');
-    return (
-      group(t('人员与工作', 'People and work'), adminSections.slice(0, split)) +
-      group(t('研究与系统', 'Research and settings'), adminSections.slice(split), 'system-links')
-    );
-  }
   const allowed = (route) => canAccessRoute(role, route, routes);
   function enter(id, issuedId = '') {
     if (!id && !import.meta.env.CARE_LOCAL_TRIAL) clearHostedGrant();
     if (issuedId) sessionStorage.setItem(activeKey, issuedId);
     else sessionStorage.removeItem(activeKey);
     if (id && !enabled(id)) return;
-    accountFilter = 'all';
     stopVoice();
     if (dialog.open) dialog.close();
     document.getElementById('dialog-content').innerHTML = '';
@@ -163,12 +144,6 @@ function createAccess(ui) {
       : '<span class="empty-role"></span>';
   const plainHead = () =>
     `<div class="v-topbar family-top"><div class="v-width v-head"><div class="v-brand">${logo}<span>${t('意识障碍照护平台', 'Disorders of Consciousness Care Platform')}</span></div>${role ? accountBar() : ''}<div class="v-right">${headerTools(t)}</div></div></div>`;
-  const scope = (id) =>
-    id === 'volunteer'
-      ? t('仅可查看分配给自己的患者、电话随访并记录结果', 'Assigned patients and call notes only')
-      : id === 'family'
-        ? t('记录近况、添加资料、查看报告', 'Add notes and records, view reports')
-        : t('管理患者档案、处理随访和家属求助', 'Manage records, follow-ups and requests');
   function login() {
     return `<section class="v-area sign-panel">
       <header class="v-hero"><h1>${t('欢迎回来', 'Welcome back')}</h1></header>
@@ -219,34 +194,72 @@ function createAccess(ui) {
       : volunteer(a)
         ? t('许安', 'An Xu')
         : patientLabel(a.patient);
-  let accountFilter = 'all';
+  const accountRoles = ['family', 'staff', 'volunteer'];
+  const myAccounts = () => issued().filter((a) => a.demo === demoWorkspace);
+  function disabledDemoMembers() {
+    const refs = new Set(
+      myAccounts()
+        .filter((a) => a.sample && !a.on && a.staffRef)
+        .map((a) => a.staffRef),
+    );
+    if (policy().staff === false) refs.add(defaultStaffRef);
+    return refs;
+  }
+  function accountCounts(rows) {
+    // Include the two built-in accounts and keep disabled accounts available for reactivation.
+    const counts = { all: 2 + rows.length, family: 1, staff: 1, volunteer: 0 };
+    for (const row of rows) if (accountRoles.includes(row.role)) counts[row.role]++;
+    return counts;
+  }
+  function accountRole() {
+    return accountRoles.includes(history.state?.accountRole) ? history.state.accountRole : 'all';
+  }
+  function rememberAccountRole(id) {
+    history.replaceState({ ...history.state, accountRole: id }, '');
+  }
+  function openAccounts(id = 'all') {
+    if (!admin() || (id !== 'all' && !accountRoles.includes(id))) return;
+    const here = currentRoute() === 'account-settings';
+    if (!here) ui.show('account-settings');
+    rememberAccountRole(id);
+    if (here) legacyHooks.render();
+  }
   handlers['account-filter'] = (id) => {
-    if (!canIssue() || !['all', 'family', 'staff', 'volunteer'].includes(id)) return;
-    accountFilter = id;
-    legacyHooks.render();
+    if (canIssue()) openAccounts(id);
   };
-  function accountFilters() {
+  ui.accountTotal = () => (admin() ? accountCounts(myAccounts()).all : 0);
+  ui.accountRoleLinks = () => {
+    if (!admin()) return [];
+    const counts = accountCounts(myAccounts());
+    const selected = canIssue() && accountRole();
+    return accountRoles.map((id) => [
+      id,
+      accounts[id][0],
+      accounts[id][1],
+      id === 'volunteer' ? 'phone' : id,
+      () => openAccounts(id),
+      selected === id,
+      counts[id],
+    ]);
+  };
+  function accountFilters(counts, selected) {
+    const title = (id) => (id === 'all' ? t('全部', 'All') : roleName(id));
+    const n = counts[selected];
     return `<div class="v-row account-filters" role="group" aria-label="${t('按账号类型筛选', 'Filter by account type')}">${[
       'all',
-      'family',
-      'staff',
-      'volunteer',
+      ...accountRoles,
     ]
       .map((id) => {
-        const count =
-          id === 'all'
-            ? 2 + myAccounts().length
-            : Number(id !== 'volunteer') + myAccounts().filter((a) => a.role === id).length;
         return btn(
           '',
-          (id === 'all' ? t('全部', 'All') : roleName(id)) + ' (' + count + ')',
-          action('account-filter', id) + ' aria-pressed="' + (accountFilter === id) + '"',
-          accountFilter === id ? 'solid' : 'soft',
+          title(id) + ' (' + counts[id] + ')',
+          action('account-filter', id) + ' aria-pressed="' + (selected === id) + '"',
+          selected === id ? 'solid' : 'soft',
         );
       })
-      .join('')}</div>`;
+      .join('')}</div>
+      <div class="account-list-head v-row" role="status"><strong>${title(selected)}</strong><span class="v-muted">${t(`共 ${n} 个账号`, `${n} account${n === 1 ? '' : 's'}`)}</span></div>`;
   }
-  const myAccounts = () => issued().filter((a) => a.demo === demoWorkspace);
   const currentIssued = () => myAccounts().find((a) => a.id === sessionStorage.getItem(activeKey));
   // Assignment references are opaque. Account IDs and passwords never enter the clinical snapshot.
   function staffRef(account) {
@@ -271,6 +284,11 @@ function createAccess(ui) {
     const account = currentIssued();
     const ref = account ? staffRef(account) : defaultStaffRef;
     return staffMembers().find((m) => m.ref === ref) || null;
+  }
+  function activeWorkRef() {
+    if (role === 'staff') return signedInStaff()?.ref;
+    const account = role === 'volunteer' && currentIssued();
+    return account ? staffRef(account) : null;
   }
   const familyId = () => currentIssued()?.patient || 'DOC-0001';
   const canIssue = () => admin() && currentRoute() === 'account-settings';
@@ -325,6 +343,15 @@ function createAccess(ui) {
   }
   const readAssigned = (f) => [...new Set(new FormData(f).getAll('assigned').filter(canEnroll))];
   const canAssign = () => canIssue() || !!(adminActor() && currentRoute() === 'admin-team');
+  function memberByRef(ref) {
+    if (ref === defaultStaffRef && enabled('staff'))
+      return { id: 'staff', role: 'staff', name: accountName('staff') };
+    const a = myAccounts().find(
+      (row) => row.on && (row.role === 'staff' || volunteer(row)) && staffRef(row) === ref,
+    );
+    return a && { id: a.id, role: a.role, name: a.sample ? sampleName(a) : a.alias };
+  }
+  registerDuties(ui, { canAssign, memberByRef, logIssued });
   handlers.volAssign = (id) => {
     if (!canAssign()) return;
     const a = myAccounts().find((r) => volunteer(r) && (r.id === id || staffRef(r) === id));
@@ -357,6 +384,7 @@ function createAccess(ui) {
 
   const { beginReview, endReview, reviewButton, reviewBar } = createReview(ui, {
     admin,
+    openAccounts,
     reviewing,
     patientExists,
     patientOption,
@@ -383,61 +411,114 @@ function createAccess(ui) {
     patientOption,
   });
   function issuedCard(a) {
+    const ref = a.role === 'family' ? '' : staffRef(a);
     return `<article class="v-box v-between"><div class="v-stack">
       <div class="v-row"><h2>${a.sample ? sampleName(a) : h(a.alias)} · ${volunteer(a) ? t('志愿者', 'Volunteer') : roleName(a.role)}</h2>${tag(a.on ? t('使用中', 'Active') : t('已停用', 'Disabled'), a.on ? '' : 'warm')}</div>
-      ${a.sample ? '' : `<p>${t('账号', 'ID')} · ${h(a.id)}</p>`}<p>${a.patient ? h(a.patient) + ' · ' : ''}${a.sample && a.patient ? t(...exampleFor(a.patient).summary) : scope(a.role)}</p>
+      ${a.sample ? '' : `<p>${t('账号', 'ID')} · ${h(a.id)}</p>`}
+      ${a.role === 'family' ? accountData(state, a.patient, ui, a.sample ? a.patient : patientOption(a.patient)) : ui.duties.summary(ref)}
         ${volunteer(a) ? `<p>${t('已分配', 'Assigned')} · ${assignedIds(a).map(h).join('、') || t('暂无患者', 'None')}</p>` : ''}</div>
-      <div class="v-row">${volunteer(a) ? btn('family', t('分配患者', 'Assign patients'), action('volAssign', a.id), 'soft') : ''}${btn('', a.on ? t('停用账号', 'Disable account') : t('恢复账号', 'Enable account'), action('toggle-issued', a.id))}${a.on && a.role === 'staff' ? ui.handoverLink(staffRef(a)) : ''}</div></article>`;
+      <div class="v-row">${ref && a.on ? ui.duties.button(ref) : ''}${volunteer(a) ? btn('family', t('分配患者', 'Assign patients'), action('volAssign', a.id), 'soft') : ''}${btn('', a.on ? t('停用账号', 'Disable account') : t('恢复账号', 'Enable account'), action('toggle-issued', a.id))}${a.on && a.role === 'staff' ? ui.handoverLink(ref) : ''}</div></article>`;
   }
   handlers['add-account'] = () => {
     if (!canIssue()) return;
     modal(
       t('新增账号', 'New account'),
       `<form id="new-account" class="v-stack" data-ui-form="issue" autocomplete="off">
-      <p class="v-note">${t('仅供演示，请用虚构称呼。账号和密码自动生成，退出后可在本标签页登录，关闭标签页后失效。', 'Use a fictional name. The generated demo ID and password work after sign-out in this tab until it closes.')}</p>
       ${field(t('账号类型', 'Account type'), `<select name="kind">${['family', 'staff', 'volunteer'].map((k) => opt(k, roleName(k))).join('')}</select>`)}
+      <fieldset class="patient-mode" aria-label="${t('患者档案', 'Patient record')}">
+        <label><input type="radio" name="patientMode" value="existing" checked>${icon('folder')}${t('已有档案', 'Existing record')}</label>
+        <label><input type="radio" name="patientMode" value="new">${icon('plus')}${t('新建患者', 'New patient')}</label>
+      </fieldset>
       ${field(
-        t('绑定患者档案', 'Link patient record'),
+        t('选择患者', 'Patient'),
         `<select name="patient" required>${opt('', t('请选择患者', 'Select a patient'))}${state.patients
           .filter((p) => !p.archivedAt)
           .map((p) => opt(p.id, patientOption(p.id)))
           .join('')}</select>`,
       )}
+      <fieldset class="v-stack new-patient-fields" hidden disabled>
+        ${CareCloud.active ? `<p>${t('共享模拟库仅支持已有档案。断开后可在本地新建患者。', 'The shared demo uses a fixed patient list. Disconnect to create a local patient.')}</p>` : enrollmentFields(ui, true)}
+        <label class="v-tick" hidden><input name="confirmName" type="checkbox"><span></span></label>
+      </fieldset>
       ${assignmentFields()}
-      ${field(t('账号称呼', 'Display name'), input('alias', '', 'required maxlength="24"'))}
-      <p class="v-muted" id="new-scope"></p></form>`,
+      ${field(t('账号称呼', 'Display name'), input('alias', '', 'required maxlength="24"'))}</form>`,
       'new-account',
       t('创建账号', 'Create account'),
       '',
       'plus',
     );
     const f = dialog.querySelector('#new-account');
+    const submit = dialog.querySelector('[form="new-account"]');
+    const modes = f.querySelector('.patient-mode');
+    const fields = f.querySelector('.new-patient-fields');
     const update = () => {
       const family = f.elements.kind.value === 'family';
+      const creating = family && f.elements.patientMode.value === 'new';
       const list = f.querySelector('.assign-list');
       list.disabled = f.elements.kind.value !== 'volunteer';
       list.hidden = list.disabled;
-      f.elements.patient.disabled = !family;
-      f.elements.patient.closest('label').style.display = family ? '' : 'none';
+      modes.disabled = modes.hidden = !family;
+      fields.disabled = fields.hidden = !creating;
+      f.elements.patient.disabled = f.elements.patient.closest('label').hidden = !family || creating;
+      submit.disabled = creating && CareCloud.active;
+      submit.querySelector('span').textContent = creating
+        ? t('建档并创建账号', 'Create record and account')
+        : t('创建账号', 'Create account');
       f.elements.alias.placeholder = family
         ? t('例如，小林家属', 'e.g. Alex’s family')
         : t('例如，随访员小陈', 'e.g. Casey');
-      f.querySelector('#new-scope').textContent = scope(f.elements.kind.value);
+      dialog.querySelector('#v-error').textContent = '';
     };
     f.elements.kind.onchange = update;
+    modes.onchange = update;
+    if (f.elements.patientName)
+      f.elements.patientName.oninput = () => {
+        const check = f.elements.confirmName;
+        check.checked = false;
+        check.closest('label').hidden = true;
+        dialog.querySelector('#v-error').textContent = '';
+      };
     update();
   };
-  forms.issue = (f, val) => {
-    if (!canIssue() || f.id !== 'new-account') return;
+  forms.issue = (f, val, data) => {
+    if (!canIssue() || !dialog.open || f !== dialog.querySelector('#new-account')) return;
     const kind = val('kind'),
-      patient = kind === 'family' ? val('patient') : '',
       alias = val('alias');
-    if (
-      !alias ||
-      !['family', 'staff', 'volunteer'].includes(kind) ||
-      (kind === 'family' && !canEnroll(patient))
-    )
+    if (!alias || alias.length > 24 || !['family', 'staff', 'volunteer'].includes(kind))
       return error(t('请核对称呼和档案。', 'Check the name and record.'));
+    let patient = '',
+      file;
+    if (kind === 'family') {
+      if (val('patientMode') === 'new') {
+        if (CareCloud.active) return;
+        file = patientRecord(state.patients, data);
+        if (!file?.name)
+          return error(t('请核对患者姓名和基本信息。', 'Check the patient name and details.'));
+        const same = state.patients.find((p) =>
+          [p.name, ...((demoWorkspace && demoNames.get(p.id)) || [])].some(
+            (name) => name && name.toLowerCase() === file.name.toLowerCase(),
+          ),
+        );
+        const check = f.elements.confirmName;
+        if (same && (!check.checked || check.dataset.name !== file.name)) {
+          check.closest('label').hidden = false;
+          check.nextElementSibling.textContent = t(
+            '已核对，另建同名患者档案',
+            'Confirmed a different patient with the same name',
+          );
+          check.dataset.name = file.name;
+          return error(
+            t(`已有同名档案 ${same.id}，请核对。`, `Check the matching record ${same.id}.`),
+            check,
+          );
+        }
+        patient = file.id;
+      } else {
+        patient = val('patient');
+        if (val('patientMode') !== 'existing' || !canEnroll(patient))
+          return error(t('请选择已有患者。', 'Select an existing patient.'));
+      }
+    }
     const rows = issued();
     let id = demoNumber();
     while (rows.some((a) => a.id === id)) id = demoNumber();
@@ -452,17 +533,44 @@ function createAccess(ui) {
       demo: demoWorkspace,
       on: true,
     };
-    accountFilter = 'all';
-    saveIssued([a, ...rows]);
+    // Credentials stay in this tab. Persist the clinical workspace last so a failed
+    // write cannot leave an unlinked patient, orphaned account or audit entry.
+    const previous = state;
+    const prior = [issuedKey, issuedKey + '.log.' + demoWorkspace].map((key) => [
+      key,
+      sessionStorage.getItem(key),
+    ]);
+    try {
+      saveIssued([a, ...rows]);
+      logIssued(a, 'create');
+      if (file) {
+        replaceState(structuredClone(previous));
+        state.patients.unshift(file);
+        persistState((message) => {
+          throw new Error(message);
+        });
+      }
+    } catch {
+      replaceState(previous);
+      for (const [key, value] of prior) {
+        if (value === sessionStorage.getItem(key)) continue;
+        if (value === null) sessionStorage.removeItem(key);
+        else sessionStorage.setItem(key, value);
+      }
+      return error(
+        t('未能保存，请检查浏览器存储空间后重试。', 'Unable to save. Check browser storage and retry.'),
+      );
+    }
+    rememberAccountRole('all');
     if (kind === 'volunteer' && a.assigned.length)
       ui.syncVolunteerScope(volunteerProfile(a), [], a.assigned);
-    logIssued(a, 'create');
     legacyHooks.render();
     legacyHooks.openDialog(
       t('账号已创建', 'Account created'),
-      `<div class="v-area v-stack"><h2>${h(alias)} · ${roleName(kind)} ${h(patient)}</h2>
+      `<div class="v-area v-stack"><h2>${h(alias)} · ${roleName(kind)}</h2>
+      ${patient ? `<p>${h(patientOption(patient))}</p>` : ''}
       <p>${t('演示账号', 'Demo ID')} <b>${a.id}</b></p><p>${t('演示密码', 'Demo password')} <b>${a.code}</b></p>
-      <p>${t('请记下账号和密码。退出管理员后，在当前标签页登录即可。', 'Note these details. Sign out and sign in again in this tab.')}</p></div>`,
+      <small>${t('仅在当前标签页有效', 'Valid in this tab only')}</small></div>`,
       btn('', t('完成', 'Done'), 'data-action="close-dialog"', 'solid'),
     );
   };
@@ -487,27 +595,30 @@ function createAccess(ui) {
   };
   function adminView() {
     if (currentRoute() === 'accounts')
-      return `<section class="v-area v-stack admin-home"><div class="v-between account-title"><h1>${ui.pic('home')}${t('管理首页', 'Administration')}</h1>${roleDemo.launcher()}</div>${ui.overview(adminLinks())}</section>`;
+      return `<section class="v-area v-stack admin-home"><div class="v-between account-title"><h1>${ui.pic('home')}${t('管理首页', 'Administration')}</h1>${roleDemo.launcher()}</div>${ui.overview()}</section>`;
     if (currentRoute().startsWith('admin-') && routes[currentRoute()])
       return `<section class="v-area v-stack v-${currentRoute()}">${routes[currentRoute()]()}</section>`;
+    const rows = myAccounts();
+    const accountFilter = accountRole();
     return `<section class="v-area v-stack admin-accounts"><div class="v-between account-title"><h1>${ui.pic('account')}${t('账号管理', 'Account management')}</h1><div class="v-row">${reviewButton('home', '', '管理首页', 'Admin home', 'home')}${btn('plus', t('新增账号', 'New account'), action('add-account'), 'solid')}</div></div>
-      ${demoWorkspace || myAccounts().length ? accountFilters() : ''}
-      ${myAccounts()
+      ${accountFilters(accountCounts(rows), accountFilter)}
+      ${rows
         .filter((a) => !a.sample && (accountFilter === 'all' || a.role === accountFilter))
         .map(issuedCard)
         .join('')}
-      ${['family', 'staff', 'volunteer']
+      ${accountRoles
         .filter((id) => accountFilter === 'all' || accountFilter === id)
         .map((id) =>
           id === 'volunteer'
-            ? myAccounts()
+            ? rows
                 .filter((a) => a.sample && volunteer(a))
                 .map(issuedCard)
                 .join('')
-            : `<div class="v-box v-between"><div class="v-stack"><div class="v-row"><h2>${accountName(id)} · ${roleName(id)}</h2>${tag(enabled(id) ? t('使用中', 'Active') : t('已停用', 'Disabled'), enabled(id) ? '' : 'warm')}</div><p>${demoWorkspace && id === 'family' ? 'DOC-0001 · ' + t(...examples[0].summary) : scope(id)}</p></div><div class="v-row">${btn('', enabled(id) ? t('停用账号', 'Disable account') : t('恢复账号', 'Enable account'), action('toggle', id))}${id === 'staff' && enabled(id) ? ui.handoverLink(defaultStaffRef) : ''}</div></div>${myAccounts()
-                .filter((a) => a.sample && a.role === id)
-                .map(issuedCard)
-                .join('')}`,
+            : `<div class="v-box v-between"><div class="v-stack"><div class="v-row"><h2>${accountName(id)} · ${roleName(id)}</h2>${tag(enabled(id) ? t('使用中', 'Active') : t('已停用', 'Disabled'), enabled(id) ? '' : 'warm')}</div>${id === 'family' ? accountData(state, 'DOC-0001', ui) : ui.duties.summary(defaultStaffRef)}</div>
+            <div class="v-row">${id === 'staff' && enabled(id) ? ui.duties.button(defaultStaffRef) : ''}${btn('', enabled(id) ? t('停用账号', 'Disable account') : t('恢复账号', 'Enable account'), action('toggle', id))}${id === 'staff' && enabled(id) ? ui.handoverLink(defaultStaffRef) : ''}</div></div>${rows
+              .filter((a) => a.sample && a.role === id)
+              .map(issuedCard)
+              .join('')}`,
         )
         .join('')}</section>`;
   }
@@ -569,8 +680,8 @@ function createAccess(ui) {
       f.reset();
       sessionStorage.setItem(sessionKey, 'demo-' + demo.role);
       sessionStorage.setItem(
-        openTrialSettings && demo.role === 'admin' ? 'care.openSettings' : 'care.openAdmin',
-        (demo.role === 'admin' && openTrialSettings) || '1',
+        adminEntry && demo.role === 'admin' ? 'care.openSettings' : 'care.openAdmin',
+        (demo.role === 'admin' && adminEntry) || '1',
       );
       history.replaceState(null, '', '#' + start());
       location.reload();
@@ -606,7 +717,7 @@ function createAccess(ui) {
   });
   const lockView = installAccessGuards({
     getRole: () => role,
-    signedInStaff,
+    activeWorkRef,
     reviewing,
     enabled,
     enter,
@@ -645,11 +756,13 @@ function createAccess(ui) {
     currentIssued,
     staffMembers,
     signedInStaff,
+    activeWorkRef,
     adminActor,
     accountHistory,
     volunteers,
     familyId,
     demoCalls,
+    disabledDemoMembers,
     appendCall,
     volunteerView,
     adminView,

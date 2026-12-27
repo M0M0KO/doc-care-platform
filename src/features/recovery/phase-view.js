@@ -90,7 +90,7 @@ export function registerPhaseView(ui, openMilestone) {
         <div class="v-row">${show ? stageButton(row) : ''}${shortcuts(p, row)}</div>
       </article>`;
   };
-  ui.phaseSummary = (p) => {
+  ui.phaseSummary = (p, record = '') => {
     if (!ui.staff() || !eligible(p)) return '';
     const plan = p.phasePlan;
     const control = allow(ui, p)
@@ -101,12 +101,12 @@ export function registerPhaseView(ui, openMilestone) {
           'soft',
         )
       : '';
-    if (!plan)
-      return `<div class="v-between phase-setup"><span>${t('根据基准日跟进阶段结局，可与周期电话并用。', 'Use date windows to track milestones alongside repeat calls.')}</span>${control}</div>`;
+    const buttons = control || record ? `<div class="v-row">${control}${record}</div>` : '';
+    if (!plan) return buttons;
     const rows = phaseRows(state, workTime(), p.id);
-    if (!rows.length) return control;
+    if (!rows.length) return buttons;
     const pending = rows.filter((x) => x.open).length;
-    return `<section class="phase-section"><div class="v-between"><h3>${t('阶段随访', 'Milestones')} · ${t(`${pending} 项待跟进`, `${pending} open`)}</h3>${control}</div>
+    return `<section class="phase-section"><div class="v-between"><h3>${t('阶段随访', 'Milestones')} · ${t(`${pending} 项待跟进`, `${pending} open`)}</h3>${buttons}</div>
       <p>${anchorTitle(plan, t)} · ${h(plan.base)} · ±${plan.window} ${t('天', 'days')}</p>
       <div class="phase-rows">${rows.map((r) => ui.phaseItem(r, p)).join('')}</div>
     </section>`;

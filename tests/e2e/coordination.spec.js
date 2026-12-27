@@ -1,4 +1,4 @@
-import { test, expect, login, navigate, demoState } from './fixtures.js';
+import { test, expect, login, navigate, demoState, revealAvailable } from './fixtures.js';
 
 const action = (page, key, id) =>
   page.locator(`[data-ui="${key}"]${id ? '[data-val="' + id + '"]' : ''}`);
@@ -30,6 +30,7 @@ test.beforeEach(async ({ page }) => {
 });
 test('随访分工、退回补充和审核保留通话原件，专业问题单独交由工作人员回复', async ({ page }) => {
   await login(page, 'staff');
+  const initial = await demoState(page);
   await navigate(page, 'work-calls');
   await action(page, 'team-assign-vol', callId).click();
   await control(page, 'assign-volunteer', 'volunteer').selectOption('call-xu');
@@ -50,7 +51,7 @@ test('随访分工、退回补充和审核保留通话原件，专业问题单�
   const question = snapshot.serviceRequests.at(-1);
   expect(question.origin).toBe('volunteer');
   expect(snapshot.patients[0].status).not.toBe('done');
-  expect(snapshot.handledTasks || []).toHaveLength(0);
+  expect(snapshot.handledTasks).toEqual(initial.handledTasks);
   await change(page, 'staff');
   await action(page, 'review-inbox').click();
   await action(page, 'read-volunteer', callId).click();
@@ -147,6 +148,7 @@ test('家属预约和改约经工作人员确认，追问保留办结记录和�
 test('交接需接班人确认，管理员可按组分配、查询记录并调整任务', async ({ page }) => {
   await login(page, 'staff');
   await page.locator('#main [data-ui=team-hand]').click();
+  const priorOffers = Object.values((await demoState(page)).taskAssignments).filter((a) => a.handoff);
   const tasks = control(page, 'team-transfer', 'tasks');
   const ids = await tasks.evaluateAll((inputs) => inputs.map((el) => el.value));
   expect(ids.length).toBeGreaterThan(1);
@@ -165,7 +167,7 @@ test('交接需接班人确认，管理员可按组分配、查询记录并调�
   await submit(page, 'team-decline');
   await change(page, '900001');
   await action(page, 'team-filter', 'handover').click();
-  await expect(page.locator('[data-admin-task]')).toHaveCount(ids.length - 3);
+  await expect(page.locator('[data-admin-task]')).toHaveCount(priorOffers.length + ids.length - 3);
   await action(page, 'team-filter', 'all').click();
   await action(page, 'team-open', ids[0]).click();
   await control(page, 'team-transfer', 'target').selectOption('team-lin');
@@ -186,7 +188,7 @@ test('交接需接班人确认，管理员可按组分配、查询记录并调�
   await navigate(page, 'admin-stats');
   await action(page, 'stats-period', '7').click();
   await expect(page.locator('#work-stats')).toContainText('2026-12-20');
-  await expect(page.locator('#work-stats h2')).toHaveText('期间质量');
+  await expect(page.locator('#work-stats h2')).toHaveText('任务完成与响应');
   await expect(page.locator('#work-stats .coord-table')).toHaveCount(0);
   await navigate(page, 'admin-stats/workload');
   await expect(page.locator('#work-stats h2')).toHaveText('团队工作量');
@@ -257,8 +259,9 @@ test('停用账号解除档案和待办，管理员日志不显示记录正文�
   await submit(page, 'patient-group');
   await navigate(page, 'account-settings');
   const before = await demoState(page);
+  const closed = new Set(before.handledTasks.map((r) => r.id));
   const affected = Object.entries(before.taskAssignments)
-    .filter(([, r]) => r.staffRef === 'team-zhou')
+    .filter(([id, r]) => r.staffRef === 'team-zhou' && !closed.has(id))
     .map(([id]) => id);
   expect(affected.length).toBeGreaterThan(0);
   page.once('dialog', (d) => d.accept());
@@ -266,8 +269,10 @@ test('停用账号解除档案和待办，管理员日志不显示记录正文�
   const after = await demoState(page);
   for (const id of affected) expect(after.taskAssignments[id].staffRef).toBe('');
   expect(after.patients[0].coordinator).toBeUndefined();
+  expect(after.handledTasks).toEqual(before.handledTasks);
   await navigate(page, 'admin-log');
   const log = page.locator('#coord-log');
+  await action(page, 'audit-scope', 'access').click();
   await expect(log).toContainText('停用账号');
   await action(page, 'audit-scope', 'records').click();
   await expect(log).toContainText('日常记录');
@@ -276,9 +281,10 @@ test('停用账号解除档案和待办，管理员日志不显示记录正文�
 test('手机管理菜单切回首页，管理偏好在工作人员和家属实际界面生效', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, '900001');
-  await action(page, 'admin-view', 'team').click();
   await action(page, 'admin-menu').click();
-  await expect(page.locator('.management-nav .rail-main')).toHaveCount(10);
+  await page.locator('.management-nav .rail-main[data-val=team]').click();
+  await action(page, 'admin-menu').click();
+  await expect(page.locator('.management-nav .rail-main')).toHaveCount(9);
   await expect(page.locator('.management-nav [data-val="research"]')).toBeVisible();
   await page.locator('.management-nav .rail-main[data-val="settings"]').click();
   await action(page, 'admin-view', 'settings:limits').click();
@@ -287,6 +293,7 @@ test('手机管理菜单切回首页，管理偏好在工作人员和家属实�
   await expect(page.locator('#coord-settings')).toContainText('偏好已保存');
   await action(page, 'admin-menu').click();
   await page.locator('.management-nav [data-val="assistants"]').click();
+  await action(page, 'admin-view', 'assistants:family').click();
   await control(page, 'coord-settings', 'shortcuts').selectOption('no');
   await submit(page, 'coord-settings');
   await action(page, 'admin-menu').click();
@@ -307,6 +314,8 @@ test('手机管理菜单切回首页，管理偏好在工作人员和家属实�
 });
 test('未接通审核与内部重试独立，家属仍可申请回拨且不显示内部计划', async ({ page }) => {
   await login(page, 'volunteer');
+  await revealAvailable(page);
+  const prior = (await demoState(page)).handledTasks;
   await action(page, 'vol-claim', 'DOC-0001').click();
   await action(page, 'vol-note', 'DOC-0001').click();
   await page.locator('#vol-note .v-choice').nth(1).click();
@@ -321,7 +330,8 @@ test('未接通审核与内部重试独立，家属仍可申请回拨且不显�
   await control(page, 'call-check', 'decision').selectOption('approved');
   await submit(page, 'call-check');
   const latest = await demoState(page);
-  expect(latest.handledTasks.map((t) => t.id)).toEqual([id]);
+  expect(latest.handledTasks[0].id).toBe(id);
+  expect(latest.handledTasks.slice(1)).toEqual(prior);
   expect(latest.patients[0].followUp.at).toBe('2026-12-29T10:00');
   await page.locator('#branch-work-calls .rail-child[data-val=calls]').click();
   await action(page, 'filter', 'regular').click();
@@ -348,6 +358,7 @@ test('未接通审核与内部重试独立，家属仍可申请回拨且不显�
 
 test('工作人员先收回志愿者任务才能记录，明确约好的回拨才会出现在家属预约中', async ({ page }) => {
   await login(page, 'volunteer');
+  await revealAvailable(page);
   await action(page, 'vol-claim', 'DOC-0001').click();
   await change(page, 'staff');
   await navigate(page, 'work-calls');

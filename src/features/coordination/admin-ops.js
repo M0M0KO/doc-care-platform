@@ -1,10 +1,10 @@
 import { recordRef } from '../../core/records.js';
 import { assignTask } from '../staff/ownership.js';
 import { eligible, followId, timelineStamp, workTime } from '../staff/schedule.js';
-import { delegate, workLog } from './work.js';
+import { delegate, onLeave, waitingContact, workLog } from './work.js';
 
-export const onLeave = (data, ref, now = workTime()) =>
-  data.staffLeaves?.find((r) => !r.endedAt && r.fromRef === ref && r.start <= now && now < r.end);
+export { onLeave };
+export const staffCallPool = 'staff-pool';
 
 const noteValid = (reason) => typeof reason === 'string' && !!reason.trim() && reason.length <= 500;
 const validTime = (at) => typeof at === 'string' && at.length === 16 && timelineStamp(at) === at;
@@ -13,14 +13,21 @@ const adminOnly = (actor) => actor?.ref === 'admin';
 // Intervals are half-open. One person can cover several colleagues, but never while away.
 export function scheduleLeave(
   data,
-  staff,
+  members,
   { fromRef, toRef, start, end, reason },
   actor,
   now = workTime(),
 ) {
-  const from = staff.find((m) => m.ref === fromRef);
-  const to = staff.find((m) => m.ref === toRef);
-  if (!adminOnly(actor) || !from || !to || from === to || !noteValid(reason)) return 'invalid';
+  const from = members.find((m) => m.ref === fromRef);
+  const caller = Array.isArray(from?.assigned);
+  const pool = caller && toRef === staffCallPool;
+  const to = members.find((m) => m.ref === toRef);
+  if (!adminOnly(actor) || !from || fromRef === toRef || !noteValid(reason)) return 'invalid';
+  if (pool ? !members.some((m) => !m.assigned) : !to || caller !== Array.isArray(to.assigned))
+    return 'invalid';
+  // A scheduled substitution never grants patient access. The live scope can narrow it at any time.
+  const shared = caller && !pool ? from.assigned.filter((id) => to.assigned.includes(id)) : [];
+  if (caller && !pool && !shared.length) return 'scope';
   if (!validTime(start) || !validTime(end) || start >= end || end <= now) return 'time';
   const leaves = (data.staffLeaves ??= []);
   if (
@@ -37,8 +44,9 @@ export function scheduleLeave(
     id: recordRef(),
     fromRef,
     from: from.name,
-    toRef,
-    to: to.name,
+    toRef: pool ? '' : toRef,
+    to: pool ? '工作人员' : to.name,
+    ...(caller ? { role: 'volunteer', shared } : {}),
     start,
     end,
     reason: reason.trim(),
@@ -55,6 +63,43 @@ export function stopLeave(leave, reason, actor, now = workTime()) {
   return true;
 }
 
+// Staff responsibility and the caller for a round are independent. Never move
+// an already submitted call, its clarification request, or an unrelated review.
+function coverCall(data, task, a, now, log) {
+  if (task.category !== 'contact' || (!a.volunteer && !a.callCover)) return;
+  const p = data.patients.find((row) => row.id === task.patientId);
+  if (!eligible(p) || task.id !== followId(p) || p.status === 'done' || waitingContact(p)) return;
+  const cover = a.callCover;
+  if (cover) {
+    const leave = data.staffLeaves.find((r) => r.id === cover.leaveId);
+    if (!leave || (!leave.endedAt && now < leave.end)) return;
+    const unchanged = cover.toRef ? a.volunteer?.ref === cover.toRef : a.staffOnly && !a.volunteer;
+    if (unchanged && p.volunteerScope?.[leave.fromRef] !== false) {
+      log('coverEnd', leave.endedBy || leave.by, a.volunteer?.name || '工作人员', leave.from);
+      a.volunteer = { ref: leave.fromRef, name: leave.from };
+      delete a.staffOnly;
+    }
+    delete a.callCover;
+  }
+  const leave = a.volunteer && onLeave(data, a.volunteer.ref, now);
+  if (leave?.role !== 'volunteer') return;
+  const authorised =
+    leave.toRef &&
+    !leave.substituteDisabled &&
+    leave.shared?.includes(p.id) &&
+    p.volunteerScope?.[leave.toRef] !== false &&
+    !onLeave(data, leave.toRef, now);
+  log('coverStart', leave.by, leave.from, authorised ? leave.to : '工作人员');
+  a.callCover = { leaveId: leave.id, toRef: authorised ? leave.toRef : '' };
+  if (authorised) {
+    a.volunteer = { ref: leave.toRef, name: leave.to };
+    delete a.staffOnly;
+  } else {
+    delete a.volunteer;
+    a.staffOnly = true;
+  }
+}
+
 // Only touch work that is still open. The cover marker disappears on any explicit
 // reassignment or accepted handover. Never pull such work back when leave ends.
 export function applyLeaves(data, tasks, now = workTime()) {
@@ -68,6 +113,7 @@ export function applyLeaves(data, tasks, now = workTime()) {
       a.updatedAt = now;
       changed = true;
     };
+    coverCall(data, task, a, now, log);
     if (a.cover) {
       const leave = data.staffLeaves.find((r) => r.id === a.cover.leaveId);
       if (leave && (leave.endedAt || now >= leave.end)) {
@@ -159,7 +205,7 @@ export function applyBatch(
     (!owner && !volunteer) ||
     (owner && (owner.assigned || onLeave(data, owner.ref, now))) ||
     (volunteer && !Array.isArray(volunteer.assigned)) ||
-    (dispatch && !volunteer)
+    (dispatch && (!volunteer || onLeave(data, volunteer.ref, now)))
   )
     return null;
   const result = { owners: 0, tasks: 0, access: 0, calls: 0, skipped: 0 };

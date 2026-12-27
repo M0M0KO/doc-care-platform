@@ -1,41 +1,22 @@
-import { agentConsole } from '../agents/console.js';
+import { agentKeyButton } from '../agents/console.js';
+import { currentPanel } from '../../core/navigation.js';
+import { assistantWork } from '../agents/assistant-work.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { state } from '../../data/store.js';
 import { money, budgetSummary } from '../../legacy/dashboard.js';
 
 function registerProject(ui) {
   const { h, t, register, btn, intro, pic, tag, hint, field, input } = ui;
+  register('admin-assistants', () =>
+    ui.adminActor()
+      ? intro('admin-assistants', 'assistant', agentKeyButton(ui)) +
+        ui.adminTabs('assistants') +
+        '<div id="agent-api-panel" hidden></div>' +
+        assistantWork(ui) +
+        (currentPanel() === 'family' ? ui.controlSettings(true) : '')
+      : '',
+  );
   const project = {
-    'admin-assistants': [
-      [
-        'assistant',
-        '照护助手',
-        'Care assistant',
-        '接收家属记录、回答常见问题，把需要核对的事交给人。',
-        'Collects notes, answers common questions and offers a staff handover.',
-      ],
-      [
-        'eeg',
-        '专项工具',
-        'Specialist tools',
-        '分别核对病历、脑电、核磁和 PET 的资料来源和检查日期。',
-        'Check sources and dates for clinical, EEG, MRI and PET records.',
-      ],
-      [
-        'report',
-        '汇总助手',
-        'Summary assistant',
-        '同一患者、同一日期的资料有变化才更新报告。未变化时沿用已有版本。',
-        'Uses existing records for the selected visit. An unchanged set reuses the saved report.',
-      ],
-      [
-        'folder',
-        '人工核对',
-        'Staff review',
-        '检查报告来源、随访结局和量表记录。',
-        'Checks sources, follow-up outcomes and assessments.',
-      ],
-    ],
     architecture: [
       [
         'family',
@@ -101,9 +82,7 @@ function registerProject(ui) {
     register(
       route,
       () => `${intro(route, rows[0][0], ui.reviewButton('home', '', '管理首页', 'Admin home', 'home'))}
-    ${route === 'admin-assistants' ? agentConsole(ui) : ''}
     <div class="v-two">${rows.map(([art, cn, en, zhBody, enBody]) => `<article class="v-box v-task-lead">${pic(art)}<div><h2>${t(cn, en)}</h2><p>${t(zhBody, enBody)}</p></div></article>`).join('')}</div>
-    ${route === 'admin-assistants' ? `${ui.controlSettings(true)}<div class="v-row">${btn('notes', t('查看分析准备情况', 'Check inputs'), ui.action('admin-view', 'analysis'))}${btn('file', t('打开综合报告', 'View reports'), ui.action('admin-view', 'reports'))}</div>` : ''}
     `,
     );
   const costs = {

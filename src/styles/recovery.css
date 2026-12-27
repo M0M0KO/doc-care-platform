@@ -1,34 +1,15 @@
 .milestones {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.milestones > summary {
-  cursor: pointer;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.55rem;
-  list-style: none;
+.milestones > summary > span:first-of-type {
+  flex: 1;
 }
-.milestones > summary::-webkit-details-marker {
+.recovery-mark {
+  max-width: 54%;
+}
+.recovery-mark:empty {
   display: none;
-}
-.milestones > summary strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65rem;
-  font-size: 1.1rem;
-}
-.milestones summary .recovery-mark::after {
-  content: '⌄';
-  font-size: 1.2rem;
-  margin-left: 0.45rem;
-}
-.milestones[open] summary .recovery-mark::after {
-  content: '⌃';
-}
-.milestones > .v-stack {
-  margin-top: 1rem;
 }
 .recovery-list {
   display: grid;
@@ -51,7 +32,6 @@
   max-width: 100%;
   min-width: 0;
 }
-.phase-setup,
 .phase-preview,
 .phase-section {
   border: 1px solid var(--line);
@@ -135,8 +115,58 @@
 #trajectory {
   min-width: 0;
   container-type: inline-size;
+}
+.milestones .v-stack > * + #trajectory {
   border-top: 1px solid #dbe8e4;
   padding-top: 1rem;
+}
+.v-mode #trajectory .track-actions .v-btn[aria-pressed='true'],
+.v-mode #trajectory .track-actions .v-btn.selected-range {
+  background: var(--primary);
+  color: white;
+}
+.v-mode #trajectory .track-actions [aria-expanded='true'] {
+  border-color: var(--primary);
+}
+.track-range[hidden] {
+  display: none;
+}
+.track-scales {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  min-width: 0;
+}
+.track-scales:has(.track-scale > details[open]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.track-scale {
+  min-width: 0;
+}
+.track-scale > details[open] + .track-preview {
+  display: none;
+}
+.track-scale > details:not([open]) {
+  border-bottom: none;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.track-preview {
+  padding: 0 0.8rem 0.8rem;
+  background: white;
+  border: 1px solid var(--line);
+  border-top: none;
+  border-radius: 0 0 21px 21px;
+}
+.track-preview > div {
+  overflow-x: auto;
+}
+.track-preview .crs-graphs {
+  min-width: var(--plot-min);
+}
+.track-preview .crs-top {
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
 }
 #trajectory h3,
 #trajectory p {
@@ -154,9 +184,7 @@
   align-items: end;
 }
 .track-range .v-field,
-.track-range input[type='date'],
-.track-cell,
-.track-cell > div {
+.track-range input[type='date'] {
   min-width: 0;
 }
 .track-error:empty {
@@ -165,88 +193,155 @@
 .track-error {
   color: #8a3907;
 }
-.track-results {
+.track-results,
+.track-comparison {
   scroll-margin-top: 6rem;
   min-width: 0;
 }
 .track-table {
-  display: grid;
-  border: 1px solid #d6e7e2;
+  border: 1px solid var(--line);
   border-radius: 1rem;
-  overflow: hidden;
+  font-variant-numeric: tabular-nums;
 }
-.track-row {
+.track-table .track-day {
+  border: none;
+  background: transparent;
+  border-radius: 0;
+}
+.track-table > [data-track-date] + [data-track-date] {
+  border-top: 1px solid var(--line);
+}
+.track-day > summary,
+.track-empty {
   display: grid;
-  grid-template-columns: 6.8rem 1fr 1.2fr 1.15fr 1fr 1.1fr;
-  font-size: 0.92rem;
-  gap: 0.6rem;
-  padding: 0.8rem;
+  grid-template-columns: 7rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.85rem 1rem;
+  font-size: 1rem;
 }
-.track-row + .track-row {
-  border-top: 1px solid #d6e7e2;
+.track-day:first-child > summary {
+  border-radius: 1rem 1rem 0 0;
 }
-.track-head {
+.track-day[open] > summary {
   background: #eef8f4;
 }
-.track-cell > b {
-  display: none;
+.track-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.15rem;
+  font-weight: 500;
+  color: #335851;
 }
-.track-row time {
-  font-weight: 700;
+.track-highlights > span,
+.track-group > b {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
 }
-.track-table summary {
-  color: #065f54;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0.2rem 0;
+.track-group > b,
+.track-highlights .v-icon {
+  color: var(--primary);
 }
-#trajectory .track-cell p {
-  padding: 0.25rem 0 0.55rem;
+.track-body {
+  padding: 0 1rem;
 }
-.track-band meter {
+.track-group {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  padding: 0.9rem 0;
+}
+.track-group + .track-group {
+  border-top: 1px solid var(--line);
+}
+.track-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  gap: 0.3rem 1rem;
+}
+.track-entry + .track-entry {
+  margin-top: 0.8rem;
+}
+.track-entry p {
+  white-space: pre-wrap;
+}
+.track-signals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem 1.3rem;
+  margin-top: 0.5rem;
+}
+.track-signals meter {
   display: block;
   width: 100%;
-  max-width: 6rem;
-  height: 0.85rem;
-  accent-color: #126c5e;
+  height: 1rem;
+  accent-color: var(--primary);
+}
+.track-signals meter::-webkit-meter-bar {
+  background: #e5efeb;
+  border: none;
+}
+.track-signals meter::-webkit-meter-optimum-value {
+  background: var(--primary);
 }
 @container (max-width:50rem) {
-  .track-table {
-    gap: 0.75rem;
-    border: none;
-    border-radius: 0;
+  .track-group,
+  .track-entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35rem;
   }
-  .track-row {
-    grid-template-columns: 1fr;
-    border: 1px solid #d6e7e2;
-    border-radius: 1rem;
+}
+@container (max-width:34rem) {
+  .track-signals {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .track-head {
-    display: none;
+  .track-day > summary,
+  .track-empty {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    padding: 0.8rem;
   }
-  .track-cell {
-    display: grid;
-    grid-template-columns: minmax(0, 31%) minmax(0, 1fr);
-    gap: 0.55rem;
-    align-items: baseline;
+  .track-day > summary::after {
+    grid-column: 2;
+    grid-row: 1;
   }
-  .track-cell > b {
-    display: block;
-    font-size: 0.86rem;
-    color: #4b6864;
+  .track-highlights {
+    grid-column: 1/-1;
   }
-  .track-row time {
-    background: #eef8f4;
-    padding: 0.45rem 0.6rem;
-    border-radius: 0.5rem;
+  .track-body {
+    padding: 0 0.8rem;
   }
 }
 @container (max-width:31rem) {
   .track-range {
     grid-template-columns: 1fr;
   }
-  .track-actions .v-btn {
-    flex: 1 1 5rem;
-    padding-inline: 0.4rem;
+  .v-mode #trajectory .track-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .v-mode #trajectory .track-actions .v-btn {
+    min-height: 44px;
+    padding: 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+@container care-screen (width < 30rem) {
+  .milestones > summary:has(.recovery-mark) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .milestones > summary:has(.recovery-mark)::after {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .recovery-mark {
+    grid-column: 2;
+    max-width: none;
   }
 }

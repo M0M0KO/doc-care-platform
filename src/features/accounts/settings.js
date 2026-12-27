@@ -2,7 +2,7 @@ import { registerAgentSettings } from './agent-settings.js';
 import { currentRoute, currentPanel } from '../../core/navigation.js';
 import { demoWorkspace, state, persistState } from '../../data/store.js';
 import { CareCloud } from '../../services/demo-cloud.js';
-import { hostedAgentEnabled } from '../../services/hosted-agent.js';
+import { agentAvailable } from '../../services/agent-runtime.js';
 import { waitHours, waitRules } from '../coordination/overdue.js';
 
 const fields = [
@@ -14,16 +14,30 @@ const fields = [
 
 export function registerSettings(ui) {
   let agentPanel;
-  ui.hasModelSettings = () => import.meta.env.CARE_LOCAL_TRIAL || hostedAgentEnabled();
+  ui.hasModelSettings = () =>
+    agentAvailable() ||
+    (demoWorkspace &&
+      (location.protocol === 'file:' ||
+        ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)));
   ui.hasSyncSettings = () => demoWorkspace && CareCloud.enabled;
-  function modelSettings() {
-    if (!ui.hasModelSettings())
-      return ui.hint(
-        ui.t('当前环境不提供模型授权。', 'Model access is unavailable in this environment.'),
-      );
+  ui.modelSettings = (onBack) => {
+    if (!agentAvailable()) {
+      if (!ui.hasModelSettings())
+        return ui.hint(t('当前环境不提供模型授权。', 'Model access is unavailable here.'));
+      const reason = CareCloud.active
+        ? t(
+            '本机模型仅供本地演示使用。请先在「模拟库同步」中断开连接。',
+            'Local model access requires a local demo. Disconnect in Demo sync first.',
+          )
+        : t(
+            '静态页面无法接收密钥。在项目目录运行 npm run demo，打开 http://127.0.0.1:4182/ 后在这里添加 API Key。',
+            'Static pages cannot accept keys. Run npm run demo in the project and open http://127.0.0.1:4182/ to add an API key here.',
+          );
+      return `<section class="v-box v-stack"><h2>${t('模型与 API Key', 'Model & API key')}</h2><p>${reason}</p></section>`;
+    }
     agentPanel ??= registerAgentSettings(ui);
-    return agentPanel();
-  }
+    return agentPanel(onBack);
+  };
   const { register, forms, t, field, input, intro, submit, hint, error, admin } = ui;
   ui.defaultCallback = () =>
     /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(state.preferences?.callback)
@@ -34,7 +48,7 @@ export function registerSettings(ui) {
   ) => `<form id="coord-settings" data-ui-form="coordSettings" class="v-box v-stack">
     <h2>${assistant ? t('家属端快捷提问', 'Family question shortcuts') : t('随访快捷时间', 'Quick callback time')}</h2>
     ${assistant ? field(t('在「问助手」展示常用问题', 'Show common questions in Ask the assistant'), `<select name="shortcuts">${ui.opt('yes', t('显示', 'Show'), state.preferences?.shortcuts === false ? '' : 'yes')}${ui.opt('no', t('隐藏', 'Hide'), state.preferences?.shortcuts === false ? 'no' : '')}</select>`) : field(t('明天回拨的默认时间（北京时间）', 'Default time for tomorrow (UTC+8)'), input('callback', ui.defaultCallback(), 'type="time" required'))}
-    <p class="v-muted">${assistant ? t('仅影响当前工作区的快捷入口。家属仍可直接输入问题。', 'Only affects shortcuts here. Families can still enter questions.') : t('用于工作人员安排回拨时的快捷按钮，已有预约不变。设置保存在当前工作区。', 'Changes the quick button for staff. Existing bookings stay the same.')}</p>
+    <small class="v-muted">${assistant ? t('关闭后，家属仍可手动提问。', 'Families can still type questions when shortcuts are off.') : t('已有预约时间不变。', 'Existing bookings stay the same.')}</small>
     ${
       assistant
         ? ''
@@ -51,7 +65,7 @@ export function registerSettings(ui) {
         ),
       )
       .join('')}</div>
-    <p class="v-muted">${t('演示默认值为求助 24 小时、审核 24 小时、接手 2 小时。按北京时间连续计时，达到时限后在待办中提醒。连接模拟库后设置随工作区同步，不会发送外部通知。', 'Demo defaults are 24 hours for replies and reviews, 2 hours for handovers. Time runs continuously in UTC+8. Connected workspaces share these settings. Reminders appear only in the app.')}</p>`
+    <small class="v-muted">${t('按自然小时计时，超时仅在待办中提醒。', 'Includes nights and weekends. Reminders appear only in Tasks.')}</small>`
     }
     <div class="v-row">${submit('coord-settings', t('保存偏好', 'Save preference'), 'save')}<span role="status"></span></div>
   </form>`;
@@ -89,7 +103,7 @@ export function registerSettings(ui) {
     const head = intro('admin-settings', 'settings') + ui.adminTabs('settings');
     switch (currentPanel()) {
       case 'api':
-        return head + modelSettings();
+        return head + ui.modelSettings();
       case 'sync':
         return (
           head +
@@ -112,7 +126,7 @@ export function registerSettings(ui) {
           ),
         )
         .join('')}</div>
-      ${hint(t('提醒时间适用于当前工作区的所有手表，连接模拟库后随设置同步。连续佩戴不代表有人全天值守。', 'These settings are shared when connected and apply to all watches in this workspace. Continuous wear does not mean 24-hour staffing.'))}
+      <small class="v-muted">${t('适用于工作区内所有手表。连续佩戴不代表有人全天值守。', 'Applies to all watches in this workspace. Continuous wear does not mean 24-hour staffing.')}</small>
       <p class="v-error" data-error role="alert"></p>
       <div class="v-row">${submit('admin-rules', t('保存设置', 'Save settings'), 'save')}<span role="status"></span></div>
     </form>`

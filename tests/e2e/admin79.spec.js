@@ -1,4 +1,4 @@
-import { test, expect, login, demoState } from './fixtures.js';
+import { test, expect, login, navigate, demoState } from './fixtures.js';
 
 const main = (page, id) => page.locator(`.rail-main[data-val="${id}"]`);
 const child = (page, id) => page.locator(`.rail-child[data-val="${id}"]`);
@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await login(page, '900001');
 });
 
-test('首页根据实际待办提供分配入口，侧栏收起后恢复九个功能入口', async ({ page }) => {
+test('首页根据实际待办提供分配入口，收起侧栏不会再插入主菜单', async ({ page }) => {
   const cards = page.locator('.admin-home .admin-links button:visible');
   await expect(cards).toHaveCount(0);
   const first = page.locator('[data-priority-task]').first();
@@ -17,8 +17,10 @@ test('首页根据实际待办提供分配入口，侧栏收起后恢复九个�
   await first.locator('[data-ui=team-open]').click();
   await expect(page.locator('#team-transfer [name=tasks]')).toHaveValue(id);
   await page.locator('#dialog .dialog-header button').first().click();
+  const before = await page.locator('#main').innerText();
   await page.locator('.rail-toggle').click();
-  await expect(cards).toHaveCount(9);
+  await expect(cards).toHaveCount(0);
+  expect(await page.locator('#main').innerText()).toBe(before);
   await page.locator('.rail-toggle').click();
   const count = await filter(page, 'late').locator('strong').textContent();
   await filter(page, 'late').click();
@@ -28,7 +30,9 @@ test('首页根据实际待办提供分配入口，侧栏收起后恢复九个�
 
 test('成员分工与任务分开，指定成员后切换状态保留人员和关键词', async ({ page }) => {
   await main(page, 'team').click();
-  await child(page, 'members').click();
+  await expect(page).toHaveURL(/#admin-team$/);
+  await expect(child(page, 'members')).toHaveAttribute('aria-current', 'location');
+  await expect(page.locator('.team-roster')).toBeVisible();
   await expect(page.locator('#admin-results')).toHaveCount(0);
   const member = page.locator('[data-ui=team-profile][data-val=team-lin]');
   const count = (await member.innerText()).match(/\d+/)[0];
@@ -49,12 +53,11 @@ test('权限变更仅归入操作记录，预览与切换账号相互独立', as
   const before = await demoState(page);
   const switchRole = page.locator('[data-ui=try-role][data-val=staff]');
   await expect(switchRole).toHaveCount(0);
-  await main(page, 'home').click();
-  await page.locator('[data-ui=role-demo]').click();
-  await page.locator('#dialog [data-ui=admin-view][data-val=staff]').click();
+  await navigate(page, 'work-today');
   await expect(page.locator('.v-review')).toContainText('只读');
   await main(page, 'manage').click();
-  await expect(page.locator('.account-filters')).toBeVisible();
+  await expect(page.locator('#branch-manage')).toBeVisible();
+  await expect(page.locator('.account-filters')).toBeHidden();
   expect(await demoState(page)).toEqual(before);
   await page.locator('[data-ui=volAssign][data-val=volunteer]').click();
   await page.locator('[form=assignment]').click();
@@ -77,9 +80,12 @@ test('手机大字号下无需侧栏也能切换分工和任务，英文无横�
   await page.locator('.v-lang').first().click();
   const fits = async () =>
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  await expect(page.locator('.admin-home .admin-links button:visible')).toHaveCount(9);
+  await expect(page.locator('.admin-home .admin-links button:visible')).toHaveCount(0);
   await fits();
-  await page.locator('#main [data-ui=admin-view][data-val=team]').click();
+  await page.locator('[data-ui=admin-menu]').click();
+  await page.locator('.management-nav .rail-main[data-val=team]').click();
+  await expect(page.locator('.team-roster')).toBeVisible();
+  await page.locator('.team-switch').click();
   await expect(page.locator('#admin-results')).toBeVisible();
   await expect(page.locator('.team-filters')).toBeHidden();
   await page.locator('#team-status').selectOption('calls');

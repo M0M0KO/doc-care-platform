@@ -3,31 +3,19 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.agency > summary {
-  cursor: pointer;
-  list-style: none;
-}
-.agency > summary::-webkit-details-marker {
-  display: none;
-}
-.agency > summary .agent-arrow:after {
-  content: '⌄';
-  font-size: 1.4em;
-}
-.agency[open] > summary .agent-arrow:after {
-  content: '⌃';
-}
-.agency > summary .agent-arrow {
-  margin-left: 0.5em;
-}
-.agency summary strong {
+.agency > summary strong {
+  flex: 1;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
-  font-size: 1.12rem;
 }
-.agency .v-stack {
-  margin-top: 1rem;
+.agency > summary .v-tag {
+  max-width: 44%;
+  white-space: normal;
+}
+.agency.v-more > summary::after {
+  margin-left: 0;
 }
 .agent-grid {
   display: grid;

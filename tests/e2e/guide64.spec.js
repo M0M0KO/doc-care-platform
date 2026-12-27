@@ -1,4 +1,4 @@
-import { test, expect, login, navigate, demoState } from './fixtures.js';
+import { test, expect, login, navigate, demoState, revealAvailable } from './fixtures.js';
 
 const action = (page, key, id = '') =>
   page.locator('[data-ui="' + key + '"]' + (id ? '[data-val="' + id + '"]' : ''));
@@ -45,6 +45,7 @@ test('工作人员按需共享时段，志愿者认领、补充，审核后回�
   const card = page.locator('[data-vol-patient="' + first + '"]');
   const focus = card.locator('.vol-call-focus');
   await expect(focus).toHaveCount(0);
+  await revealAvailable(page);
   await action(page, 'vol-claim', first).click();
   await expect(focus).toContainText('18:00');
   await focus.locator('summary').click();
@@ -88,12 +89,13 @@ test('工作人员按需共享时段，志愿者认领、补充，审核后回�
 });
 test('按已分配患者上一通、家属回复和阶段生成英文提问，不复制原文或其他患者资料', async ({ page }) => {
   await login(page, 'volunteer');
+  await revealAvailable(page);
   await action(page, 'vol-claim', first).click();
   const state = await demoState(page);
   const p = state.patients[0];
   p.records.push({
     callId: 'prior',
-    date: '2026-12-10T10:00',
+    date: '2026-12-24T10:00',
     result: 'contacted',
     patientId: p.id,
     volunteerRef: 'colleague',
@@ -104,10 +106,10 @@ test('按已分配患者上一通、家属回复和阶段生成英文提问，�
   });
   p.phasePlan = {
     id: 'phaseTrial',
-    base: '2026-11-25',
+    base: '2026-11-26',
     anchor: 'custom',
     periods: ['month1'],
-    window: 4,
+    window: 1,
     owner: 'team-lin',
     revision: 1,
   };

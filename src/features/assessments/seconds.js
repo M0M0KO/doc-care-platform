@@ -152,6 +152,7 @@ function createSeconds(ui) {
     </section>`;
   }
   ui.secondsTrend = secondsTrend;
+  ui.secondsDetail = secondsDetail;
   // Normalize only bundled fixtures at display time, including old report snapshots.
   ui.examinerLabel = (a) => {
     if (!demoWorkspace) return a.examiner;
@@ -173,11 +174,11 @@ function createSeconds(ui) {
       ['康复科 · 林医生（模拟）', 'Rehabilitation · Dr Lin (demo)'].includes(a.examiner);
     return seededCrs || seededSeconds ? t('康复科 · 林医生', 'Rehabilitation · Dr Lin') : a.examiner;
   };
-  function secondsDetail(r) {
+  function secondsDetail(r, records = state.assessments) {
     const s = r.seconds || {},
       rows = s.items || [],
       professional = staff();
-    const history = assessmentHistory(state.assessments, r);
+    const history = assessmentHistory(records, r);
     const crs = history
       .filter((a) => a.type === 'CRS-R' && (Date.parse(r.date) - Date.parse(a.date)) / 86400000 < 7)
       .reverse();

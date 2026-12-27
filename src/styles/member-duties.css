@@ -1,0 +1,56 @@
+.v-mode :is(.team-roster, .admin-accounts) .v-between > div:has(> .member-duties) {
+  flex: 1 1 24rem;
+}
+.v-mode .member-duties {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  --size: 1.5rem;
+  color: #264e4b;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+.v-mode .member-duties li {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.v-mode .team-roster .member-duties {
+  margin-block: 6px;
+}
+.v-mode #member-duties fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.v-mode #member-duties legend {
+  font-weight: 700;
+  padding: 0 0 10px;
+}
+.v-mode .duty-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(clamp(30%, 9.5rem, 100%), 1fr));
+  gap: 8px;
+  --size: 1.65rem;
+}
+.v-mode .duty-options .v-tick {
+  border-radius: 12px;
+  border: 1px solid #d3e6df;
+  padding: 10px;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.v-mode .duty-options .v-tick:has(:checked) {
+  background: #e8f6f0;
+  border-color: #77b7a5;
+}
+.v-mode .duty-options .v-tick:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

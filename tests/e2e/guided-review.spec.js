@@ -1,4 +1,4 @@
-import { test, expect, login, navigate, demoState } from './fixtures.js';
+import { test, expect, login, navigate, demoState, revealAvailable } from './fixtures.js';
 
 const action = (page, key, id) => page.locator(`[data-ui="${key}"][data-val="${id}"]`);
 
@@ -41,6 +41,7 @@ test('移动随访提纲、复评转交、量表关联与照护计划复核，�
   const observation = '家属描述午间自然睁眼一次。';
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, 'volunteer');
+  await revealAvailable(page);
   await action(page, 'vol-claim', 'DOC-0001').click();
   await action(page, 'vol-note', 'DOC-0001').click();
   const form = page.locator('#vol-note');

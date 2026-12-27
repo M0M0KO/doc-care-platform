@@ -32,7 +32,7 @@ test('跨页勾选档案、授权及派发电话，团队可独立批量调整�
     expect(snapshot.taskAssignments['FOLLOW-' + id].volunteer.ref).toBe('call-xu');
     expect(snapshot.taskAssignments['FOLLOW-' + id].staffRef).toBe('team-zhou');
   }
-  await navigate(page, 'admin-team');
+  await navigate(page, 'admin-team/assign');
   await click(page, 'team-filter', 'calls');
   await pick(page, 'FOLLOW-DOC-0003');
   await pick(page, 'FOLLOW-DOC-0006');
@@ -69,8 +69,55 @@ test('替班生效后临时转派，覆盖人员不能同期请假，到期归�
   expect((await demoState(page)).taskAssignments['FOLLOW-DOC-0001'].staffRef).toBe('team-lin');
   await navigate(page, 'admin-log');
   await click(page, 'audit-scope', 'team');
-  await expect(page.locator('#coord-log')).toContainText('替班交回');
-  await expect(page.locator('#coord-log')).toContainText('培训替班');
+  const entries = page.locator('#coord-log article');
+  const returns = entries.filter({ hasText: '替班交回' });
+  await expect(returns.filter({ hasText: 'DOC-0001 · 电话随访' })).toBeVisible();
+  // The individual returns and transfers can fill the first page before the leave entry.
+  const leave = entries.filter({ hasText: '培训替班' });
+  const more = page.locator('#coord-log [data-ui=audit-more]');
+  while (!(await leave.isVisible()) && (await more.isVisible())) {
+    const count = await entries.count();
+    await more.click();
+    await expect(entries).not.toHaveCount(count);
+  }
+  await expect(leave).toContainText('登记请假替班');
+});
+
+test('志愿者请假由工作人员接手，暂停访问并在到期后交回未办电话', async ({ page }) => {
+  const id = 'FOLLOW-DOC-0001';
+  await navigate(page, 'admin-team/assign');
+  await control(page, 'admin-search', 'query').fill('DOC-0001');
+  await click(page, 'team-assign-vol', id);
+  await control(page, 'assign-volunteer', 'volunteer').selectOption('call-xu');
+  await submit(page, 'assign-volunteer');
+  await expect(page.locator('#dialog')).not.toBeVisible();
+  await navigate(page, 'admin-team');
+  await expect(page.locator('.team-roster')).toBeVisible();
+  await expect(page.locator('#main [data-ui=admin-view][data-val=manage]')).toHaveCount(0);
+  await click(page, 'leave-open', 'call-xu');
+  await expect(control(page, 'staff-leave', 'target')).toHaveValue('staff-pool');
+  await control(page, 'staff-leave', 'end').fill('2026-12-26T11:00');
+  await control(page, 'staff-leave', 'reason').fill('内部备忘 84');
+  await submit(page, 'staff-leave');
+  await expect(page.locator('[data-leave]')).toContainText('许安 → 工作人员');
+  const during = (await demoState(page)).taskAssignments[id];
+  expect(during.staffOnly).toBe(true);
+  expect(during.staffRef).toBe('team-lin');
+  expect(during.volunteer).toBeUndefined();
+  await page.locator('.family-profile summary').click();
+  await click(page, 'logout');
+  await expect(page.locator('#account-login')).toBeVisible();
+  await login(page, 'volunteer');
+  await expect(page.locator('#staff-away')).toContainText('请假中');
+  await expect(page.locator('#main')).not.toContainText('内部备忘 84');
+  await expect(page.locator('[data-ui=vol-note],[data-ui=vol-claim]')).toHaveCount(0);
+  await page.clock.setFixedTime(new Date('2026-12-26T03:00:00Z'));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('#staff-away')).toHaveCount(0);
+  await expect(page.locator('[data-ui=vol-note][data-val=DOC-0001]')).toBeVisible();
+  const after = (await demoState(page)).taskAssignments[id];
+  expect(after.volunteer.ref).toBe('call-xu');
+  expect(after.callCover).toBeUndefined();
 });
 
 test('移动端归档与恢复均记录原因，任务暂停再恢复，既有记录不变', async ({ page }) => {
@@ -81,7 +128,7 @@ test('移动端归档与恢复均记录原因，任务暂停再恢复，既有�
   await control(page, 'patient-archive', 'reason').fill('转至其他机构');
   await submit(page, 'patient-archive');
   await expect(page.locator('[data-admin-patient="DOC-0001"]')).toHaveCount(0);
-  await navigate(page, 'admin-team');
+  await navigate(page, 'admin-team/assign');
   await control(page, 'admin-search', 'query').fill('DOC-0001');
   await expect(page.locator('[data-admin-task]')).toHaveCount(0);
   await navigate(page, 'admin-patients');
@@ -92,7 +139,8 @@ test('移动端归档与恢复均记录原因，任务暂停再恢复，既有�
   await expect(page.locator('#admin-patient')).toHaveValue('DOC-0001');
   await expect(page.locator('#admin-patient option:checked')).toContainText('已归档');
   await expect(page.locator('h1').first()).toContainText('DOC-0001');
-  await page.locator('.v-review [data-ui="admin-view"][data-val="home"]').click();
+  await page.locator('[data-ui=admin-menu]').click();
+  await page.locator('.management-nav [data-ui="admin-view"][data-val="home"]').click();
   await expect(page.locator('#admin-patient')).toHaveCount(0);
   await navigate(page, 'admin-patients');
   await control(page, 'admin-search', 'status').selectOption('archived');
@@ -103,7 +151,7 @@ test('移动端归档与恢复均记录原因，任务暂停再恢复，既有�
   const restored = (await demoState(page)).patients[0];
   expect(restored.records).toEqual(original.records);
   expect(restored.archivedAt).toBeUndefined();
-  await navigate(page, 'admin-team');
+  await navigate(page, 'admin-team/assign');
   await expect(page.locator('[data-admin-task="FOLLOW-DOC-0001"]')).toBeVisible();
   await navigate(page, 'admin-log');
   await click(page, 'audit-scope', 'archive');

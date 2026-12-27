@@ -65,6 +65,31 @@ function interruptions(data, patient, eq, binding, date, start, end, now) {
     }));
 }
 
+// Find a day with at least one recorded channel without replaying every minute
+// of a patient's history. A reservation alone has no monitoring interval.
+export function lastReadingDay(data, patient, at = workTime()) {
+  if (!validLink(data, patient)) return '';
+  const eq = equipment(data, patient);
+  const now = minute(at);
+  let latest = -Infinity;
+  for (const binding of eq.assignments) {
+    const start = minute(binding.start);
+    let end = Math.min(now, binding.end ? minute(binding.end) : Infinity);
+    while (end > start && end - 1 > latest) {
+      const day = stamp(end - 1).slice(0, 10);
+      const gap = interruptions(data, patient, eq, binding, day, end - 1, end, now).find(
+        (g) => !g.receivedAt && g.kind !== 'optical',
+      );
+      if (!gap) {
+        latest = end - 1;
+        break;
+      }
+      end = minute(gap.start);
+    }
+  }
+  return Number.isFinite(latest) ? stamp(latest).slice(0, 10) : '';
+}
+
 export function addGap(data, pid, actor, entry, at = workTime()) {
   const p = onePatient(data, pid);
   if (

@@ -7,7 +7,7 @@ import { CareCloud } from '../../services/demo-cloud.js';
 // 捕获阶段先检查当前账号与只读范围，避免旧表单监听器在预览中执行写入。
 export function installAccessGuards({
   getRole,
-  signedInStaff,
+  activeWorkRef,
   reviewing,
   enabled,
   enter,
@@ -29,6 +29,8 @@ export function installAccessGuards({
     'guide-choice',
     'record-guide',
     'admin-view',
+    'admin-menu',
+    'review-next',
     'agent-open',
     'agent-edition',
     'collection-filter',
@@ -56,6 +58,7 @@ export function installAccessGuards({
     'timeline-review',
     'read-volunteer',
     'patient',
+    'patient-name',
     'patients-page',
     'all-patients',
     'case-tab',
@@ -82,7 +85,7 @@ export function installAccessGuards({
     'help-topic',
   ]);
   const browseFields =
-    '#v-top .v-right #reading-size,.patient-filters select,#wearable-patient,#wearable-visit,#wearable-date,#timeline-search,#trajectory-start,#trajectory-end,#timeline-start,#timeline-end,#call-when,#review-section,#task-size,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit';
+    '#v-top .v-right #reading-size,.patient-filters select,#wearable-patient,#wearable-visit,#wearable-date,#timeline-search,#trajectory-start,#trajectory-end,#timeline-start,#timeline-end,#call-when,#review-section,#task-size,#admin-patient,#v-task-search,#v-patient-search,#professional-patient,#professional-visit,#ux-family-visit,#report-edition';
   function lockView(root) {
     if (!reviewing()) return;
     root.querySelectorAll('input,textarea,select,button').forEach((el) => {
@@ -125,10 +128,10 @@ export function installAccessGuards({
         }
         if (event === 'click' && el.id === 'cloud-read' && CareCloud.active) return;
         if (
-          role === 'staff' &&
+          (role === 'staff' || role === 'volunteer') &&
           !['logout', 'language', 'back-admin'].includes(op) &&
           !el.closest('.family-profile summary') &&
-          onLeave(state, signedInStaff()?.ref)
+          onLeave(state, activeWorkRef())
         ) {
           block();
           if (!document.getElementById('staff-away')) legacyHooks.render();
@@ -163,7 +166,17 @@ export function installAccessGuards({
             block();
           return;
         }
-        if (el.closest('#agent-console')) {
+        if (el.closest('#assistant-records')) {
+          if (!admin() || reviewing() || currentRoute() !== 'admin-assistants' || event === 'submit')
+            block();
+          return;
+        }
+        if (el.closest('#agent-settings')) {
+          const inside = currentRoute() === 'admin-assistants' && el.closest('#agent-api-panel');
+          if (!admin() || reviewing() || (!inside && currentRoute() !== 'admin-settings')) block();
+          return;
+        }
+        if (el.closest('#agent-console,#agent-open-key')) {
           if (
             !admin() ||
             reviewing() ||
@@ -171,10 +184,6 @@ export function installAccessGuards({
             (event === 'submit' && el.id !== 'policy-editor')
           )
             block();
-          return;
-        }
-        if (el.closest('#agent-settings')) {
-          if (!admin() || reviewing() || currentRoute() !== 'admin-settings') block();
           return;
         }
         if (el.closest('#admin-rules,#cloud-settings,#cloud-off')) {
@@ -194,6 +203,7 @@ export function installAccessGuards({
                 !reviewing() &&
                 [
                   'assignment',
+                  'member-duties',
                   'team-transfer',
                   'assign-volunteer',
                   'patient-group',
@@ -270,11 +280,13 @@ export function installAccessGuards({
               'toggle',
               'add-account',
               'toggle-issued',
+              'edit-duties',
               'volAssign',
               'account-filter',
               'role-demo',
               'admin-view',
               'admin-menu',
+              'case-tab',
               'team-open',
               'team-filter',
               'team-hand',
@@ -283,7 +295,9 @@ export function installAccessGuards({
               'team-clear',
               'team-profile',
               'stats-period',
+              'stats-member',
               'stats-export',
+              'stats-gap',
               'batch-open',
               'batch-clear',
               'leave-open',

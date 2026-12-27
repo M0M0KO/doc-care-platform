@@ -1,4 +1,4 @@
-import { test, expect, login, navigate, demoState } from './fixtures.js';
+import { test, expect, login, navigate, demoState, revealAvailable } from './fixtures.js';
 
 const patient = 'DOC-0001';
 const round = 'FOLLOW-' + patient;
@@ -17,6 +17,7 @@ test.beforeEach(async ({ page }) => {
 
 test('志愿者先认领再拨打，退回时说明原因，只有本轮负责人能处理和重新分配', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
+  await revealAvailable(page);
   await expect(card(page)).not.toContainText(/王建国|林晓|2026-/);
   await expect(card(page).locator('button')).toHaveCount(1);
   await action(page, 'vol-claim').click();
@@ -65,13 +66,14 @@ test('志愿者先认领再拨打，退回时说明原因，只有本轮负责�
 
 test('跨站同时认领时，冲突的一方不能拨打或提交，刷新后不泄露其他人的信息', async ({ page }) => {
   const seed = await demoState(page);
+  expect(seed.taskAssignments[round].volunteer).toBeUndefined();
+  expect(seed.taskAssignments['FOLLOW-DOC-0002'].volunteer.ref).toBe('call-xu');
   let revision = 1;
   const payload = { ...seed, visits: seed.imaging.visits };
   await page.route('https://*.supabase.co/rest/v1/**', async (route) => {
     if (route.request().method() === 'POST') {
       revision = 2;
       payload.taskAssignments[round].volunteer = { ref: 'other', name: '其他志愿者姓名' };
-      payload.taskAssignments['FOLLOW-DOC-0002'].volunteer = { ref: 'call-xu', name: '许安' };
       return route.fulfill({ status: 409 });
     }
     return route.fulfill({ json: [{ revision, payload }] });
@@ -82,6 +84,7 @@ test('跨站同时认领时，冲突的一方不能拨打或提交，刷新后�
   }, seed);
   await page.reload();
   await expect(page.locator('body')).toContainText('仅限虚构资料 · 修订号 1');
+  await revealAvailable(page);
   await action(page, 'vol-claim').click();
   await expect(page.locator('body')).toContainText('本页未同步');
   await expect(action(page, 'vol-call')).toBeDisabled();

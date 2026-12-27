@@ -23,7 +23,7 @@ test('手表提醒和设备列表各自保留搜索条件，从设备查看趋�
   await expect(page.locator('#v-results')).toHaveCount(0);
   await page.goBack();
   await expect(search).toHaveValue('S-003');
-  await action(page, 'rail-child', 'watch').click();
+  await page.locator('#branch-work-watch .rail-child[data-val=watch]').click();
   await expect(search).toHaveValue('DOC-0012');
   await navigate(page, 'work-records/collection');
   await expect(page.locator('#professional-patient')).toHaveValue('DOC-0003');

@@ -1,5 +1,11 @@
 import { assessmentVisit } from '../assessments/visits.js';
 
+export function includesFunctionalMRI(report, demoWorkspace) {
+  return (report.sources || []).some(
+    (s) => s.group === 'mri' && /fmri|功能磁共振/i.test(s.title + ' ' + (demoWorkspace ? s.text : '')),
+  );
+}
+
 // 签名只统一对象键顺序，数组保留原有次序。
 export function canonicalReportInput(value) {
   if (Array.isArray(value)) return value.map(canonicalReportInput);

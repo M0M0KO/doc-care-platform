@@ -52,15 +52,16 @@ function mountShell(ui, access, navigation, seedRecords) {
     toggle.querySelector('span').textContent = closed ? t('展开', 'Show') : t('收起', 'Hide');
     rail.classList.toggle('is-closed', closed);
     rail.inert = wideFamily.matches && closed;
-    const visible = wideFamily.matches && !closed;
+    // Tucking the desktop rail away never adds navigation to the reading area.
+    const desktop = wideFamily.matches;
     const menuRole = rail.dataset.role;
     if (menuRole === 'volunteer') {
       // Move the same three buttons so counters, selection and focus stay in sync.
       const nav = document.querySelector('.vol-nav');
-      if (visible && nav) rail.querySelector('.rail-body').append(nav);
+      if (desktop && nav) rail.querySelector('.rail-body').append(nav);
       else if (nav && rail.contains(nav)) main.querySelector('.vol-hub > header')?.after(nav);
     } else if (reviewing() || menuRole !== 'admin') {
-      pageLabel = placeSwitcher(main, visible && menuRole !== 'admin');
+      pageLabel = placeSwitcher(main, desktop && menuRole !== 'admin');
     }
     toggle.setAttribute('aria-expanded', String(!closed));
     toggle.title = closed ? t('展开导航', 'Show menu') : t('收起导航', 'Hide menu');
@@ -123,7 +124,8 @@ function mountShell(ui, access, navigation, seedRecords) {
       history.replaceState(
         null,
         '',
-        settingsPage.startsWith('#') && routeFor(settingsPage.slice(1)) === 'admin-settings'
+        settingsPage.startsWith('#') &&
+          ['admin-settings', 'admin-assistants'].includes(routeFor(settingsPage.slice(1)))
           ? settingsPage
           : '#admin-settings/sync',
       );
@@ -135,7 +137,7 @@ function mountShell(ui, access, navigation, seedRecords) {
       const p = state.patients.find((row) => row.id === r.patientId);
       if (p) appendCall(p, r);
     }
-    seedRecords();
+    seedRecords(access.disabledDemoMembers());
   }
   if (demoWorkspace) sessionStorage.setItem(CareCloud.records, JSON.stringify(state));
   ui.resetAudit();
@@ -159,11 +161,17 @@ function mountShell(ui, access, navigation, seedRecords) {
     ['work-settings', 'admin-settings'],
   ]);
   let lastRoute = '';
+  const activeLeave = () => {
+    const ref = access.activeWorkRef();
+    return ref && onLeave(state, ref);
+  };
   function refreshLeave() {
-    if (document.hidden || !getRole() || reviewing() || !state.staffLeaves?.length) return;
-    const away = getRole() === 'staff' && !!onLeave(state, ui.signedInStaff()?.ref);
+    if (document.hidden || !getRole() || reviewing()) return;
+    const pausedForLeave = !!document.getElementById('staff-away');
+    if (!state.staffLeaves?.length && !pausedForLeave) return;
+    const away = !!activeLeave();
     if (dialog.open && !away) return;
-    if (ui.syncStaffLeaves() || away !== !!document.getElementById('staff-away')) legacyHooks.render();
+    if (ui.syncStaffLeaves() || away !== pausedForLeave) legacyHooks.render();
   }
   window.setInterval(refreshLeave, 30000);
   window.addEventListener('focus', refreshLeave);
@@ -181,6 +189,11 @@ function mountShell(ui, access, navigation, seedRecords) {
     document.querySelector('.ux-skip').textContent = t('跳到主要内容', 'Skip to content');
     access.checkSession();
     const role = getRole();
+    if (admin() && ['admin-reports', 'admin-report'].includes(currentRoute())) {
+      // Old bookmarks open the Reports section of the patient list.
+      history.replaceState(null, '', '#admin-patients');
+      ui.openPatientReports();
+    }
     if (!allowed(currentRoute())) {
       const oldPage = admin() && oldAdminPages.get(currentRoute());
       history.replaceState(null, '', '#' + (oldPage || start()));
@@ -203,17 +216,19 @@ function mountShell(ui, access, navigation, seedRecords) {
       }
       ui.syncStaffLeaves();
     }
-    const away = role === 'staff' && onLeave(state, ui.signedInStaff()?.ref);
+    const away = activeLeave();
     if (away)
       return paused(
         t('请假中', 'On leave'),
-        t('替班人员', 'Covering staff') +
-          ' · ' +
-          away.to +
+        (role === 'volunteer'
+          ? away.toRef && !away.substituteDisabled
+            ? t('由其他志愿者替班', 'Volunteer cover')
+            : t('由工作人员接手', 'Staff cover')
+          : t('替班人员', 'Covering staff') + ' · ' + h(away.to)) +
           ' · ' +
           t('结束时间', 'Until') +
           ' ' +
-          away.end.replace('T', ' ') +
+          h(away.end.replace('T', ' ')) +
           ' (UTC+8)',
         'staff-away',
       );
@@ -237,8 +252,8 @@ function mountShell(ui, access, navigation, seedRecords) {
       endReview();
       if (dialog.open) dialog.close();
       head.innerHTML = plainHead() + (role ? managementMenu() : '');
-      placeAccount();
       main.innerHTML = role ? adminView() : login();
+      placeAccount();
       document.title = role
         ? currentRoute() === 'accounts'
           ? t('管理首页', 'Administration')

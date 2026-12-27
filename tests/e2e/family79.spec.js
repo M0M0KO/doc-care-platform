@@ -1,6 +1,6 @@
 import { test, expect, login, navigate, demoState } from './fixtures.js';
 
-test('家属桌面首页只保留一套导航，收起后恢复图块，提交求助直达表单', async ({ page }) => {
+test('家属桌面首页收起后不增加图块，提交求助直达表单', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await login(page, 'family');
   await expect(page.locator('#care-summary')).toBeInViewport();
@@ -8,8 +8,8 @@ test('家属桌面首页只保留一套导航，收起后恢复图块，提交�
   await expect(page.locator('.family-actions')).toBeHidden();
   const toggle = page.locator('.rail-toggle');
   await toggle.click();
-  await expect(page.locator('.family-actions button')).toHaveCount(6);
-  await expect(page.locator('.family-actions')).toBeVisible();
+  await expect(page.locator('.family-actions, .page-switcher').filter({ visible: true })).toHaveCount(0);
+  await expect(page.locator('#care-summary')).toBeInViewport();
   await toggle.click();
   await page.locator('.rail-expand[data-val="care-help"]').click();
   await page.locator('.rail-child[data-val="request"]').click();

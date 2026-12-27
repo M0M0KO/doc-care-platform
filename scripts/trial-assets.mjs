@@ -2,7 +2,7 @@ import { build } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { resolve, extname } from 'node:path';
 
-// Build just the two local entry points. Never expose the project tree or load dotenv files into Vite.
+// Build only the local entry points. Never expose the project tree or load dotenv files into Vite.
 const root = fileURLToPath(new URL('../', import.meta.url));
 const types = {
   '.html': 'text/html',
@@ -23,13 +23,21 @@ const { output } = await build({
     modulePreload: false,
     cssMinify: false,
     rolldownOptions: {
-      input: [resolve(root, 'index.html'), resolve(root, 'scripts/agent-trial/index.html')],
+      input: [
+        resolve(root, 'index.html'),
+        resolve(root, 'try.html'),
+        resolve(root, 'scripts/agent-trial/index.html'),
+      ],
     },
   },
 });
 export const assets = new Map();
 for (const file of output) {
   const name = file.fileName;
+  if (name === 'try.html') {
+    assets.set('/try.html', ['text/html', file.source]);
+    continue;
+  }
   const route =
     name === 'index.html'
       ? '/platform/'

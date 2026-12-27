@@ -198,8 +198,7 @@
   .v-mode .v-bubble > div {
     max-width: 100%;
   }
-  .v-mode #main .v-tiles.family-actions,
-  .v-mode #main .v-tiles.admin-links {
+  .v-mode #main .v-tiles.family-actions {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   }
   .v-mode .vol-nav button,
@@ -263,7 +262,7 @@
   .v-mode #dialog .v-popup .v-choices {
     grid-template-columns: minmax(0, 1fr);
   }
-  .v-mode #main :is(.v-choice > span, .family-actions .v-tile, .admin-links .v-tile, .vol-nav button) {
+  .v-mode #main :is(.v-choice > span, .family-actions .v-tile, .vol-nav button) {
     flex-direction: row;
     justify-content: flex-start;
     text-align: start;

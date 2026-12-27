@@ -9,21 +9,44 @@ import { delegate, mayDispatchCall, offer, respond, volunteerReturn, workLog } f
 import { waitLines, taskDeadline } from './overdue.js';
 import { requestTitle } from './requests.js';
 import { applyLeaves, onLeave, stopLeave } from './admin-ops.js';
-
+import { collectionName } from '../collection/labels.js';
 import { extraTitle } from './additional.js';
-export function taskName(task, ui) {
-  if (task.careKind) return extraTitle(task.careKind, ui.t);
+
+const careArt = {
+  feedback: 'family',
+  observation: 'eye',
+  collection: 'camera',
+  care: 'calendar',
+  band: 'watch',
+  phase: 'calendar',
+  synthesis: 'chart',
+};
+
+export function taskKind(task, ui) {
   const { t } = ui;
-  if (task.callId) return t('审核志愿者随访', 'Review a volunteer call');
+  if (task.careKind) {
+    const title = extraTitle(task.careKind, t);
+    const subject = task.careKind === 'collection' && task.key && collectionName(task.key, t);
+    return { art: careArt[task.careKind], title: subject ? title + ' · ' + subject : title };
+  }
+  if (task.callId) return { art: 'team', title: t('审核志愿者随访', 'Review a volunteer call') };
   if (task.category === 'service') {
     const question = state.serviceRequests.find((r) => r.id === task.id);
-    return question ? requestTitle(question, ui) : t('家属求助', 'Family request');
+    return {
+      art: question?.origin === 'volunteer' ? 'team' : 'family',
+      title: question ? requestTitle(question, ui) : t('家属求助', 'Family request'),
+    };
   }
-  if (task.id.startsWith('FOLLOW-')) return t('电话随访', 'Follow-up');
-  if (state.careAlerts.some((a) => a.id === task.id)) return t('手表核实', 'Watch check');
+  if (task.id.startsWith('FOLLOW-')) return { art: 'call', title: t('电话随访', 'Follow-up') };
+  if (task.category === 'contact' && state.careAlerts.some((a) => a.id === task.id))
+    return { art: 'watch', title: t('手表核实', 'Watch check') };
   const scale = state.assessments.find((r) => r.id === task.id);
-  return scale ? t('核对 ', 'Review ') + scale.type : t('核实结局', 'Outcome check');
+  return scale
+    ? { art: 'notes', title: t('核对 ', 'Review ') + scale.type }
+    : { art: 'folder', title: t('核实结局', 'Outcome check') };
 }
+
+export const taskName = (task, ui) => taskKind(task, ui).title;
 
 export function registerDispatch(ui) {
   const {
@@ -83,7 +106,7 @@ export function registerDispatch(ui) {
       `<form id="team-transfer" data-ui-form="transfer" class="v-stack">
     <p class="v-note">${admin ? t('保存后立即改派，所选任务原有的交接申请会撤销。预约时间保持不变。', 'Saves immediately, superseding outstanding handovers. Appointment times stay the same.') : t('接班人确认前仍由您负责。对方可逐项接手或退回。', 'You remain responsible until the recipient accepts each task.')}</p>
     <fieldset class="coord-checks"><legend>${t('选择任务', 'Tasks')} (${rows.length})</legend>${choices}</fieldset>
-    ${field(t('交给谁', 'Send to'), `<select name="target" required>${opt('', t('请选择', 'Choose'))}${targets.map((m) => opt(m.ref, m.name + (targets.filter((x) => x.name === m.name).length > 1 ? ' · ' + m.ref.slice(-6) : ''))).join('')}${admin ? opt('pool', t('退回待分配', 'Return to unassigned')) : ''}</select>`)}
+    ${field(t('交给谁', 'Send to'), `<select name="target" required>${opt('', t('请选择', 'Choose'))}${targets.map((m) => opt(m.ref, ui.duties.option(m, targets))).join('')}${admin ? opt('pool', t('退回待分配', 'Return to unassigned')) : ''}</select>`)}
     ${field(t('交接说明（仅团队可见）', 'Handover note (team only)'), area('reason', '', t('说明下一步要做什么', 'What needs doing next?'), 'required maxlength="500"'))}
     </form>`,
       'team-transfer',
@@ -229,7 +252,9 @@ export function registerDispatch(ui) {
     const row = getTask(id),
       user = actor();
     if (!canDelegate(row)) return;
-    const ordered = volunteers().filter((x) => x.assigned.includes(row.patientId));
+    const ordered = volunteers().filter(
+      (x) => x.assigned.includes(row.patientId) && !onLeave(state, x.ref),
+    );
     const a = assignment(id),
       current = a?.volunteer;
     const selected = current?.ref || (a?.staffOnly ? '' : 'choose');
@@ -242,23 +267,14 @@ export function registerDispatch(ui) {
         ? `<option disabled selected value="choose">${t('请选择本轮执行人', 'Choose a caller')}</option>`
         : '',
       opt('', staffLabel, selected),
-      ...ordered.map((m) =>
-        opt(
-          m.ref,
-          m.name + (ordered.filter((x) => x.name === m.name).length > 1 ? ' · ' + m.ref.slice(-6) : ''),
-          selected,
-        ),
-      ),
+      ...ordered.map((m) => opt(m.ref, ui.duties.option(m, ordered), selected)),
     ].join('');
     const scope = ordered.length
       ? t(
           '获得患者授权的志愿者可以认领空缺任务。每轮仅限一人执行，工作人员负责审核。',
           'Authorised volunteers may claim open calls. Only one caller per round. Staff review the results.',
         )
-      : t(
-          '没有获授权的志愿者。请管理员先到「账号管理 → 分配患者」授权。',
-          'Ask an administrator to grant patient access in Accounts first.',
-        );
+      : t('暂无在岗且获授权的志愿者。', 'No authorised volunteer is on duty.');
     modal(
       t('分配志愿者', 'Assign volunteer'),
       `<form class="v-stack" id="assign-volunteer" data-ui-form="delegate" data-id="${h(id)}" data-previous="${h(selected)}"><b>${h(taskLabel(row))}</b>
@@ -296,10 +312,13 @@ export function registerDispatch(ui) {
   };
   function revoke(p, ref, user) {
     const a = assignment(followId(p));
+    if (a?.callCover && state.staffLeaves.some((r) => r.id === a.callCover.leaveId && r.fromRef === ref))
+      delete a.callCover;
     if (a?.volunteer?.ref !== ref || p.status === 'done') return;
     workLog(a, 'delegate', user, workTime(), { from: a.volunteer.name, to: '' });
     delete a.volunteer;
     a.staffOnly = true;
+    if (a.callCover) a.callCover.toRef = '';
   }
   ui.syncVolunteerScope = (m, before, after) => {
     const user = adminActor();
@@ -347,9 +366,11 @@ export function registerDispatch(ui) {
     const pending = staffTasks().concat(
       state.patients.flatMap((p) => (p.archivedTaskIds || []).map((id) => ({ id, patientId: p.id }))),
     );
-    if (role === 'staff') {
+    if (role === 'staff' || role === 'volunteer') {
       for (const leave of state.staffLeaves || []) {
-        if (leave.fromRef === ref || leave.toRef === ref)
+        if (role === 'volunteer' && leave.toRef === ref && !leave.endedAt && workTime() < leave.end)
+          leave.substituteDisabled = true;
+        else if (leave.fromRef === ref || leave.toRef === ref)
           stopLeave(leave, t('相关账号停用', 'Account disabled'), user);
       }
       applyLeaves(state, pending);
@@ -394,6 +415,7 @@ export function registerDispatch(ui) {
     const a = assignment(task.id);
     return [
       a?.cover ? tag(t('替班 · ', 'Covering · ') + a.cover.name, 'quiet') : '',
+      a?.callCover && isCall(task) ? tag(t('电话替班', 'Call cover'), 'quiet') : '',
       a?.handoff ? tag(t('待接手 · ', 'Handover · ') + a.handoff.to, 'warm') : '',
       isCall(task) && a?.staffOnly
         ? volunteerReturn(a)

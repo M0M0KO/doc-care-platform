@@ -44,7 +44,9 @@ export function qualityDashboard(ui) {
       : `<div ${attr}>${summary}</div>`;
   }
   function metric(key, title, base, r, detail, info = timed) {
-    const value = `<strong>${percent(r.count, r.total)}</strong>${r.total ? `<small>${fraction(r.count, r.total)}</small>` : ''}${r.gaps.length ? tag(detail + ' ' + r.gaps.length, 'warm') : ''}`;
+    const value = r.total
+      ? `<strong>${percent(r.count, r.total)}</strong><small>${fraction(r.count, r.total)}</small>${r.gaps.length ? tag(detail + ' ' + r.gaps.length, 'warm') : ''}`
+      : tag(t('暂无记录', 'No records'), 'quiet');
     return disclosure(key, `<b>${title}</b><small>${base}</small>`, value, r.gaps, info);
   }
   function panel(name, title, caption, content) {
@@ -78,7 +80,7 @@ export function qualityDashboard(ui) {
       `<div class="q67-study">
        <div class="q67-metric"><b>${t('全部阶段', 'All stages')} · ${s.total}</b><span class="q67-value">${value(s)}</span></div>
        ${s.total ? s.stages.map((r) => disclosure(r.phase, `<b>${phaseTitle(r.phase, t)}</b>`, value(r), r.gaps, stageDetail, true)).join('') : ''}</div>
-       <p class="v-muted">${s.total ? t('每个已开启的随访窗口计一次。有效通话按可关联的接通记录或确认时采纳的通话计，志愿者通话须通过审核。阶段需单独确认，窗内完成按实际随访日期判断。展开查看未确认及窗外完成的记录。', 'Each started window counts once. Calls include eligible contacts or those linked on confirmation. Volunteer calls require approval. Confirmation is separate. The actual follow-up date determines timeliness. Expand a stage for unconfirmed or out-of-window cases.') : t('还没有进入随访窗口的计划。工作人员可在患者档案中设定阶段随访。', 'No follow-up windows have started. Staff can schedule stages in the patient file.')}</p>`,
+       <p class="v-muted">${s.total ? t('每个已开启的随访窗口计一次。志愿者通话须审核通过，阶段需单独确认。窗内完成按实际随访日期判断。', 'Each started window counts once. Volunteer calls require approval. Stages need separate confirmation. The actual follow-up date determines timeliness.') : t('还没有进入随访窗口的计划。工作人员可在患者档案中设定阶段随访。', 'No follow-up windows have started. Staff can schedule stages in the patient file.')}</p>`,
     );
   }
   const item = (r) =>
@@ -96,70 +98,96 @@ export function qualityDashboard(ui) {
       owner(r),
     );
   const band = (r) => fraction(r.count, r.total) + t(' 分钟', ' min');
+  const overdueCollections = m.supplement.filter((r) => r.due && r.due < day).length;
   const gap = t('有缺口', 'With gaps');
+  const shortcuts = [
+    ['feedback', t('照护待回复', 'Unanswered feedback'), c.feedback.gaps],
+    ['followUp', t('随访待确认', 'Unconfirmed visits'), x.followUp.gaps],
+    ['supplement', t('资料待补采', 'Repeat collections'), m.supplement],
+    ['bandChecks', t('缺测待核实', 'Gap checks'), w.checks.gaps],
+  ]
+    .map(([key, title, rows]) => {
+      const value = `<span>${title}</span><strong>${rows.length}</strong>`;
+      return rows.length
+        ? `<button type="button" class="metric" ${ui.action('stats-gap', key)}>${value}${ui.icon('arrow', 18)}</button>`
+        : `<div class="metric">${value}</div>`;
+    })
+    .join('');
+  const noCareRecords = ![c.plans, c.feedback, c.reviews, c.observations, c.handovers, x.followUp].some(
+    (r) => r.total,
+  );
   return `<div class="v-stack" id="quality67">
-    <div class="v-between"><h2>${t('当前照护与随访质量', 'Current care and follow-up quality')}</h2>${tag(t('在管 ', 'Active ') + x.people)}</div>
-    <p class="v-muted">${t('截至 ', 'As of ')}${scheduledTime(x.now)} UTC+8 · ${t('按当前状态统计。展开查看需要跟进的记录，横线表示没有可计算的分母。', 'These measures reflect the current status. Expand a row to see outstanding records. A dash means no denominator.')}</p>
+    <div class="v-between"><h2>${t('待跟进清单', 'Follow-up list')}</h2>
+    <div class="v-row"><small class="v-muted">${t('截至 ', 'As of ')}${scheduledTime(x.now)} UTC+8</small>${tag(t('在管 ', 'Active ') + x.people)}</div></div>
+    <div class="coord-metrics stats-open">${shortcuts}</div>
     ${panel(
       'care',
       t('日常照护与交接', 'Daily care and handovers'),
-      t(
-        '统计所有在管患者，排除归档、暂停联系及未到登记日的档案。',
-        'Includes active patients only. Archived, suspended and future entries are excluded.',
-      ),
-      metric(
-        'plans',
-        t('照护安排完成率', 'Care task completion'),
-        t('已到时间的专业照护事项', 'Scheduled care tasks due so far'),
-        c.plans,
-        t('未完成', 'Open'),
-      ) +
-        metric(
-          'feedback',
-          t('照护反馈回复率', 'Feedback answered'),
-          t('家属针对照护安排提交的反馈', 'Family comments on care tasks'),
-          c.feedback,
-          t('待回复', 'Unanswered'),
-        ) +
-        metric(
-          'reviews',
-          t('照护决定复核率', 'Care decisions reviewed'),
-          t('复核日期在今天或之前的决定', 'Decisions due for review by today'),
-          c.reviews,
-          t('待复核', 'Pending'),
-        ) +
-        metric(
-          'observations',
-          t('行为复评处理率', 'Observation reviews'),
-          t('家属和志愿者申请的复评', 'Requested by families and volunteers'),
-          c.observations,
-          t('待复评', 'Pending'),
-          (r) => join(r.origin === 'family' ? t('家属', 'Family') : t('志愿者', 'Volunteer'), timed(r)),
-        ) +
-        metric(
-          'handovers',
-          t('待接手中未超时占比', 'Handovers within time limit'),
-          t(
-            `有时间记录的待接手任务，时限 ${c.handoverHours} 小时`,
-            `Timestamped pending transfers, ${c.handoverHours} h limit`,
+      noCareRecords
+        ? t(
+            '暂无到期照护、反馈、复核、交接或阶段随访记录。',
+            'No care tasks, feedback, reviews, handovers or follow-up stages due.',
+          )
+        : t(
+            '按当前在管患者统计，展开查看需要处理的记录。',
+            'Expand a row to see outstanding work for active patients.',
           ),
-          c.handovers,
-          t('超时', 'Late'),
-        ) +
-        metric(
-          'followUp',
-          t('阶段随访确认率', 'Follow-ups confirmed'),
-          t('所有在管患者已进入的阶段窗口', 'Started windows for all active patients'),
-          x.followUp,
-          t('待确认', 'Pending'),
-          (r) =>
-            join(
-              month(r),
-              timed(r),
-              r.overdue ? t('逾期', 'Overdue') : '',
-              r.reached ? t('有有效通话', 'Valid call') : t('待联系', 'Call needed'),
+      noCareRecords
+        ? ''
+        : metric(
+            'plans',
+            t('照护安排完成率', 'Care task completion'),
+            t('已到时间的专业照护事项', 'Scheduled care tasks due so far'),
+            c.plans,
+            t('未完成', 'Open'),
+          ) +
+            metric(
+              'feedback',
+              t('照护反馈回复率', 'Feedback answered'),
+              t('家属针对照护安排提交的反馈', 'Family comments on care tasks'),
+              c.feedback,
+              t('待回复', 'Unanswered'),
+            ) +
+            metric(
+              'reviews',
+              t('照护决定复核率', 'Care decisions reviewed'),
+              t('复核日期在今天或之前的决定', 'Decisions due for review by today'),
+              c.reviews,
+              t('待复核', 'Pending'),
+            ) +
+            metric(
+              'observations',
+              t('行为复评处理率', 'Observation reviews'),
+              t('家属和志愿者申请的复评', 'Requested by families and volunteers'),
+              c.observations,
+              t('待复评', 'Pending'),
+              (r) =>
+                join(r.origin === 'family' ? t('家属', 'Family') : t('志愿者', 'Volunteer'), timed(r)),
+            ) +
+            metric(
+              'handovers',
+              t('仍在接手时限内的交接', 'Handovers within time limit'),
+              t(
+                `有时间记录的待接手任务，时限 ${c.handoverHours} 小时`,
+                `Timestamped pending transfers, ${c.handoverHours} h limit`,
+              ),
+              c.handovers,
+              t('超时', 'Late'),
+            ) +
+            metric(
+              'followUp',
+              t('阶段随访确认率', 'Follow-ups confirmed'),
+              t('所有在管患者已进入的阶段窗口', 'Started windows for all active patients'),
+              x.followUp,
+              t('待确认', 'Pending'),
+              (r) =>
+                join(
+                  month(r),
+                  timed(r),
+                  r.overdue ? t('逾期', 'Overdue') : '',
+                  r.reached ? t('有有效通话', 'Valid call') : t('待联系', 'Call needed'),
+                ),
             ),
-        ),
     )}
     ${panel(
       'collection',
@@ -190,7 +218,7 @@ export function qualityDashboard(ui) {
         disclosure(
           'supplement',
           `<b>${t('待补采', 'Open collection tasks')}</b><small>${t('已布置且未办结', 'Assigned and not closed')}</small>`,
-          `<strong>${m.supplement.length}</strong>${tag(t('逾期 ', 'Overdue ') + m.supplement.filter((r) => r.due && r.due < day).length)}`,
+          `<strong>${m.supplement.length}</strong>${overdueCollections ? tag(t('逾期 ', 'Overdue ') + overdueCollections, 'warm') : ''}`,
           m.supplement,
           item,
         ),
@@ -199,8 +227,8 @@ export function qualityDashboard(ui) {
       'wearable',
       t('手环有效覆盖', 'Wristband coverage'),
       t(
-        `${w.start} 至今，${w.people} 人有明确佩戴计划。按已过去的绑定分钟汇总，缺测仍计入分母。设备当前在线状态不参与计算。`,
-        `Since ${w.start}, ${w.people} patients have timed assignments. Elapsed assigned minutes include missing readings. Current device status does not count.`,
+        `${w.start} 至 ${day}，${w.people} 人有佩戴计划。统计已过去的绑定分钟，含缺测时段。`,
+        `${w.start} – ${day} · ${w.people} patients with wear plans. Elapsed assigned minutes include missing readings.`,
       ),
       metric(
         'worn',

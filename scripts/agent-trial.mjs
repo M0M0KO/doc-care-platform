@@ -44,9 +44,15 @@ async function readInput(req, limit = 8192) {
   }
 }
 
-export function createTrialServer(readSettings = settings, now = Date.now) {
+export function createTrialServer(
+  readSettings = settings,
+  now = Date.now,
+  { platformRoot = false } = {},
+) {
   let busy = false;
-  const access = createTrialAccess(readSettings, now);
+  // The main demo starts without access to any API key from the machine.
+  const access = createTrialAccess(platformRoot ? () => ({}) : readSettings, now);
+  const connect = platformRoot ? "connect-src 'self' https://uizilyuvkdossgfalyiv.supabase.co;" : '';
   const server = createServer(async (req, res) => {
     const host = '127.0.0.1:' + req.socket.localPort;
     res.setHeader('Cache-Control', 'no-store');
@@ -54,7 +60,8 @@ export function createTrialServer(readSettings = settings, now = Date.now) {
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none';" +
+        connect,
     );
     const send = (code, data, type = 'application/json') => {
       res.writeHead(code, { 'Content-Type': type + '; charset=utf-8' });
@@ -64,7 +71,11 @@ export function createTrialServer(readSettings = settings, now = Date.now) {
     if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== 'http://' + host))
       return deny();
     try {
-      const asset = assets.get(req.url);
+      const path = platformRoot ? req.url.split('?', 1)[0] : req.url;
+      if (platformRoot && req.method === 'GET' && path === '/favicon.ico')
+        return res.writeHead(204).end();
+      const entry = platformRoot && (path === '/' || path === '/index.html') ? '/platform/' : path;
+      const asset = platformRoot && path === '/platform/' ? undefined : assets.get(entry);
       if (req.method === 'GET' && asset) return send(200, asset[1], asset[0]);
       if (!access.accepts(req.headers.cookie))
         return send(403, { error: '本次授权仅限设置它的浏览器。' });
@@ -163,7 +174,9 @@ export function createTrialServer(readSettings = settings, now = Date.now) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const app = createTrialServer();
+  const platformRoot = process.argv.includes('--platform');
+  const port = platformRoot ? 4182 : 5186;
+  const app = createTrialServer(undefined, Date.now, { platformRoot });
   if (process.argv.includes('--temporary')) {
     const idle = setTimeout(() => app.close(), 60 * 60 * 1000);
     app.on('request', () => idle.refresh());
@@ -171,10 +184,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   app
     .on('error', () => {
-      console.error('本机测试服务无法启动，请先确认 5186 端口可用。');
+      console.error(`本机服务无法启动，请先确认 ${port} 端口可用。`);
       process.exitCode = 1;
     })
-    .listen(5186, '127.0.0.1', () => {
-      console.log('照护智能体 · 本机测试 http://127.0.0.1:5186/  Ctrl+C 停止');
+    .listen(port, '127.0.0.1', () => {
+      console.log(
+        `${platformRoot ? '照护平台 · 本地演示' : '照护智能体 · 本机测试'} http://127.0.0.1:${port}/  Ctrl+C 停止`,
+      );
     });
 }

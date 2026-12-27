@@ -5,7 +5,8 @@ import { taskDeadline } from './overdue.js';
 
 const stampMs = (s) => Date.parse(s + '+08:00');
 const ratio = (yes, all) => (all ? Math.round((100 * yes) / all) : null);
-export function metrics(data, tasks, period = 'all', now = workTime()) {
+// Both the team table and its member details use the same owners and reporting window.
+export function workRecords(data, tasks, period, now) {
   const day = now.slice(0, 10),
     span = Number(period);
   const start =
@@ -16,6 +17,30 @@ export function metrics(data, tasks, period = 'all', now = workTime()) {
     const dt = timelineStamp(value);
     return dt ? dt >= start && dt <= now : !start;
   };
+  const history = [
+    ...new Map((data.handledTasks || []).filter((x) => inPeriod(x.at)).map((r) => [r.id, r])).values(),
+  ];
+  const pending = tasks.map((task) => {
+    const assignment = data.taskAssignments[task.id];
+    return {
+      task,
+      assignment,
+      owner: assignment?.staffRef || 'unassigned',
+      delegate: task.category === 'contact' ? assignment?.volunteer?.ref : undefined,
+      clock: taskDeadline(task, data, now),
+    };
+  });
+  const calls = [];
+  for (const p of data.patients) {
+    for (const r of p.records || []) {
+      if (r.result && inPeriod(r.date))
+        calls.push({ patientId: p.id, caller: r.volunteerRef || r.staffRef, record: r });
+    }
+  }
+  return { day, start, inPeriod, history, pending, calls };
+}
+export function metrics(data, tasks, period = 'all', now = workTime(), onActivity) {
+  const { day, start, inPeriod, history, pending, calls } = workRecords(data, tasks, period, now);
   const people = data.patients.filter(
     (p) => eligible(p) && (!p.enrolled || timelineStamp(p.enrolled) <= day),
   );
@@ -32,14 +57,13 @@ export function metrics(data, tasks, period = 'all', now = workTime()) {
     unassigned = 0,
     handoffs = 0,
     outstandingCalls = 0;
-  for (const row of tasks) {
-    const { timing, overdue: late } = taskDeadline(row, data, now);
+  for (const { task: row, assignment: a, owner, delegate, clock } of pending) {
+    const { timing, overdue: late } = clock;
     const due = timing?.at;
     const future = (due && due > now && due.length > 10) || due?.slice(0, 10) > day;
     if (late) overdue++;
     if (future) scheduled++;
     if (row.id.startsWith('FOLLOW-') && !future) outstandingCalls++;
-    const a = data.taskAssignments[row.id];
     if (
       a?.handoff ||
       data.serviceRequests.some(
@@ -48,23 +72,13 @@ export function metrics(data, tasks, period = 'all', now = workTime()) {
     )
       handoffs++;
     if (!a?.staffRef) unassigned++;
-    if (a?.volunteer?.ref && row.category === 'contact')
-      add(a.volunteer.ref, a.volunteer.name, 'delegated');
-    add(a?.staffRef || 'unassigned', a?.staffRef ? a.operator : '', 'open');
-    if (late) add(a?.staffRef || 'unassigned', a?.staffRef ? a.operator : '', 'overdue');
+    if (delegate) add(delegate, a.volunteer.name, 'delegated');
+    add(owner, a?.staffRef ? a.operator : '', 'open');
+    if (late) add(owner, a?.staffRef ? a.operator : '', 'overdue');
   }
-  const history = [
-    ...new Map((data.handledTasks || []).filter((x) => inPeriod(x.at)).map((r) => [r.id, r])).values(),
-  ];
-  let calls = 0;
-  for (const p of data.patients) {
+  for (const { caller, record } of calls) add(caller, record.operator, 'calls');
+  for (const p of people) {
     const files = p.records || [];
-    for (const r of files) {
-      if (!r.result || !inPeriod(r.date)) continue;
-      add(r.volunteerRef || r.staffRef, r.operator, 'calls');
-      calls++;
-    }
-    if (!people.includes(p)) continue;
     const reached = files.some(
       (r) =>
         r.result === 'contacted' && (!r.review || r.review.status === 'approved') && inPeriod(r.date),
@@ -88,7 +102,7 @@ export function metrics(data, tasks, period = 'all', now = workTime()) {
   const total = history.length + tasks.length - scheduled;
   return {
     period,
-    quality: qualityMetrics(data, inPeriod),
+    quality: qualityMetrics(data, inPeriod, onActivity),
     start,
     day,
     total,
@@ -102,7 +116,7 @@ export function metrics(data, tasks, period = 'all', now = workTime()) {
       (r) => awaitingReply(r) && !data.patients.some((p) => p.id === r.patientId && p.archivedAt),
     ).length,
     rate: ratio(history.length, total),
-    calls,
+    calls: calls.length,
     closedCalls,
     callTotal: closedCalls + outstandingCalls,
     callRate: ratio(closedCalls, closedCalls + outstandingCalls),

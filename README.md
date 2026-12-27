@@ -2,15 +2,21 @@
 
 [打开照护平台](https://momokoyjt.top/doc-care-platform/) · [看图试用](https://momokoyjt.top/doc-care-platform/try.html) · [GPT 演示站](https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/)
 
-自有域名第 81 版 · 中文 / English · GPT 演示站保留第 52 版
+照护平台第 98 版 · 中文 / English · 自有域名与 GPT 演示站
 
-这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在「管理首页 → 角色演示」切换角色。
+这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在「管理首页 → 切换演示角色」切换角色。
 
 仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步」连接模拟库。协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
 
-This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session. The custom domain runs v81. The GPT demo remains on v52.
+This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+### 第 98 版 · 按角色试用智能体 · Try assistants by role
+
+- 管理员打开[智能体](https://momokoyjt.top/doc-care-platform/#admin-assistants)，可按工作人员、家属、志愿者查看 13、1、2 个智能体的用途、资料范围和输出。先选任务，再选内置患者与资料日期。缺少对应记录时可切换到推荐病例。
+- 管理员与工作人员可按子菜单人数筛选患者。报告在患者列表中查看。管理员可按角色筛选账号，在团队工作量中点姓名查看负责的患者、完成情况和待办。
+- The administrator can preview 16 assistants across three roles using the 24 synthetic patients. Each task needs matching records. The GPT demo supports previews. To run a model, use the main site or the local trial service and grant temporary access first.
 
 ### 第 81 版 · 按工作内容分开页面 · Separate views for each task
 
@@ -23,12 +29,21 @@ Each submenu opens a dedicated page. Staff can switch between call lists, calend
 
 ### 第 80 版 · 管理导航和模拟库设置同步 · Admin navigation and shared defaults
 
-- 在「管理首页 → 角色演示」选择演示身份或只读查看。「账号管理」只处理账号，在「操作记录」筛选权限变更。「全部患者」点患者姓名查看档案。
-- 「数据统计」分为期间质量、当前质量和团队工作量。「团队管理」和「系统设置」也按子菜单独立打开。手机和收起侧栏时可用页内分区切换。
+- 在「管理首页 → 切换演示角色」选择账号，切换为工作人员、家属或志愿者。在「账号管理」维护账号，在「操作记录」筛选权限变更。
+- 在「全部患者」选分区，再点患者姓名进入对应档案。「概况」保留全部档案，其他分区只列出有相应内容的患者。时间轴略过只有建档登记的档案，随访包括已安排的预约和历史随访。资料和报告按有内容的日期打开，手环保留有历史数据的患者。档案内切换分区时，患者下拉框和「下一位患者」跟随当前分区及筛选条件。
+- 「数据统计」直接汇总当前工作区的记录。「任务完成与响应」按日期查看办结、通话和回复时效。「待跟进清单」可展开具体记录。本地演示使用现有 24 位患者，切换角色可在同一标签页继续处理，统计和导出随操作更新。
+- 管理员在「数据统计 → 团队工作量」点工作人员或志愿者姓名，可查看当前负责或获授权的患者、待办和待接手任务。日期筛选只影响办结任务和通话记录。志愿者的通话标明审核状态。点患者姓名可打开只读档案。
+- 「多中心研究」分为采集概览、中心分配、科研队列、授权与记录。点击概览数字或中心名称，在原页核对患者、访视和采集项目。
+- 在「智能体」选择患者和资料日期，可直接查看资料来源、待核对或补采项目、已签发简报和已有报告版本。查看资料仅使用本地记录，不消耗模型额度。
+- 「团队管理」和「系统设置」也按子菜单独立打开。手机和收起侧栏时可用页内分区切换。
 - 在自有域名上，先从「系统设置 → 模拟库同步」连接。连接或断开会重新加载页面。保存照护提醒、随访与时限后，使用同一模拟库账号的会话会共享这些设置。「模型与 API → 保存默认参数」仅保存供应商、模型、思考强度、调用次数及输出上限。每个标签页需单独生成临时授权，密钥、授权、剩余额度和到期时间不共享。保存默认参数不会调用模型或更改已有授权。
 - 已有演示库升级时，先在含有 `public.care_demo` 和 `bounded_demo` 约束的演示项目上应用[设置同步迁移](supabase/migrations/202612270001_demo_settings.sql)。事务内使用临时表和虚构样例验证。保留原有行级权限、保存接口和修订号冲突检查。
 
-Use **Administration → Role demo** to switch roles. On the custom domain, connect under **System settings → Demo sync** before creating a grant. Shared defaults cover care and follow-up rules, the provider, model, reasoning effort and request/output limits. Each tab needs its own grant. Saving defaults makes no model call and leaves existing access unchanged.
+In **Statistics → Team workload**, administrators can select a staff member or volunteer to see their patients, open work and incoming handovers. The date filter applies to closed tasks and calls. Volunteer calls show their review status. Select a patient’s name to open the read-only file.
+
+In **Research**, select an overview metric or a site to see matching patient visits and collection items. In **Assistants**, choose a patient and visit to review sources, gaps, released briefs and saved report versions on the same page. Reviewing records makes no model calls.
+
+Use **Administration → Switch demo role** to switch roles. On the custom domain, connect under **System settings → Demo sync** before creating a grant. Shared defaults cover care and follow-up rules, the provider, model, reasoning effort and request/output limits. Each tab needs its own grant. Saving defaults makes no model call and leaves existing access unchanged.
 
 ### 第 72–79 版 · 四个角色的工作流程 · Releases 72–79 · Role workflows
 
@@ -56,7 +71,7 @@ On desktop, select a menu label to open its page or use the arrow to browse shor
 
 默认启用 16 项任务。管理员可在「智能体」分别调整模型、思考强度、提示词、资料范围、调用次数和输出上限。留空的模型沿用系统设置。修改后点「保存到下次授权」，再到「系统设置」生成临时授权。
 
-在同一标签页从「管理首页 → 角色演示」切换到工作人员、志愿者或家属账号。工作人员可在档案、报告或分析工具中核对资料摘要并生成草稿。志愿者在获派随访中使用提纲和记录整理。每个任务同时受总授权和分项限额约束。
+在同一标签页从「管理首页 → 切换演示角色」切换到工作人员、志愿者或家属账号。工作人员可在档案、报告或分析工具中核对资料摘要并生成草稿。志愿者在获派随访中使用提纲和记录整理。每个任务同时受总授权和分项限额约束。
 
 「分析工具」可在浏览器内计算虚构 EEG、MRI 和 PET 的工程指标。文件不上传。核对后可纳入报告草稿，勾选并核对将发送的摘要后再调用模型。家属只看到人工签发的简报。详见下文「工作人员本机计算」。
 
@@ -66,10 +81,10 @@ On the custom domain, 16 tasks share one tab-scoped grant. Staff can review loca
 
 1. 登录演示管理员，如需共享设置请先连接模拟库，再打开[模型与 API](https://momokoyjt.top/doc-care-platform/#admin-settings/api)。选择 OpenAI 或 DeepSeek，填写你可用的模型 ID 和一把短期、低额度的测试密钥。域名版的接口地址由服务端固定。
 2. 设置 1–100 次调用和未来 24 小时内的失效时间，按需调整思考强度和输出上限。点「生成临时授权」时不会请求模型。连接测试可跳过，发往供应商的每次请求都占一次，包括失败的请求，供应商可能计费。
-3. 在同一标签页从「管理首页 → 角色演示」切换到家属，打开「问助手」，勾选「用 AI 解读记录」，核对「查看将发送的资料摘要」后再提问。仅限内置模拟患者。未启用时继续使用本地回答。管理员可查看余量或停用授权，退出、刷新或关闭标签页会丢弃授权。
+3. 在同一标签页从「管理首页 → 切换演示角色」切换到家属，打开「问助手」，勾选「用 AI 解读记录」，核对「查看将发送的资料摘要」后再提问。仅限内置模拟患者。未启用时继续使用本地回答。管理员可查看余量或停用授权，退出、刷新或关闭标签页会丢弃授权。
 4. 密钥通过 HTTPS 交给本站的 Supabase 函数处理。浏览器内存仅保留加密授权包，不把密钥写入代码、浏览器存储或模拟库。不要与他人共享标签页或授权包。平台限额仅用于本次授权，请另在供应商端管理密钥。请勿输入真实患者资料。
 
-On the [custom domain](https://momokoyjt.top/doc-care-platform/#admin-settings/api), sign in as the demo administrator. Connect to the demo database first if sharing defaults. Pick OpenAI or DeepSeek, enter your model ID and a low-budget test key, set the limit and expiry, then choose **Create grant → Administration → Role demo → Switch to family → Ask AI about these records**. Review the summary before sending. Creating access is free of model calls. Tests and questions consume the same allowance and may incur provider charges. The key passes through the site's Supabase function. Access stays in this tab until you reload, leave, sign out, revoke access or reach a limit. Use fictional data only.
+On the [custom domain](https://momokoyjt.top/doc-care-platform/#admin-settings/api), sign in as the demo administrator. Connect to the demo database first if sharing defaults. Pick OpenAI or DeepSeek, enter your model ID and a low-budget test key, set the limit and expiry, then choose **Create grant → Administration → Switch demo role → Switch to family → Ask AI about these records**. Review the summary before sending. Creating access is free of model calls. Tests and questions consume the same allowance and may incur provider charges. The key passes through the site's Supabase function. Access stays in this tab until you reload, leave, sign out, revoke access or reach a limit. Use fictional data only.
 
 ### 第 68 版使用路径 · Release 68
 
@@ -110,7 +125,7 @@ In **Records → Multimodal collection**, staff track planned and received mater
 - 志愿者在本人任务中填写电话随访表。接通、未接通、约回拨和转交问题会显示相应选项。工作人员可核对原记录、退回补充，或接手问题。
 - 管理员在「全部患者」或「团队管理」跨页勾选并批量分配。「团队管理」可设置请假替班。页面打开时按北京时间检查排班，期满归还仍由替班人代管的未结任务。关闭页面期间没有后台定时任务，下次进入时更新。「全部患者」按随访状态筛选「已归档」后可只读查看或恢复档案。
 - 家属在「首页 → 今日清单」查看当日计划和观察记录。可以添加当天事项、标记完成、撤销和回看往日清单。
-- 工作人员在「已处理记录 → 工作统计」、管理员在「数据统计 → 期间质量」选择时段，查看电话接通率、时限内首次回复和首次审核、志愿者随访一次通过率。导出的 CSV 包含汇总和团队成员统计，省略患者姓名、编号及通话原文。
+- 工作人员在「已处理记录 → 工作统计」、管理员在「数据统计 → 任务完成与响应」选择时段，查看电话接通率、时限内首次回复和首次审核、志愿者随访一次通过率。导出的 CSV 包含汇总和团队成员统计，省略患者姓名、编号及通话原文。
 
 Staff can plan repeat calls in the calendar and review structured volunteer follow-ups. Administrators can assign work in batches, arrange temporary cover and archive or restore patient files. Families can track daily care on the home page. Staff and administrators can export aggregate quality metrics as CSV.
 
@@ -159,12 +174,16 @@ npm run dev
 
 ### 本机测试照护智能体
 
-安装依赖后运行 `npm run agent:test`，打开 [本机系统设置](http://127.0.0.1:5186/platform/#admin-settings/api)，用演示管理员登录。也可先在 [交班测试](http://127.0.0.1:5186/) 预览两组虚构输入。两页同属本机测试服务。离线文件和普通静态构建不提供密钥输入框。
+安装依赖后运行 `npm run demo`，以演示管理员打开[系统设置 → 模型与 API Key](http://127.0.0.1:4182/#admin-settings/api)。也可以在「智能体」页右上角点「配置 API Key」，收起后保留原来的患者和资料日期。此模式每次启动都需要重新授权。离线文件和普通静态构建不提供密钥输入框。
 
-1. 在「智能体模型与临时授权」选择 OpenAI、DeepSeek 或其他兼容接口。核对地址、模型名称后输入测试密钥。已有本机配置可选择「沿用本机配置」，不用再输入密钥，也无法把它转发到另一个地址。
+Run `npm run demo` and sign in as the demo administrator. Open [System settings → Model & API key](http://127.0.0.1:4182/#admin-settings/api) or use **Configure API key** on the Assistants page. The local service keeps the key in memory until expiry, revocation or restart.
+
+如需沿用本机配置文件或试写两组预设交班草稿，单独运行 `npm run agent:test`，打开[测试服务设置](http://127.0.0.1:5186/platform/#admin-settings/api)或[交班测试](http://127.0.0.1:5186/)。
+
+1. 在「模型与 API Key」选择 OpenAI、DeepSeek 或其他兼容接口。核对地址、模型名称后输入测试密钥。仅在 5186 测试服务中可选择「沿用本机配置」，不用再输入密钥，也无法把它转发到另一个地址。
 2. 设置调用上限和失效时间（本机时间，最长 30 天）。「更多生成设置」可指定思考强度和输出上限。点击「生成临时授权」不会调用模型。新授权替换当前授权。试连、交班草稿和各智能体共用总次数，每次请求送达供应商前扣一次，失败也计次。刷新管理页可查看余量，也可手动停用。
-3. 在「管理首页 → 角色演示」切换到模拟家属，打开「问助手」。勾选「用 AI 解读记录」，展开查看资料摘要，再输入问题或点快捷问题。也可以点「试问三类记录有哪些变化」填入示例问题后再发送。只有一次额度时可直接提问，跳过试连。
-4. 选择「打开交班测试」可单独试写两组预设的交班草稿。交班测试与家属助手都支持 Markdown。
+3. 在「管理首页 → 切换演示角色」切换到模拟家属，打开「问助手」。勾选「用 AI 解读记录」，展开查看资料摘要，再输入问题或点快捷问题。也可以点「试问三类记录有哪些变化」填入示例问题后再发送。只有一次额度时可直接提问，跳过试连。
+4. 在 5186 测试服务中选择「打开交班测试」可单独试写两组预设的交班草稿。交班测试与家属助手都支持 Markdown。
 
 #### 工作人员本机计算 · Local file analysis
 
@@ -186,18 +205,18 @@ In the local demo, open **Staff → Analysis tools → Raw data analysis**. Choo
 
 #### 多角色智能体
 
-本段适用于自有域名的 HTTPS 主入口及本机测试服务。自有域名支持本地和已连接的模拟工作区，本机测试服务仅支持本地演示工作区。GPT 演示站保持原版本。
+自有域名支持本地和已连接的模拟工作区，本机测试服务仅支持本地演示工作区。GPT 演示站可以浏览智能体和预览摘要，点击「在主站配置并试用」可在主站打开相同角色的智能体菜单。两站不共享密钥、授权或患者选择。
 
 1. 以演示管理员打开「智能体」，选择任务，设置开关、模型、思考强度、补充提示词、可读摘要、调用次数和单次输出上限。点「保存到下次授权」，再到「系统设置」生成临时授权。修改草案不改变已发出的授权。如需立即停止调用，在系统设置中停用当前授权。各项上限与总授权同时生效。
-2. 「测试与效果对比」按当前授权使用固定虚构样例，手动测试一次会占一次额度。页面可对照该任务最近两次成功结果。「调用记录与用量」在本标签页保留最近 100 条智能体请求的任务、模型、时间、耗时、供应商返回的用量和失败类别，日志不收录问题、资料正文、回复或密钥。
-3. 从「管理首页 → 角色演示」切换到工作人员端。在患者档案或报告打开「AI 患者问答与报告草稿」，核对将发送的文字摘要。DOC-0001 可试临床、量表、手环、EEG、功能 MRI 和 PET，DOC-0010 可试结构与弥散 MRI 的预置质控小结。摘要限定当前患者、访视及允许的来源，每类最多 10 条，整体限制约 18 KB。未发送原始影像、脑电文件或内部自由文本。医生审核时可以编辑两版草稿，填写模拟审核人并确认签发后，家属端只显示家属简报。
+2. 在「智能体」中从 24 位内置演示患者中选择未归档的病例。工作人员问答可用全部 24 例，其他任务按资料和权限决定能否测试。可先用 DOC-0001 查看 PET，用 DOC-0010 查看弥散 MRI，或用 DOC-0002 查看志愿者随访提纲。展开摘要核对后点「测试一次」，每次占用一次额度，服务商可能计费。可对照同一任务、患者、访视和问题最近两次成功的结果。测试不会写入患者档案。「调用记录与用量」在本标签页保留最近 100 条智能体请求的任务、模型、时间、耗时、供应商返回的用量和失败类别，日志不收录问题、资料正文、回复或密钥。
+3. 从「管理首页 → 切换演示角色」切换到工作人员端。在患者档案或报告打开「AI 患者问答与报告草稿」，核对将发送的文字摘要。DOC-0001 可试临床、量表、手环、EEG、功能 MRI 和 PET，DOC-0010 可试结构与弥散 MRI 的预置质控小结。摘要限定当前患者、访视及允许的来源，每类最多 10 条，整体限制约 18 KB。未发送原始影像、脑电文件或内部自由文本。医生审核时可以编辑两版草稿，填写模拟审核人并确认签发后，家属端只显示家属简报。
 4. 志愿者只能在本人负责的本轮模拟随访里生成提纲，或根据本次已填选项与获准的补充记录生成草稿。请核对后手动追加、提交，仍需工作人员审核。转交给工作人员的家属问题单独处理。家属问答同样受各项授权和余量限制。
 
 家属 AI 仅对前九个样例家属开放。管理员只读预览和 GPT 演示站不提供模型问答。每次只发送本次问题与回答语言、当前访视的报告目录和通过核对的评估与示例检查要点、手环状态与当日模拟趋势、照护清单和近期观察摘要。仅提取选项、测量值和与预设案例原文完全一致的观察或检查摘要。自填长文本、原始文件、内部备注及聊天历史不随问题发送。请勿在问题中填写真实姓名、联系方式、病历或密钥。
 
 紧急情况和用药等关键词命中本地提示时不调用模型。演示问答无法承担分诊或临床判断。回答和当时的资料摘要留在本机演示会话中，不写入报告。离开页面后迟到的答复不会保存，已发出的请求仍可能计费。
 
-使用本机测试服务时，页面输入的密钥只保留在本机服务进程内存中。授权仅供当前浏览器使用，不能更改供应商端的密钥、账单或配额。平台账号是演示身份，仅适合本人在可信电脑上测试。服务重启后临时授权和停用状态都会失效，服务会重新读取原有本机文件或环境变量。需要每次启动都重新授权时，请勿保留文件或环境变量中的密钥。
+使用本机服务时，页面输入的密钥只保留在本机服务进程内存中。授权仅供当前浏览器使用，不能更改供应商端的密钥、账单或配额。平台账号是演示身份，仅适合本人在可信电脑上测试。服务重启后临时授权和停用状态都会失效。只有 `npm run agent:test` 会重新读取本机文件或环境变量中的配置。
 
 **可选的文件配置**。在仓库根目录创建已被 Git 忽略的 `.env.agent.local`，填写以下三项。
 
@@ -212,7 +231,7 @@ DOC_CARE_API_KEY=
 - 保存后点「重新读取配置」，核对服务商与模型，再点「测试连接」。选择「量表变化」或「检查与手环缺测」，点「生成草稿」。两种调用各发一条请求，可能计费，失败不重试。测试结束后清空密钥，终端按 Ctrl+C 停止。
 - 测试脚本只监听本机，使用独立虚构输入和平台的照护摘要规则。不会读取在线档案、上传影像或写回报告。密钥保存在本机明文文件中，文件不存在时从同名环境变量读取。测试服务不打包进网站或离线版。
 
-Run `npm run agent:test` and open `/platform/#admin-settings/api` as the demo administrator. Choose a provider, model, request count and expiry. Create a temporary grant and select **Administration → Role demo → Switch to family**. Enable **Ask AI about these records** and review the summary before asking a question. This feature is limited to nine synthetic family profiles in the local demo. It sends the question and a selected summary of the current visit, wristband and care records. It omits chat history, original files and free-text notes. Use fictional questions only. Answers stay in the demo session and do not update reports.
+Run `npm run agent:test` and open `/platform/#admin-settings/api` as the demo administrator. Choose a provider, model, request count and expiry. Create a temporary grant and select **Administration → Switch demo role → Switch to family**. Enable **Ask AI about these records** and review the summary before asking a question. This feature is limited to nine synthetic family profiles in the local demo. It sends the question and a selected summary of the current visit, wristband and care records. It omits chat history, original files and free-text notes. Use fictional questions only. Answers stay in the demo session and do not update reports.
 
 Connection tests, the two handover scenarios at `/` and family AI questions share the grant. Failed calls count too. New keys stay in local server memory. A restart restores the original file or environment settings. Local limits do not change provider billing or key validity.
 

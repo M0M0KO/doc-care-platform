@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { test, expect, login, navigate } from '../e2e/fixtures.js';
+import { test, expect, login, navigate, revealAvailable } from '../e2e/fixtures.js';
 
 // 两个独立标签页使用相同地址和时钟，仅一边的文档替换为仓库中的发布快照。
 test.use({
@@ -54,11 +54,16 @@ const workspaces = {
     'accounts',
     'account-settings',
     'admin-team',
+    'admin-team/assign',
     'admin-patients',
     'admin-stats',
+    'admin-stats/current',
+    'admin-stats/workload',
     'admin-research',
     'admin-log',
     'admin-assistants',
+    'admin-assistants/family',
+    'admin-assistants/volunteer',
     'admin-settings',
   ],
   volunteer: ['volunteer-calls'],
@@ -128,7 +133,10 @@ for (const width of [1440, 390]) {
           await page.route('https://**/*', (route) => route.abort());
           if (baseline) {
             await page.route('**/' + file, (route) =>
-              route.fulfill({ path: resolve('docs', file), contentType: 'text/html; charset=utf-8' }),
+              route.fulfill({
+                path: resolve(process.env.CARE_VISUAL_BASELINE || 'docs', file),
+                contentType: 'text/html; charset=utf-8',
+              }),
             );
           }
         }
@@ -149,6 +157,16 @@ for (const width of [1440, 390]) {
             const redirected = ['budget', 'architecture', 'scope'].includes(route);
             await both((page) => navigate(page, route, redirected ? 'work-today' : route));
             await compare(route);
+            if (route === 'admin-patients') {
+              await both((page) => page.locator('.file-tabs [data-val=report]').click());
+              await both((page) => expect(page.locator('[data-report-patient]')).toHaveCount(9));
+              await compare('有报告的患者');
+              await both((page) =>
+                page.locator('[data-report-patient=DOC-0001] .admin-file-name').click(),
+              );
+              await both((page) => expect(page.locator('#v-report-result')).toBeVisible());
+              await compare('只读报告正文');
+            }
             if (route === 'work-today') {
               await both((page) => page.locator('[data-ui="task-scope"][data-val="mine"]').click());
               await compare('我的待办');
@@ -230,8 +248,9 @@ for (const width of [1440, 390]) {
                   .locator('.vol-directory [data-vol-patient="DOC-0001"] [data-ui=vol-section]')
                   .click(),
               );
-              await both((page) => page.locator('[data-ui="vol-claim"]').first().click());
-              await both((page) => page.locator('[data-ui="vol-transfer"]').first().click());
+              await both(revealAvailable);
+              await both((page) => page.locator('[data-ui="vol-claim"][data-val=DOC-0001]').click());
+              await both((page) => page.locator('[data-ui="vol-transfer"][data-val=DOC-0001]').click());
               await compare('转交工作人员');
               await both((page) => page.keyboard.press('Escape'));
               await both((page) => page.locator('[data-ui="vol-section"][data-val="history"]').click());

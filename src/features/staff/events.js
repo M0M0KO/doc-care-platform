@@ -9,9 +9,18 @@ import { assessmentTotal } from '../assessments/scoring.js';
 import { assessmentWhen } from '../assessments/visits.js';
 import { scheduledTime, timelineStamp } from './schedule.js';
 
+export function isFollowupRecord(record) {
+  return Boolean(
+    record.type === 'appointment' ||
+      record.result ||
+      record.volunteerId ||
+      /^(暂未联系到|已完成资料核对|已联系，资料待补充)/.test(record.text),
+  );
+}
+
 // Read each original source once, across all visits of a single patient.
 // Report snapshots and the completed-task cache are copies, not additional encounters.
-export function patientEvents(data, patientId, ui) {
+export function patientEvents(data, patientId, ui, { skipRegistration = false } = {}) {
   const p = data.patients.find((row) => row.id === patientId);
   if (!p) return [];
   const { t, label } = ui;
@@ -81,10 +90,11 @@ export function patientEvents(data, patientId, ui) {
           .filter(Boolean)
           .join(' · '),
       );
-    } else if (/^(暂未联系到|已完成资料核对|已联系，资料待补充)/.test(r.text)) {
+    } else if (isFollowupRecord(r)) {
       add('calls', r.date, t('电话随访', 'Follow-up'), [], r.text);
     } else {
       const enrolled = /^(完成)?演示档案登记/.test(r.text);
+      if (skipRegistration && enrolled && !p.notes) continue;
       add(
         'care',
         r.date,

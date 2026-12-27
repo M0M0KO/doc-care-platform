@@ -6,15 +6,15 @@ function measure(pair, success) {
   pair.total++;
   if (success) pair.yes++;
 }
-function within(start, end, hours) {
+function elapsedMinutes(start, end) {
   const from = timelineStamp(start),
     to = timelineStamp(end);
   if (from.length !== 16 || to.length !== 16 || to < from) return null;
-  return Date.parse(to + '+08:00') - Date.parse(from + '+08:00') <= hours * 3600000;
+  return (Date.parse(to + '+08:00') - Date.parse(from + '+08:00')) / 60000;
 }
 
 // Count decisions by their first decision time, not the time of a later correction.
-export function qualityMetrics(data, inPeriod) {
+export function qualityMetrics(data, inPeriod, onActivity) {
   const q = {
     reached: pair(),
     reply: pair(),
@@ -26,19 +26,40 @@ export function qualityMetrics(data, inPeriod) {
   for (const request of data.serviceRequests || []) {
     const at = request.history?.[0]?.date;
     if (!at || !inPeriod(at)) continue;
-    const hit = within(request.createdAt || request.date, at, q.replyHours);
-    if (hit !== null) measure(q.reply, hit);
+    const minutes = elapsedMinutes(request.createdAt || request.date, at);
+    if (minutes !== null) {
+      const hit = minutes <= q.replyHours * 60;
+      measure(q.reply, hit);
+      onActivity?.({
+        patientId: request.patientId,
+        at,
+        actor: request.history[0].operator,
+        type: 'reply',
+        minutes,
+        hit,
+      });
+    }
   }
   for (const p of data.patients) {
     for (const r of p.records || []) {
       if (['contacted', 'unreachable', 'incomplete', 'retry'].includes(r.result) && inPeriod(r.date)) {
         measure(q.reached, r.result !== 'unreachable');
+        onActivity?.({ patientId: p.id, at: r.date, actor: r.operator, type: r.result });
       }
       const first = r.review?.history?.find((h) => ['approved', 'returned'].includes(h.status));
       if (!first || !timelineStamp(first.at) || !inPeriod(first.at)) continue;
       measure(q.firstPass, first.status === 'approved');
-      const hit = within(r.date, first.at, q.reviewHours);
+      const minutes = elapsedMinutes(r.date, first.at);
+      const hit = minutes === null ? null : minutes <= q.reviewHours * 60;
       if (hit !== null) measure(q.review, hit);
+      onActivity?.({
+        patientId: p.id,
+        at: first.at,
+        actor: first.by,
+        type: first.status,
+        minutes,
+        hit,
+      });
     }
   }
   return q;

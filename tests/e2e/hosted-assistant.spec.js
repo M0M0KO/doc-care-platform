@@ -161,6 +161,35 @@ test('域名版授权仅限本标签页，家属问答仅发送模拟摘要，�
   expect(site.unexpected).toEqual([]);
 });
 
+test('GPT 演示站按角色预览资料，主站登录后保留角色，链接不传患者信息', async ({ page }) => {
+  const url = 'https://doc-care-platform-design.momokoyjt.chatgpt.site/doc-care-platform/';
+  const mirror = mockSite(url);
+  await mirror.install(page);
+  await login(page, '900001', url);
+  await navigate(page, 'admin-assistants/volunteer');
+  await expect(page.locator('#agent-choice option')).toHaveCount(2);
+  await page.locator('#assistant-patient').selectOption('DOC-0002');
+  await page.locator('#policy-sources summary').click();
+  await expect(page.locator('#policy-example')).toContainText('计划随访');
+  await expect(page.locator('#agent-open-key, [name=apiKey]')).toHaveCount(0);
+  await expect(page.locator('#policy-test')).toBeHidden();
+  const link = page.locator('#agent-console a');
+  const target = entry + '#admin-assistants/volunteer';
+  await expect(link).toHaveAttribute('href', target);
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(mirror.calls).toHaveLength(0);
+  expect(mirror.unexpected).toEqual([]);
+  const main = mockSite();
+  await main.install(page);
+  await page.goto(target);
+  await page.locator('[data-ui=fill-demo]').click();
+  await page.locator('[form=account-login]').click();
+  await expect(page).toHaveURL(target);
+  await expect(page.locator('#agent-open-key')).toBeVisible();
+  await expect(page.locator('#assistant-patient')).toHaveValue('DOC-0001');
+  expect(main.calls).toHaveLength(0);
+});
+
 test('同一构建部署到其他域名不显示密钥配置入口', async ({ page }) => {
   const mirror = 'https://example.invalid/doc-care-platform/';
   const site = mockSite(mirror);

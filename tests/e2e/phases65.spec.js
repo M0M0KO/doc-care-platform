@@ -1,4 +1,4 @@
-import { test, expect, login, navigate, demoState } from './fixtures.js';
+import { test, expect, login, navigate, demoState, revealAvailable } from './fixtures.js';
 const id = 'DOC-0001';
 const control = (page, key) => page.locator('[name="' + key + '"]');
 const submit = (page, form) => page.locator('button[form="' + form + '"]').click();
@@ -22,6 +22,9 @@ test.beforeEach(async ({ page }) => {
   await control(form, 'anchor').selectOption('custom');
   await control(form, 'base').fill('2026-11-26');
   await expect(form.locator('.phase-preview')).toContainText('2026-12-19 – 2027-01-02');
+  // Exclude the approved call from the previous round three days earlier.
+  await control(form, 'window').fill('2');
+  await expect(form.locator('.phase-preview')).toContainText('2026-12-24 – 2026-12-28');
   await submit(page, 'phase-plan-form');
   await expect(panel.locator('[data-phase=month1]')).toContainText('待随访');
   await expect(panel.locator('[data-phase=month3]')).toContainText('未到期');
@@ -55,7 +58,7 @@ test('阶段窗口与周期电话并行，通话后关闭表单可从日历继�
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('#call-calendar')).toBeVisible();
   await expect(page.locator('[data-ui=calendar-day][data-val="2026-12-26"] .phase-dot')).toHaveCount(1);
-  const open = page.locator('#open-phases');
+  const open = page.locator('#open-phases .phase-window').filter({ hasText: id });
   await expect(open).toContainText('已联系，待核实');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await open.locator('[data-ui=phase-open]').click();
@@ -84,6 +87,7 @@ test('阶段窗口与周期电话并行，通话后关闭表单可从日历继�
 });
 test('志愿者已联系待审核时不关联，审核后自动带入问卷，未分享的结局仅供团队查阅', async ({ page }) => {
   await change(page, 'volunteer');
+  await revealAvailable(page);
   await page.locator('[data-ui=vol-claim][data-val=DOC-0001]').click();
   await page.locator('[data-ui=vol-transfer][data-val=DOC-0001]').click();
   const form = page.locator('#vol-note');
@@ -111,7 +115,7 @@ test('志愿者已联系待审核时不关联，审核后自动带入问卷，�
   await submit(page, 'milestone-form');
   await expect(review).toBeHidden();
   const p = await patient(page);
-  expect(p.milestones[0].callId).toBe(p.records.find((r) => r.review?.status === 'approved').callId);
+  expect(p.milestones[0].callId).toBe(p.records.findLast((r) => r.review?.status === 'approved').callId);
   expect(p.milestones[0].brief).toBe('');
   await change(page, 'family');
   await navigate(page, 'care-home/journey');

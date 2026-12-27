@@ -19,12 +19,20 @@ test('旧发布页保存的记录在多文件版本中可读取、追加并刷�
   const before = await demoState(page);
   await page.goto('./index.html#care-note/notes');
   await expect(page.locator('#family-notes')).toContainText('旧版虚构观察');
+  const upgraded = await demoState(page);
+  expect(upgraded.dailyCareRecords.slice(0, before.dailyCareRecords.length)).toEqual(
+    before.dailyCareRecords,
+  );
+  expect(upgraded.patients.map((p) => p.id)).toEqual(before.patients.map((p) => p.id));
+  for (const [index, p] of before.patients.entries()) {
+    expect(upgraded.patients[index].records).toEqual(expect.arrayContaining(p.records));
+  }
   await saveNote(page, '新版虚构观察');
   await page.reload();
   const after = await demoState(page);
-  expect(after.dailyCareRecords.slice(0, -1)).toEqual(before.dailyCareRecords);
+  expect(after.dailyCareRecords.slice(0, -1)).toEqual(upgraded.dailyCareRecords);
   expect(after.dailyCareRecords.at(-1).detail).toBe('新版虚构观察');
-  expect(after.patients).toEqual(before.patients);
+  expect(after.patients).toEqual(upgraded.patients);
   expect(after.assessments).toEqual(before.assessments);
 });
 

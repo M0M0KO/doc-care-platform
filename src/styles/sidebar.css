@@ -130,7 +130,6 @@
     height: 21px;
     color: #18695d;
   }
-  .family-rail .rail-main .nav-readonly,
   .rail-main[data-count]:not([data-count='0'])::after {
     border-radius: 12px;
     background: #eff6f3;
@@ -140,10 +139,6 @@
     font-weight: 600;
     line-height: 1.35;
   }
-  .family-rail .rail-main .nav-readonly {
-    display: inline-block;
-    margin-left: 6px;
-  }
   .rail-main[data-count]:not([data-count='0'])::after {
     content: attr(data-count) / '';
     box-sizing: border-box;
@@ -152,6 +147,11 @@
     color: #884508;
     min-width: 1.4rem;
     text-align: center;
+  }
+  .rail-main[data-val='manage'][data-count]::after {
+    background: #eaf3f0;
+    color: #38625b;
+    font-variant-numeric: tabular-nums;
   }
   .v-mode #v-top .family-rail button.rail-expand {
     padding: 0;
@@ -182,7 +182,7 @@
     border-radius: 9px;
   }
   .rail-child::before,
-  .rail-child:not(:last-child)::after {
+  .rail-child:not(:last-child) > span::before {
     content: '';
     position: absolute;
     left: -14px;
@@ -196,7 +196,7 @@
     border-bottom: 1px solid #bfd8cf;
     border-radius: 0 0 0 7px;
   }
-  .rail-child:not(:last-child)::after {
+  .rail-child:not(:last-child) > span::before {
     top: 50%;
   }
   .v-mode #v-top .family-rail button.rail-child:is(:hover, [aria-current]) {
@@ -205,6 +205,10 @@
   }
   .v-mode #v-top .family-rail button.rail-child[aria-current] {
     font-weight: 700;
+  }
+  .family-rail .file-tabs svg {
+    width: 16px;
+    height: 16px;
   }
   .v-mode #v-top .family-rail[data-role='admin'] button.rail-child {
     min-height: 33px;

@@ -5,6 +5,7 @@ import {
   noteOnPlan,
   planVersion,
   reviewPlan,
+  scheduleCarePlan,
   sourceKey,
   waitingFeedback,
 } from '../../src/features/staff/care-review.js';
@@ -33,6 +34,40 @@ function sample() {
   };
   return { patient, data };
 }
+test('无报告、量表或手环也能为单个患者新增多项计划，冲突时整组不写入', () => {
+  const { patient, data } = sample();
+  patient.records = [];
+  data.assessments = [];
+  const values = {
+    decision: 'add',
+    basis: 'manual',
+    source: '家属确认的安排',
+    date,
+    repeat: '1',
+    until: '2026-12-28',
+  };
+  const tasks = [
+    { title: '整理记录', time: '16:00' },
+    { title: '记录清醒时段', time: '10:00' },
+  ];
+  assert.equal(scheduleCarePlan(data, patient, actor, values, tasks, now), '');
+  assert.equal(data.personalCarePlans.length, 6);
+  assert.equal(new Set(data.personalCarePlans.map((p) => p.id)).size, 6);
+  assert.deepEqual(
+    checklistDays(data, patient, '2026-12-27')[0]
+      .rows.slice(0, 2)
+      .map((r) => r.title),
+    ['10:00 · 记录清醒时段', '16:00 · 整理记录'],
+  );
+  assert.equal(checklistDays(data, { id: 'B' }, date)[0].rows.length, 1);
+  const before = structuredClone(data);
+  const duplicate = [{ title: '新任务', time: '09:00' }, tasks[1]];
+  assert.equal(scheduleCarePlan(data, patient, actor, values, duplicate, now), 'duplicate');
+  assert.equal(scheduleCarePlan(data, patient, null, values, tasks, now), 'unavailable');
+  assert.deepEqual(data, before);
+  patient.archivedAt = now;
+  assert.equal(scheduleCarePlan(data, patient, actor, values, tasks, now), 'unavailable');
+});
 
 test('只能选用本人已核对量表或已审核随访，来源撤销、患者归档和重复创建均不能写入', () => {
   const { patient: p, data: d } = sample();

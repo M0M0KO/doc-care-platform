@@ -24,8 +24,8 @@ function createNavigation(ui, { reviewing, accountBar }) {
       {
         accounts: 'home',
         'account-settings': 'manage',
-        'work-reports': 'reports',
-        'work-integrations': 'reports',
+        'work-reports': 'patients',
+        'work-integrations': 'assistants',
         'work-patients': 'patients',
         'work-patient': 'patients',
         'admin-assistants': 'assistants',
@@ -39,7 +39,7 @@ function createNavigation(ui, { reviewing, accountBar }) {
     const links = [['home', '管理首页', 'Home', 'home', ''], ...adminSections];
     const [, cn, en] = links.find(([id]) => id === active);
     const toggle =
-      reviewing() || active === 'home'
+      reviewing() && !ui.browsingFiles()
         ? ''
         : `<button type="button" class="staff-menu-toggle v-width" ${action('admin-menu')} aria-expanded="false" aria-controls="family-menu">${icon('menu')}${t('管理菜单', 'Admin menu')}<span>${t(cn, en)}</span>${icon('down', 18)}</button>`;
     return toggle + railFrame('admin', links, active);

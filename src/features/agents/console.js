@@ -7,58 +7,78 @@ import {
   saveProfiles,
   usageEvents,
 } from '../../services/agent-runtime.js';
-import { currentRoute } from '../../core/navigation.js';
+import { demoContext } from './demo-context.js';
+import { state } from '../../data/store.js';
+import { purpose, questions } from './agent-purpose.js';
+import { currentPanel, panelPath, currentRoute } from '../../core/navigation.js';
 import { renderMarkdown } from '../../ui/markdown.js';
 
-const samples = {
-  clinical: '5 月 1 日入院，5 月 7 日转入康复科。',
-  scales: '5 月 3 日 CRS-R 总分 7，视觉 1。5 月 7 日总分 9，视觉 2。同期 SECONDs 由 3 变为 4。',
-  wearable: '5 月 7 日手环有效覆盖 18 小时，充电 2 小时，缺测 4 小时。',
-  eeg: '5 月 6 日书面脑电报告记录背景以慢波为主，部分时段有伪迹。',
-  structural: '5 月 3 日结构 MRI 报告提及双侧额叶信号改变，未提供体积定量。',
-  functional: '5 月 4 日静息态 fMRI 书面报告提示头动影响，未提供任务态结论。',
-  diffusion: '5 月 3 日弥散 MRI 书面记录提及局部弥散信号改变，未提供定量结果。',
-  pet: '5 月 8 日 PET 书面报告描述局部代谢减低，未提供对照数值。',
-  care: '5 月 7 日家属记录上午睁眼两次。',
-  followup: '5 月 8 日电话未接通，约定 5 月 9 日回拨。',
-  reports: '5 月 7 日已签发简报记录本周完成两次评估。',
-  prompts: '核实昨天手环充电时段和上轮随访提到的照护安排。',
-  survey: '本次通话已接通，接听人为主要照护人。',
-  notes: '家属希望下周再联系。具体日期未确定。',
-  report: '5 月 7 日已核对 CRS-R 总分 9，上次为 7。',
-  watch: '5 月 7 日手表充电 2 小时。',
-};
-const trials = new Map();
+export function agentKeyButton(ui) {
+  return agentAvailable() && ui.adminActor()
+    ? ui.btn(
+        'settings',
+        ui.t('配置 API Key', 'Configure API key'),
+        'id="agent-open-key" aria-controls="agent-api-panel" aria-expanded="false"',
+        'soft',
+      )
+    : '';
+}
 
-export function agentConsole(ui) {
-  const { h, t, field, input, btn, action, icon, tag, opt } = ui;
-  if (!agentAvailable() || !ui.adminActor()) return '';
+export function agentConsole(ui, selectors, patients, visitsOf) {
+  const { h, t, field, input, btn, icon, tag, opt } = ui;
+  const role = currentPanel();
+  const interactive = agentAvailable();
   const label = (id) => t(...catalog[id].title);
   const names = {
     staff: t('工作人员', 'Care team'),
     volunteer: t('志愿者', 'Volunteer'),
     family: t('家属', 'Family'),
   };
-  const title = (id) => {
-    const role = names[catalog[id].role];
-    return label(id).startsWith(role) ? label(id) : role + ' · ' + label(id);
-  };
   const profiles = savedProfiles();
-  const choices = Object.keys(catalog)
-    .map((id) => opt(id, title(id), 'staff'))
-    .join('');
-  const setup = () =>
-    btn('settings', t('模型与 API', 'Model & API'), action('admin-view', 'settings:api'), 'soft');
+  const ids = Object.keys(catalog).filter((id) => catalog[id].role === role);
+  const choices = ids.map((id) => opt(id, label(id), ids[0])).join('');
+  const directory =
+    ids.length > 1
+      ? `<details class="v-more agent-directory"><summary>${t('查看全部用途', 'All tasks')} · ${ids.length}</summary>
+    <div>${ids.map((id) => `<button type="button" data-agent-pick="${id}"><strong>${h(label(id))}</strong><span>${h(purpose(id, t))}</span></button>`).join('')}</div></details>`
+      : '';
   function mount() {
     const root = document.querySelector('#agent-console');
-    if (!root) return;
+    if (!root || root.dataset.role !== role) return;
     const live = () =>
-      root.isConnected && currentRoute() === 'admin-assistants' && ui.adminActor() && agentAvailable();
+      root.isConnected &&
+      currentRoute() === 'admin-assistants' &&
+      currentPanel() === role &&
+      ui.adminActor();
     const q = (s) => root.querySelector(s);
     const select = q('#agent-choice');
+    const keyButton = document.getElementById('agent-open-key');
+    const panel = document.getElementById('agent-api-panel');
+    const keyLabel = keyButton?.querySelector('span');
+    const trials = new Map();
+    function closePanel() {
+      if (!live()) return;
+      panel.replaceChildren();
+      panel.hidden = true;
+      keyButton.setAttribute('aria-expanded', 'false');
+      keyLabel.textContent = t('配置 API Key', 'Configure API key');
+      keyButton.focus();
+      void refresh();
+    }
+    if (keyButton)
+      keyButton.onclick = () => {
+        if (!live() || busy || !agentAvailable()) return;
+        if (!panel.hidden) return closePanel();
+        panel.innerHTML = ui.modelSettings(closePanel);
+        panel.hidden = false;
+        keyButton.setAttribute('aria-expanded', 'true');
+        keyLabel.textContent = t('收起配置', 'Close settings');
+        void refresh();
+      };
     let active = null,
       busy = false,
-      version = 0;
+      version = 0,
+      preview;
     const form = q('#policy-editor'),
       status = q('#policy-status'),
       test = q('#policy-test'),
@@ -67,15 +87,23 @@ export function agentConsole(ui) {
       const id = select.value,
         p = profiles[id],
         d = catalog[id];
-      const opts = [
-        ['inherit', '跟随授权', 'Inherit'],
-        ['auto', '服务商默认', 'Provider default'],
-        ['none', '关闭', 'None'],
-        ['low', '低', 'Low'],
-        ['medium', '中', 'Medium'],
-        ['high', '高', 'High'],
-      ];
-      form.innerHTML = `<div class="v-between"><label class="v-tick"><input type="checkbox" name="enabled" ${p.enabled ? 'checked' : ''}><b>${t('启用此智能体', 'Enable this agent')}</b></label>${tag(names[d.role])}</div>
+      q('#policy-instruction').textContent = purpose(id, t);
+      q('#policy-question-field').innerHTML = questions[id]
+        ? field(
+            t('试用问题', 'Test question'),
+            `<select id="policy-question">${questions[id].map((pair, i) => opt(i, t(...pair))).join('')}</select>`,
+          )
+        : '';
+      if (form) {
+        const opts = [
+          ['inherit', '跟随授权', 'Inherit'],
+          ['auto', '服务商默认', 'Provider default'],
+          ['none', '关闭', 'None'],
+          ['low', '低', 'Low'],
+          ['medium', '中', 'Medium'],
+          ['high', '高', 'High'],
+        ];
+        form.innerHTML = `<div class="v-between"><label class="v-tick"><input type="checkbox" name="enabled" ${p.enabled ? 'checked' : ''}><b>${t('启用此智能体', 'Enable this agent')}</b></label>${tag(names[d.role])}</div>
     <div class="agent-grid">
     ${field(t('模型 ID', 'Model ID'), input('model', p.model, 'maxlength="120" autocomplete="off" placeholder="' + t('留空跟随授权', 'Inherit if blank') + '"'))}
     ${field(t('思考强度', 'Reasoning effort'), '<select name="effort">' + opts.map(([v, cn, en]) => opt(v, t(cn, en), p.effort)).join('') + '</select>')}
@@ -87,17 +115,77 @@ export function agentConsole(ui) {
       ${d.scopes.map((s) => `<label class="v-tick"><input type="checkbox" name="scope" value="${s}" ${p.scopes.includes(s) ? 'checked' : ''}>${t(...scopeLabels[s])}</label>`).join('')}
     </fieldset>
     ${field(t('补充提示词（选填）', 'Optional prompt'), ui.area('prompt', p.prompt, t('例如，按日期列出三点，不填写患者信息或密钥', 'For example, list three dated points. No personal data or keys.'), 'maxlength="480"'))}
-    <p class="v-muted">${t(d.instruction, 'Instructions may refine presentation within the task and data permissions.')}</p>
-    <div class="v-row"><button class="v-btn solid" type="submit">${icon('save')}${t('保存到下次授权', 'Save for next grant')}</button>${setup()}</div>`;
-      status.textContent = '';
-      feedback.textContent = '';
+    <div class="v-row"><button class="v-btn solid" type="submit">${icon('save')}${t('保存到下次授权', 'Save for next grant')}</button></div>`;
+        status.textContent = '';
+      }
       active = null;
       test.disabled = true;
-      drawResults();
+      prepare();
       void refresh();
     }
+    function prepare() {
+      if (!live()) return;
+      const id = select.value;
+      const patient = q('#assistant-patient').value;
+      const visit = q('#assistant-visit').value;
+      const question = q('#policy-question')?.selectedOptions[0]?.textContent || '';
+      const language = t('zh', 'en');
+      const scopes = active?.ready ? active.scopes : profiles[id].scopes;
+      const contextFor = (p, v) => demoContext(state, p, v, id, scopes, language);
+      const context = contextFor(patient, visit);
+      const entries = Object.entries(context).filter(([, lines]) => lines.length);
+      const hasData = entries.length > 0;
+      const key = JSON.stringify([id, patient, visit, question]);
+      preview = { key, hasData, data: { id, language, question, context } };
+      feedback.textContent = '';
+      const example = q('#policy-example');
+      const empty = q('#policy-empty');
+      const suggest = q('#policy-suggest');
+      q('#policy-sources').hidden = !hasData;
+      empty.hidden = hasData;
+      suggest.hidden = true;
+      example.innerHTML = entries
+        .map(
+          ([scope, lines]) =>
+            `<section><strong>${h(t(...scopeLabels[scope]))}</strong>${lines.map((line) => `<p>${h(line)}</p>`).join('')}</section>`,
+        )
+        .join('');
+      q('#policy-count').textContent = entries.map(([s]) => t(...scopeLabels[s])).join(' · ');
+      if (!hasData) {
+        for (const other of patients) {
+          const match = visitsOf(other.id).find((v) =>
+            Object.values(contextFor(other.id, v.id)).some((lines) => lines.length),
+          );
+          if (!match) continue;
+          suggest.hidden = false;
+          suggest.textContent =
+            t('切换到 ', 'Select ') + ui.patientOption(other.id) + ' · ' + match.date;
+          suggest.onclick = () => {
+            if (!live() || busy) return;
+            const field = q('#assistant-patient');
+            field.value = other.id;
+            field.dataset.visit = match.id;
+            field.dispatchEvent(new Event('change', { bubbles: true }));
+          };
+          break;
+        }
+      }
+      test.disabled = busy || !active?.ready || !hasData || !panel.hidden;
+      drawResults();
+    }
+    root.addEventListener('casechange', prepare);
+    q('#policy-question-field').addEventListener('change', prepare);
+    root.querySelectorAll('[data-agent-pick]').forEach((button) => {
+      button.onclick = () => {
+        if (!live() || busy) return;
+        select.value = button.dataset.agentPick;
+        button.closest('details').open = false;
+        render();
+        select.focus();
+      };
+    });
     function drawResults() {
-      const rows = trials.get(select.value) || [];
+      const rows = trials.get(preview.key) || [];
       q('#policy-comparison').innerHTML = rows
         .map(
           ({ model, effort, time, text }, i) =>
@@ -111,7 +199,8 @@ export function agentConsole(ui) {
         input: t('输入未通过校验', 'Invalid input'),
         quota: t('授权或额度不足', 'Access or quota'),
       };
-      const rowsLog = usageEvents();
+      if (!interactive) return;
+      const rowsLog = usageEvents().filter((row) => catalog[row.id].role === role);
       q('#policy-log').innerHTML = rowsLog.length
         ? rowsLog
             .map(
@@ -121,15 +210,36 @@ export function agentConsole(ui) {
             .join('')
         : t('当前标签页尚无调用记录。', 'No calls in this tab.');
     }
+
     async function refresh() {
       const id = select.value,
         stamp = ++version;
-      q('#policy-active').textContent = t('读取授权中…', 'Checking access…');
-      q('#policy-example').textContent = '';
+      test.disabled = true;
+      const indicator = q('#policy-active');
+      if (!interactive) {
+        indicator.textContent = gpt
+          ? t(
+              '本站仅预览演示资料。请在主站使用 API Key 测试。',
+              'Preview only. Use the main site to test with an API key.',
+            )
+          : t(
+              '当前可预览资料。请通过支持模型的演示服务测试。',
+              'Preview only. Use a model-enabled demo for tests.',
+            );
+        return;
+      }
+      if (!panel.hidden) {
+        indicator.textContent = t(
+          '收起上方配置后即可查看最新授权。',
+          'Close settings to refresh access.',
+        );
+        return;
+      }
+      indicator.textContent = t('读取授权中…', 'Checking access…');
       const a = await agentAccess(id);
       if (!live() || stamp !== version) return;
       active = a;
-      q('#policy-active').textContent = a.ready
+      indicator.textContent = a.ready
         ? [
             a.host,
             a.model,
@@ -139,74 +249,65 @@ export function agentConsole(ui) {
             t('已授权 ' + a.scopes.length + ' 类摘要', a.scopes.length + ' allowed sources'),
           ].join(' · ')
         : t(a.issue, 'Disabled, missing or expired grant. Check Settings.');
-      const context = sampleData(id, a.scopes);
-      q('#policy-example').textContent = Object.values(context).flat().join('\n');
-      test.disabled = busy || !a.ready;
-    }
-    function sampleData(id, scopes) {
-      const context = Object.fromEntries(scopes.map((s) => [s, [samples[s]]]));
-      if (id === 'family') for (const s of catalog.family.scopes) context[s] ??= [];
-      return context;
+      prepare();
     }
     select.onchange = render;
-    form.onsubmit = (e) => {
-      e.preventDefault();
-      if (!live() || !form.reportValidity()) return;
-      const fd = new FormData(form);
-      const value = {
-        enabled: fd.has('enabled'),
-        model: fd.get('model').trim(),
-        effort: fd.get('effort'),
-        limit: Number(fd.get('limit')),
-        maxTokens: Number(fd.get('maxTokens')),
-        scopes: fd.getAll('scope'),
-        prompt: fd.get('prompt').trim(),
-      };
-      const next = { ...profiles, [select.value]: value };
-      if (!value.scopes.length) {
-        status.textContent = t('至少保留一种允许的摘要。', 'Choose at least one summary.');
-        return;
-      }
-      if (!saveProfiles(next)) {
+    if (form)
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        if (!live() || !form.reportValidity()) return;
+        const fd = new FormData(form);
+        const value = {
+          enabled: fd.has('enabled'),
+          model: fd.get('model').trim(),
+          effort: fd.get('effort'),
+          limit: Number(fd.get('limit')),
+          maxTokens: Number(fd.get('maxTokens')),
+          scopes: fd.getAll('scope'),
+          prompt: fd.get('prompt').trim(),
+        };
+        const next = { ...profiles, [select.value]: value };
+        if (!value.scopes.length) {
+          status.textContent = t('至少保留一种允许的摘要。', 'Choose at least one summary.');
+          return;
+        }
+        if (!saveProfiles(next)) {
+          status.textContent = t(
+            '未保存，请检查模型 ID 和提示词，不可包含身份信息或密钥。',
+            'Not saved. Check the model and prompt. Omit IDs and keys.',
+          );
+          return;
+        }
+        profiles[select.value] = value;
         status.textContent = t(
-          '未保存，请检查模型 ID 和提示词，不可包含身份信息或密钥。',
-          'Not saved. Check the model and prompt. Omit IDs and keys.',
+          '已保存。请在本页顶部点「配置 API Key」，重新生成授权后生效。',
+          'Saved. Use Configure API key at the top of this page to create a new grant and apply the changes.',
         );
-        return;
-      }
-      profiles[select.value] = value;
-      status.textContent = t(
-        '已保存。请在系统设置重新生成授权。现有授权仍按原设置运行，立即停用请撤销授权。',
-        'Saved. Create a new grant to apply changes. Revoke the old grant to stop it immediately.',
-      );
-    };
+      };
     test.onclick = async () => {
-      if (!live() || !active?.ready || busy) return;
-      const id = select.value,
+      if (!live() || !agentAvailable() || !active?.ready || test.disabled || busy || !preview?.hasData)
+        return;
+      const { key, data } = preview,
         a = active;
       busy = true;
-      test.disabled = select.disabled = true;
+      const controls = root.querySelectorAll(
+        '#assistant-patient,#assistant-visit,#agent-choice,#policy-question,[data-agent-pick]',
+      );
+      controls.forEach((el) => (el.disabled = true));
+      test.disabled = true;
       feedback.textContent = t('正在生成…', 'Running…');
       try {
-        const question = ['staff', 'family'].includes(id)
-          ? t('请概括记录到的变化和缺失信息。', 'Summarize recorded changes and missing information.')
-          : '';
-        const result = await runAgent(a, {
-          id,
-          question,
-          language: t('zh', 'en'),
-          context: sampleData(id, a.scopes),
-        });
-        if (!live()) return;
+        const result = await runAgent(a, data);
+        if (!live() || key !== preview.key) return;
         trials.set(
-          id,
+          key,
           [
             { ...result, effort: a.effort, time: new Date().toLocaleTimeString() },
-            ...(trials.get(id) || []),
+            ...(trials.get(key) || []),
           ].slice(0, 2),
         );
         feedback.textContent = t(
-          '仅供对比，未写入任何档案。',
+          '仅供对比，未写入患者档案。',
           'For comparison only. No records changed.',
         );
       } catch (e) {
@@ -215,26 +316,39 @@ export function agentConsole(ui) {
       } finally {
         busy = false;
         if (live()) {
-          select.disabled = false;
+          controls.forEach((el) => (el.disabled = false));
+          const message = feedback.textContent;
           drawResults();
           await refresh();
+          if (live() && preview.key === key) feedback.textContent = message;
         }
       }
     };
     render();
   }
   queueMicrotask(mount);
-  return `<section class="v-box v-stack" id="agent-console">
-   <div class="v-between"><h2>${icon('settings')}${t('智能体管理', 'Agent management')}</h2>${tag(t('仅模拟病例', 'Demo only'))}</div>
-   ${field(t('选择智能体', 'Choose agent'), '<select id="agent-choice">' + choices + '</select>')}
-   <div class="policy-access"><b>${t('当前授权', 'Current grant')}</b><span id="policy-active" role="status"></span></div>
-   <p class="v-muted">${t('以下设置保存在此标签页，重新生成临时授权后生效。只发送授权范围内的文字摘要。', 'Changes stay in this tab and apply to the next grant. Only approved text summaries are shared.')}</p>
-   <form class="v-stack" id="policy-editor" autocomplete="off"></form><p role="status" id="policy-status"></p>
-   <details class="v-more"><summary>${t('测试与效果对比', 'Test and compare')}</summary><div class="v-stack">
-    <p id="policy-example"></p>
-    <p class="v-muted">${t('使用当前已生效的设置和固定虚构样例。每次测试消耗 1 次，失败也可能计费。仅在本页会话对照最近两次输出。', 'Uses the active grant with a fixed fictional example. One call per test. Fees can apply on failure. Compare the last two outputs.')}</p>
-    ${btn('chat', t('测试一次', 'Test once'), 'id="policy-test" disabled', 'soft')}<p role="status" id="policy-feedback"></p><div id="policy-comparison"></div>
-   </div></details>
-   <details class="v-more"><summary>${t('调用记录与用量', 'Usage and failures')}</summary><div class="v-stack"><p class="v-muted">${t('仅本标签页最近 100 次平台智能体请求，含测试。不保存输入和回答。', 'Last 100 platform agent requests in this tab, including tests. No input or reply text.')}</p><div id="policy-log"></div></div></details>
- </section>`;
+  const settings = interactive
+    ? `<details id="policy-settings" class="v-more"><summary>${icon('settings')}${t('模型、资料权限与提示词', 'Model, sources and instructions')}</summary><div class="v-stack">
+    <p class="v-muted">${t('保存后，重新生成临时授权才会应用这些设置。', 'Save and create a new grant to apply changes.')}</p>
+    <form class="v-stack" id="policy-editor" autocomplete="off"></form><p role="status" id="policy-status"></p>
+  </div></details>
+  <details class="v-more"><summary>${t('调用记录与用量', 'Usage and failures')}</summary><div class="v-stack"><p class="v-muted">${t('仅显示本标签页的调用时间、模型、用量和结果状态。', 'This tab only. Times, models, usage and status.')}</p><div id="policy-log"></div></div></details>`
+    : '';
+  const gpt = location.hostname === 'doc-care-platform-design.momokoyjt.chatgpt.site';
+  const fullSite = gpt
+    ? `<a class="v-btn soft" target="_blank" rel="noopener noreferrer" href="https://momokoyjt.top/doc-care-platform/#${panelPath('admin-assistants', role)}">${t('在主站配置并试用', 'Try with a key on the main site')}</a>`
+    : '';
+  return `<section class="v-box v-stack" id="agent-console" data-role="${role}">
+    <div class="v-between"><h2>${h(names[role])}${t('智能体', ' assistants')}</h2>${directory}</div>
+    <div class="policy-task">${field(t('选择智能体', 'Choose assistant'), '<select id="agent-choice">' + choices + '</select>')}<p id="policy-instruction" aria-live="polite"></p></div>
+    ${selectors}
+    <div id="policy-question-field"></div>
+    <details id="policy-sources" class="v-more" hidden><summary>${interactive ? t('查看发送内容', 'Review input') : t('预览资料', 'Preview records')}<small id="policy-count"></small></summary><div id="policy-example"></div></details>
+    <div class="v-between" id="policy-empty" hidden><p>${t('这次访视没有该智能体可用的资料，请更换患者或日期。', 'No eligible records for this task. Choose a different patient or date.')}</p><button id="policy-suggest" type="button" class="v-btn soft" hidden></button></div>
+    <div class="policy-access"><div><span id="policy-active" role="status"></span>
+    ${interactive ? `<small>${t('每次测试占用 1 次额度，服务商可能计费。仅对比同一患者、日期和问题的最近两次结果。', 'One request per test. Fees may apply. Compare the two latest results for this patient, visit and question.')}</small>` : ''}</div>
+    ${btn('chat', t('测试一次', 'Test once'), 'id="policy-test" disabled' + (interactive ? '' : ' hidden'), 'solid')}${fullSite}</div>
+    <p role="status" id="policy-feedback"></p><div id="policy-comparison"></div>
+    ${settings}
+  </section>`;
 }

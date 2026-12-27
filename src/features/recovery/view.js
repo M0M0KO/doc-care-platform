@@ -8,7 +8,7 @@ import { callKey } from './phases.js';
 import { registerTrajectory } from './trajectory-view.js';
 
 export function registerRecovery(ui) {
-  registerTrajectory(ui);
+  const renderTrajectory = registerTrajectory(ui, recoveryEntries);
   const { t, h, field, date, area, input, select, opt, tick, btn, tag, more, modal, action, icon } = ui;
   const canEdit = (p) =>
     currentRoute() === 'work-patient' &&
@@ -30,12 +30,18 @@ export function registerRecovery(ui) {
     if (family && !ui.admin() && (ui.role() !== 'family' || ui.familyId() !== patient.id)) return '';
     const snapshot = recoverySummary(state, patient.id, family);
     if (!snapshot) return '';
-    const { milestones, scales, summaries, outcomes } = snapshot;
-    const journey = ui.longitudinal?.(patient, family) || '';
-    if (family && !scales.length && !milestones.length && !journey) return '';
+    const journey = renderTrajectory(patient, family, snapshot);
+    if (!journey) return '';
     const actions = canEdit(patient)
       ? btn('plus', t('记录阶段结局', 'Add milestone'), action('milestone-new', patient.id), 'solid')
       : '';
+    const phase = family ? '' : ui.phaseSummary(patient, actions);
+    return `<details class="v-more milestones" id="patient-recovery">
+      <summary>${icon('chart')}<span>${t('长期恢复历程', 'Long-term follow-up')}</span><span class="recovery-mark">${journey.caption}</span></summary>
+      <div class="v-stack">${phase}${journey.body}</div>
+    </details>`;
+  };
+  function recoveryEntries({ milestones, outcomes }, family, inRange) {
     const entries = milestones
       .map((r) => {
         if (family)
@@ -48,20 +54,27 @@ export function registerRecovery(ui) {
        ${r.brief ? `<p>${t('家属可见', 'Shared with family')} · ${h(r.brief)}</p>` : ''}</li>`;
       })
       .join('');
-    const counts = [
-      t(`${summaries.length} 次访视`, `${summaries.length} visits`),
-      t(`${scales.length} 次已核对评估`, `${scales.length} checked assessments`),
-    ];
-    if (scales.length) counts.unshift(scales[0].date + ' – ' + scales.at(-1).date);
-    return `<details class="v-box milestones" id="patient-recovery">
-    <summary><strong>${icon('chart')}${t('长期恢复历程', 'Long-term follow-up')}</strong><span class="recovery-mark">${tag(t(`${milestones.length} 条阶段记录`, `${milestones.length} milestones`), 'quiet')}</span></summary>
-    <div class="v-stack"><div class="v-between"><span class="v-muted">${h(counts.join(' · '))}</span>${actions}</div>
-    ${!family ? ui.phaseSummary(patient) : ''}
-    ${journey}
-    ${entries ? `<ol class="recovery-list">${entries}</ol>` : !family ? `<p>${t('可记录各阶段的交流、活动与照护需要。阶段记录不改变患者生存状态。', 'Record communication, movement and support needs at each stage. This does not change vital status.')}</p>` : ''}
-    ${outcomes.length ? more(t('历次结局核实', 'Outcome checks'), outcomes.map((o) => `<div class="v-line">${h(outcome(o))} · ${h(o.verified ? t('已核实', 'Verified') : t('待核实', 'To verify'))}</div>`).join(''), false, 'time') : ''}
-   </div></details>`;
-  };
+    const checks = outcomes.filter(inRange);
+    const list = entries
+      ? more(t('阶段结局', 'Milestones'), `<ol class="recovery-list">${entries}</ol>`, true, 'notes')
+      : '';
+    return (
+      list +
+      (checks.length
+        ? more(
+            t('历次结局核实', 'Outcome checks'),
+            checks
+              .map(
+                (o) =>
+                  `<div class="v-line">${h(outcome(o))} · ${h(o.verified ? t('已核实', 'Verified') : t('待核实', 'To verify'))}</div>`,
+              )
+              .join(''),
+            false,
+            'time',
+          )
+        : '')
+    );
+  }
   registerPhaseView(ui, openMilestone);
   ui.handlers['milestone-new'] = (id) => openMilestone(id);
   function openMilestone(id, stage) {

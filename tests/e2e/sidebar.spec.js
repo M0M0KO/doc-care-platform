@@ -13,7 +13,7 @@ async function expectBranch(page, key) {
 async function expectPage(page, route, parent = route.split('/')[0]) {
   await expect(page).toHaveURL(new RegExp('#' + route + '$'));
   await expect(nav(page).locator('.rail-main[aria-current=page]')).toHaveAttribute('data-val', parent);
-  if (['work-patients', 'work-today', 'work-requests'].includes(parent)) {
+  if (['work-today', 'work-requests'].includes(parent)) {
     await expect(arrow(page, parent)).toHaveCount(0);
   } else {
     await expectBranch(page, parent);
@@ -123,16 +123,16 @@ test('导入、分析和时间轴沿用所选患者，子页高亮对应的主�
   await expectPage(page, 'work-integrations', 'work-reports');
   await expect(patient).toHaveValue('DOC-0003');
   await expect(visit).toHaveValue(selectedVisit);
-  await expect(arrow(page, 'work-patients')).toHaveCount(0);
+  await expect(arrow(page, 'work-patients')).toHaveAttribute('aria-expanded', 'false');
   await main(page, 'work-patients').click();
+  await expectPage(page, 'work-patients');
   await page.locator('#v-patient-search').fill('DOC-0003');
   await page.locator('#v-patients [data-ui=timeline-open][data-val="DOC-0003"]').click();
   await expectPage(page, 'work-patient', 'work-patients');
   await expect(page.locator('#main h1')).toContainText('DOC-0003');
-  await expect(page.locator('#main [data-ui=case-tab][data-val=timeline]')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(
+    page.locator('#branch-work-patients [data-ui=case-tab][data-val=timeline]'),
+  ).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('家属切换分支和折叠侧栏时保留当前页面与未保存记录', async ({ page }) => {
@@ -197,17 +197,19 @@ test('管理员从首页跨页新建账号、筛选未分配任务并进入只�
   await page.setViewportSize({ width: 1366, height: 768 });
   await login(page, '900001');
   await expect(main(page, 'home')).toHaveAttribute('aria-current', 'page');
-  await expect(child(page, 'api')).toHaveCount(0);
-  await expect(nav(page).locator('.rail-main')).toHaveCount(10);
-  await expect(arrow(page, 'manage')).toHaveCount(0);
+  await expect(child(page, 'api')).toHaveText('模型与 API Key');
+  await expect(child(page, 'api')).toBeHidden();
+  await expect(nav(page).locator('.rail-main')).toHaveCount(9);
+  await expect(arrow(page, 'manage')).toHaveAttribute('aria-expanded', 'false');
   await main(page, 'manage').click();
-  await expect(page.locator('#main .account-filters')).toBeVisible();
+  await expectBranch(page, 'manage');
+  await expect(page.locator('#main .account-filters')).toBeHidden();
   await page.locator('#main [data-ui=add-account]').click();
   await expect(page.locator('#new-account')).toBeVisible();
   await page.locator('#dialog .dialog-header button').first().click();
   await arrow(page, 'team').click();
   await child(page, 'assign').click();
-  await expectPage(page, 'admin-team', 'team');
+  await expectPage(page, 'admin-team/assign', 'team');
   await page.locator('#main [data-ui=team-filter][data-val=none]').click();
   await expect(page.locator('#main [data-ui=team-filter][data-val=none]')).toHaveAttribute(
     'aria-pressed',
@@ -216,21 +218,18 @@ test('管理员从首页跨页新建账号、筛选未分配任务并进入只�
   await page.locator('.v-lang').click();
   await expect(main(page, 'team')).toContainText('Team');
   await expect(main(page, 'staff')).toHaveCount(0);
-  await expect(main(page, 'reports')).toContainText('Read only');
-  await main(page, 'home').click();
-  await page.locator('[data-ui=role-demo]').click();
-  await page.locator('#dialog [data-ui=admin-view][data-val=staff]').click();
+  await expect(main(page, 'reports')).toHaveCount(0);
+  await navigate(page, 'work-today');
   await expect(page.locator('.v-review')).toBeVisible();
   await expect(page.locator('.staff-nav')).toHaveCount(0);
   await expect(page.locator('.family-rail')).toHaveCount(1);
   await expect(child(page, 'schedule')).toHaveCount(0);
   await main(page, 'manage').click();
   await expect(main(page, 'manage')).toHaveAttribute('aria-current', 'page');
-  await page.locator('#main [data-ui=account-filter][data-val=volunteer]').click();
-  await expect(page.locator('#main [data-ui=account-filter][data-val=volunteer]')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  const volunteers = nav(page).locator('#branch-manage .rail-child[data-val=volunteer]');
+  await volunteers.click();
+  await expect(volunteers).toHaveAttribute('aria-current', 'location');
+  await expect(page.locator('.admin-accounts [data-ui=volAssign]')).toBeVisible();
   await expect(child(page, 'volunteers')).toHaveCount(0);
 });
 
@@ -242,8 +241,10 @@ test('收起导航或切换屏幕宽度时只保留一套分区入口，并保�
   await expect(page.locator('#v-results')).toHaveCount(0);
   const switcher = page.locator('#main .page-switcher');
   await page.locator('.rail-toggle').click();
-  await expect(switcher.locator('[aria-current=page]')).toHaveAttribute('data-val', 'calendar');
-  await switcher.locator('[data-val=reviews]').click();
+  await expect(switcher).toHaveCount(0);
+  await expect(page.locator('#call-calendar')).toBeVisible();
+  await page.locator('.rail-toggle').click();
+  await child(page, 'reviews').click();
   await expect(page.locator('#v-results')).toBeVisible();
   await expect(page.locator('#call-calendar, #call-when')).toHaveCount(0);
   await page.reload();
@@ -273,9 +274,23 @@ test('家属手机清单、历程和概览独立展示，保留唯一的返回�
   await expect(page.locator('#care-summary')).toBeVisible();
 });
 
-test('管理员只读预览可切换工作分区，个人统计和患者问答不开放', async ({ page }) => {
-  await login(page, '900001');
+test('非演示管理员只读查看家属与工作分区，个人统计和患者问答不开放', async ({ page }) => {
+  // Browser-only account fixture, separate from the role-switching demo.
+  await page.goto('./');
+  await page.locator('#account-login [name=account]').fill('485192');
+  await page.locator('#account-login [name=code]').fill('729406');
+  await page.locator('[form=account-login]').click();
+  await expect(page.locator('[data-ui=role-demo]')).toHaveAccessibleName('只读查看');
   await page.locator('[data-ui=role-demo]').click();
+  await page.locator('#demo-identity').selectOption('family');
+  await expect(page.locator('#dialog [data-ui=try-role]')).toHaveCount(0);
+  await page.locator('#demo-actions [data-ui=admin-view]').click();
+  await expect(page.locator('.v-review')).toContainText('家属视图');
+  await page.locator('#admin-patient').selectOption('DOC-0004');
+  await expect(page.locator('#admin-patient')).toHaveValue('DOC-0004');
+  await page.locator('.v-review [data-val=home]').click();
+  await page.locator('[data-ui=role-demo]').click();
+  await expect(page.locator('#dialog [data-ui=try-role]')).toHaveCount(0);
   await page.locator('#dialog [data-ui=admin-view][data-val=staff]').click();
   await page.locator('#review-section').selectOption('work-calls');
   await page.locator('.page-switcher [data-val=calendar]').click();

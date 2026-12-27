@@ -5,6 +5,15 @@
   display: grid;
   gap: 12px;
 }
+@media (min-width: 940px) {
+  #agent-settings .agent-target {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  #agent-settings .agent-target > small {
+    grid-column: 1/-1;
+  }
+}
 #agent-current,
 #agent-status {
   overflow-wrap: anywhere;

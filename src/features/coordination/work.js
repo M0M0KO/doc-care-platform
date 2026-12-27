@@ -5,6 +5,8 @@ import { validAnswers, validCallGuide, linkReviewedAnswers } from '../volunteer/
 import { eligible, workTime, followId, validFuture, applyCall } from '../staff/schedule.js';
 
 export const volunteerSample = 'call-xu';
+export const onLeave = (data, ref, now = workTime()) =>
+  data.staffLeaves?.find((r) => !r.endedAt && r.fromRef === ref && r.start <= now && now < r.end);
 export const isOpenReview = (r) => ['pending', 'returned'].includes(r.review?.status);
 export const waitingContact = (p) =>
   p?.archivedAt ? undefined : p?.records?.findLast((r) => isOpenReview(r) && r.result === 'contacted');
@@ -42,10 +44,11 @@ export function delegate(data, task, member, actor, at = workTime()) {
     waitingContact(patient)
   )
     return false;
-  if (member && !authorised(patient, member)) return false;
+  if (member && (!authorised(patient, member) || onLeave(data, member.ref, at))) return false;
   const a = assignment(data, task);
   if (member ? a.volunteer?.ref === member.ref : a.staffOnly && !volunteerReturn(a)) return false;
   workLog(a, 'delegate', actor, at, { from: a.volunteer?.name || '', to: member?.name || '' });
+  delete a.callCover;
   if (member) {
     delete a.staffOnly;
     a.volunteer = { ref: member.ref, name: member.name };
@@ -116,20 +119,29 @@ function authorised(p, who) {
 }
 
 // Patient access allows claiming an open round, never logging a call without the claim.
-export function assignedCaller(data, p, who) {
-  if (!authorised(p, who) || p.status === 'done') return false;
+export function assignedCaller(data, p, who, at = workTime()) {
+  if (!authorised(p, who) || p.status === 'done' || onLeave(data, who.ref, at)) return false;
   const a = data.taskAssignments[followId(p)];
+  if (
+    a?.callCover &&
+    !data.staffLeaves?.some(
+      (r) =>
+        r.id === a.callCover.leaveId && r.toRef === who.ref && !r.endedAt && r.start <= at && at < r.end,
+    )
+  )
+    return false;
   return !a?.staffOnly && (!a?.patientId || a.patientId === p.id) && a?.volunteer?.ref === who.ref;
 }
 
-export function canClaimVolunteerCall(data, p, who) {
-  if (!authorised(p, who) || p.status === 'done' || waitingContact(p)) return false;
+export function canClaimVolunteerCall(data, p, who, at = workTime()) {
+  if (!authorised(p, who) || p.status === 'done' || waitingContact(p) || onLeave(data, who.ref, at))
+    return false;
   const a = data.taskAssignments[followId(p)];
   return !a?.staffOnly && !a?.volunteer;
 }
 
 export function claimVolunteerCall(data, p, who, at = workTime()) {
-  if (!canClaimVolunteerCall(data, p, who)) return false;
+  if (!canClaimVolunteerCall(data, p, who, at)) return false;
   const a = assignment(data, { id: followId(p), patientId: p.id });
   a.volunteer = { ref: who.ref, name: who.name };
   workLog(a, 'volunteerClaim', who, at, { to: who.name });
@@ -145,9 +157,10 @@ export function volunteerReturn(a) {
 
 export function returnVolunteerCall(data, p, who, reason, at = workTime()) {
   const note = typeof reason === 'string' ? reason.trim() : '';
-  if (!assignedCaller(data, p, who) || waitingContact(p) || !note || note.length > 500) return false;
+  if (!assignedCaller(data, p, who, at) || waitingContact(p) || !note || note.length > 500) return false;
   const a = data.taskAssignments[followId(p)];
   workLog(a, 'volunteerReturn', who, at, { from: who.name, reason: note, ref: who.ref });
+  delete a.callCover;
   delete a.volunteer;
   a.staffOnly = true;
   return true;
@@ -199,6 +212,7 @@ export function checkCall(p, r, actor, decision, note, at = workTime(), survey, 
       (!note && !survey && !answers) ||
       r.review.status !== 'returned' ||
       !volunteerRecord(r, actor) ||
+      (data && onLeave(data, actor.ref, at)) ||
       p.volunteerScope?.[actor.ref] === false ||
       (actor.assigned && !actor.assigned.includes(p.id))
     )

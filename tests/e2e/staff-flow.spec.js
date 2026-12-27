@@ -14,6 +14,12 @@ const task = (page, id) => page.locator('#v-results .v-task').filter({ hasText: 
 const choose = (page, category) => page.locator(`[data-ui="filter"][data-val="${category}"]`).click();
 const submit = (page, form) => page.locator(`button[form="${form}"]`).click();
 
+// One patient can have an earlier volunteer call and a separate staff action.
+async function handledTask(page, id, title) {
+  await page.locator('#v-task-search').fill(id);
+  return task(page, id).filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+}
+
 async function checkWidth(page) {
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width, page.url()).toBeLessThanOrEqual(page.viewportSize().width);
@@ -77,7 +83,10 @@ test('电话未接通仍在待办，已核对的通话只记一次，跨页筛�
   await expect(row).not.toContainText('上次未接通');
   await navigate(page, 'work-history');
   await expect(page.locator('#v-task-search')).toHaveValue('');
-  await expect(row).toHaveCount(0);
+  const completed = await handledTask(page, 'DOC-0001', '电话随访已完成');
+  await expect(completed).toHaveCount(0);
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('已审核志愿者随访');
   await navigate(page, 'work-calls');
   await expect(page.locator('#v-task-search')).toHaveValue('王建国');
   await call('contacted', '演示已完成电话随访');
@@ -86,9 +95,11 @@ test('电话未接通仍在待办，已核对的通话只记一次，跨页筛�
   await expect(page.locator('[data-val="FOLLOW-DOC-0001"]')).toHaveCount(0);
   await navigate(page, 'work-history');
   await page.reload();
-  await expect(row).toHaveCount(1);
-  await expect(row).toContainText('演示已完成电话随访');
-  await row.locator('[data-ui="patient"]').click();
+  await page.locator('#v-task-search').fill('DOC-0001');
+  await expect(row).toHaveCount(2);
+  await expect(completed).toHaveCount(1);
+  await expect(completed).toContainText('演示已完成电话随访');
+  await completed.locator('[data-ui="patient"]').click();
   await expect(page).toHaveURL(/#work-patient$/);
   await page.locator('[data-ui=case-tab][data-val=followup]').click();
   await expect(page.locator('#main')).toContainText('演示未接通');
@@ -113,9 +124,11 @@ test('求助回复可跟进、办结、归档，家属看到同一份进度', as
   await reply('已完成', '可以打开评分变化查看分项');
   await expect(row).toHaveCount(0);
   await navigate(page, 'work-history');
-  await row.locator('summary').click();
-  await expect(row).toContainText('已收到分项对照问题');
-  await expect(row).toContainText('可以打开评分变化查看分项');
+  const request = await handledTask(page, 'DOC-0001', '请帮我看报告');
+  await expect(request).toHaveCount(1);
+  await request.locator('summary').click();
+  await expect(request).toContainText('已收到分项对照问题');
+  await expect(request).toContainText('可以打开评分变化查看分项');
   await page.locator('.family-profile summary').click();
   await page.locator('[data-ui="logout"]').click();
   await page.waitForURL(/#login$/);
@@ -142,7 +155,7 @@ test('佩戴登记产生同一条手表待办，从随访核实后跨页归档',
   await page.locator('#simulate-wear-form [name="minutes"]').fill('70');
   await submit(page, 'simulate-wear-form');
   await expect(row).toContainText('已摘下');
-  await page.locator('.rail-child[data-val=watch]').click();
+  await page.locator('#branch-work-watch .rail-child[data-val=watch]').click();
   await expect(row).toHaveCount(1);
   await navigate(page, 'work-calls');
   await choose(page, 'watch');
@@ -156,8 +169,9 @@ test('佩戴登记产生同一条手表待办，从随访核实后跨页归档',
   await navigate(page, 'work-watch');
   await expect(row).toHaveCount(0);
   await navigate(page, 'work-history');
-  await expect(row).toHaveCount(1);
-  await expect(row).toContainText('已核实手表充电');
+  const checked = await handledTask(page, 'DOC-0001', '手表情况已核实');
+  await expect(checked).toHaveCount(1);
+  await expect(checked).toContainText('已核实手表充电');
 });
 
 test('资料登记、导入、报告和分析准备沿用同一位患者和资料日期', async ({ page }) => {
@@ -197,7 +211,8 @@ test('资料登记、导入、报告和分析准备沿用同一位患者和资�
 test('提醒规则只有管理员可以保存，预览工作台仍然只读', async ({ page }) => {
   await login(page, '900001');
   await page.locator('.rail-main[data-val="assistants"]').click();
-  await expect(page.locator('#main')).toContainText('汇总助手');
+  await expect(page.locator('#assistant-work')).toContainText('本次资料核对');
+  await expect(page.locator('#assistant-patient')).toBeVisible();
   await page.locator('.management-nav .rail-main[data-val="settings"]').click();
   const rules = page.locator('#admin-rules');
   await expect(rules).toBeVisible();
@@ -211,10 +226,8 @@ test('提醒规则只有管理员可以保存，预览工作台仍然只读', as
   await page.reload();
   await expect(rules.locator('[name="callMinutes"]')).toHaveValue('80');
   const after = await demoState(page);
-  await page.locator('.management-nav .rail-main[data-val="home"]').click();
-  await page.locator('[data-ui=role-demo]').click();
-  await page.locator('#dialog [data-ui=admin-view][data-val=staff]').click();
-  await page.locator('#review-section').selectOption('work-requests');
+  await navigate(page, 'work-requests');
+  await expect(page.locator('.v-review')).toContainText('只读');
   await page.locator('#main [data-ui="service"]').first().click();
   await expect(page.locator('button[form="service-request-form"]')).toBeDisabled();
   await page.locator('#dialog .dialog-header button').first().click();

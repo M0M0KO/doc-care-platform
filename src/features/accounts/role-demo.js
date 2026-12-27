@@ -9,7 +9,8 @@ export function createRoleDemo(
 ) {
   const { t, h, btn, field, action, opt, handlers, modal } = ui;
   const onHome = () => admin() && currentRoute() === 'accounts';
-  const title = () => (demoWorkspace ? t('角色演示', 'Role demo') : t('只读查看', 'Read-only views'));
+  const title = () =>
+    demoWorkspace ? t('切换演示角色', 'Switch demo role') : t('只读查看', 'Read-only views');
   let inDemo = false;
   function identities() {
     const defaults = ['staff', 'family'].map((role) => ({
@@ -20,7 +21,7 @@ export function createRoleDemo(
       patient: role === 'family' ? 'DOC-0001' : '',
     }));
     const samples = myAccounts()
-      .filter((a) => a.sample)
+      .filter((a) => a.sample && (demoWorkspace || a.role !== 'volunteer'))
       .map((a) => ({
         id: a.id,
         role: a.role,
@@ -36,34 +37,17 @@ export function createRoleDemo(
   function controls(person) {
     const { role, id, patient } = person;
     const view = role === 'staff' ? 'staff' : 'family:' + patient;
-    const preview =
-      role === 'volunteer'
-        ? ''
-        : btn('folder', t('只读查看', 'Read only'), action('admin-view', view), 'soft');
     const switchLabel =
       role === 'staff'
         ? t('切换为工作人员', 'Switch to staff')
         : role === 'volunteer'
           ? t('切换为志愿者', 'Switch to volunteer')
           : t('切换为家属', 'Switch to family');
-    const change = demoWorkspace ? btn('person', switchLabel, action('try-role', id), 'solid') : '';
-    const help = {
-      staff: t(
-        '可只读查看团队工作台，或切换账号处理个人待办。',
-        'View the team workspace or switch accounts to handle individual tasks.',
-      ),
-      family: t(
-        '可只读查看家属端，或切换账号填写照护记录。',
-        'View the family portal or switch accounts to add care notes.',
-      ),
-      volunteer: t(
-        '志愿者只看分配给自己的患者编号，记录随访结果。',
-        'Volunteers see assigned patient IDs only and can log calls.',
-      ),
-    };
+    const control = demoWorkspace
+      ? btn('person', switchLabel, action('try-role', id), 'solid')
+      : btn('folder', t('只读查看', 'Read only'), action('admin-view', view), 'soft');
     const identity = [roleName(role), demoWorkspace && id, patient].filter(Boolean).join(' · ');
-    return `<div><strong>${h(identity)}</strong>${demoWorkspace ? `<p class="v-muted">${h(help[role])}</p>` : ''}</div>
-      <div class="v-row">${preview}${change}</div>`;
+    return `<strong>${h(identity)}</strong><div class="v-row">${control}</div>`;
   }
   handlers['role-demo'] = () => {
     if (!onHome()) return;

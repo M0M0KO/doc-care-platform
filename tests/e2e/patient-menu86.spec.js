@@ -1,0 +1,95 @@
+import { test, expect, login, navigate, demoState } from './fixtures.js';
+
+const open = (page, id) => page.locator(`[data-admin-patient="${id}"] .admin-file-name`).click();
+
+test('全部患者展开七个分区，预选随访保留列表、分页和批量选择，点击姓名才打开档案', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-26T02:00:00Z'));
+  await login(page, '900001');
+  const before = await demoState(page);
+  const patients = page.locator('.rail-main[data-val=patients]');
+  await patients.click();
+  await expect(page).toHaveURL(/#admin-patients$/);
+  const tabs = page.locator('#branch-patients [data-ui=case-tab]:visible');
+  await expect(tabs).toHaveText(['概况', '时间轴', '照护', '随访', '资料', '报告', '手环']);
+  await expect(tabs.first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.patient-list-head')).toContainText('概况');
+  await expect(page.locator('.patient-open-hint')).toHaveCount(0);
+  const query = page.locator('#admin-search [name=query]');
+  await query.fill('DOC-000');
+  await page.locator('#admin-search [name=size]').selectOption('5');
+  await page.locator('[data-ui=team-page][data-val=next]').click();
+  const checked = page.locator('[data-batch-id=DOC-0007]');
+  await checked.check();
+  const followup = page.locator('#branch-patients [data-val=followup]');
+  await followup.click();
+  await expect(followup).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.patient-list-head')).toContainText('随访');
+  await expect(followup).toHaveAttribute('data-count', '9');
+  await expect(page).toHaveURL(/#admin-patients$/);
+  await expect(page.locator('.file-heading')).toHaveCount(0);
+  await expect(query).toHaveValue('DOC-000');
+  await expect(page.locator('#admin-results [role=status]')).toContainText('2 / 2');
+  await expect(checked).toBeChecked();
+
+  await open(page, 'DOC-0006');
+  const header = page.locator('.file-heading');
+  await expect(header.locator('h1')).toContainText('赵静');
+  await expect(header.locator('#admin-patient')).toHaveValue('DOC-0006');
+  await expect(header).toContainText('只读');
+  await expect(followup).toHaveAttribute('data-count', '9');
+  await expect(page.locator('.v-review')).toHaveCount(0);
+  await expect(page.locator('#patient-recovery')).toBeVisible();
+  await header.locator('[data-ui=review-next]').click();
+  await expect(header.locator('#admin-patient')).toHaveValue('DOC-0007');
+  await expect(page.locator('#patient-recovery')).toBeVisible();
+  await patients.click();
+  await expect(query).toHaveValue('DOC-000');
+  await expect(followup).toHaveAttribute('aria-pressed', 'true');
+  await expect(checked).toBeChecked();
+  expect(await demoState(page)).toEqual(before);
+});
+
+test('从侧栏箭头预选报告，标题下拉切换患者后仍显示当前分区', async ({ page }) => {
+  await login(page, '900001');
+  await page.locator('.rail-expand[data-val=patients]').click();
+  const report = page.locator('#branch-patients [data-val=report]');
+  await expect(page.locator('#branch-patients [data-count]')).toHaveCount(7);
+  await expect(report).toHaveAttribute('data-count', '9');
+  await report.click();
+  await expect(page).toHaveURL(/#admin-patients$/);
+  await expect(report).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(report).toHaveAttribute('aria-pressed', 'true');
+  await open(page, 'DOC-0001');
+  await expect(page.locator('#agent-workspace')).toBeVisible();
+  const picker = page.getByRole('combobox', { name: '选择患者', exact: true });
+  await picker.selectOption('DOC-0003');
+  await expect(page.locator('.file-heading h1')).toContainText('张志远');
+  await expect(report).toHaveAttribute('aria-current', 'location');
+  await expect(page.locator('#agent-workspace')).toBeVisible();
+  await expect(page.locator('.file-heading [data-ui=review-next]')).toBeEnabled();
+});
+
+test('手机端可在空列表预选资料，搜到患者后直达资料页且只保留一套分区', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 810 });
+  await login(page, '900001');
+  await navigate(page, 'admin-patients');
+  const query = page.locator('#admin-search [name=query]');
+  await query.fill('没有匹配的患者');
+  await expect(page.locator('[data-admin-patient]')).toHaveCount(0);
+  const data = page.locator('.file-tabs [data-ui=case-tab][data-val=data]');
+  await expect(page.locator('.file-tabs [data-count="0"]')).toHaveCount(7);
+  await data.click();
+  await expect(page).toHaveURL(/#admin-patients$/);
+  await query.fill('DOC-0005');
+  await expect(page.locator('.patient-list-head')).toContainText('资料');
+  await expect(data).toHaveAttribute('data-count', '1');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await open(page, 'DOC-0005');
+  await expect(data).toHaveAttribute('aria-pressed', 'true');
+  await expect(data).toHaveAttribute('data-count', '1');
+  await expect(page.locator('.file-tabs')).toHaveCount(1);
+  await expect(page.locator('.v-exams .v-exam')).toHaveCount(4);
+  await expect(page.locator('.file-heading [data-ui=review-next]')).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});

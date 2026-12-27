@@ -1,5 +1,5 @@
 import { guideFeedback } from '../volunteer/guide.js';
-import { extraTitle, extraDetail, resolvedDetail } from '../coordination/additional.js';
+import { extraTitle, extraDetail, resolvedDetail, handledTitle } from '../coordination/additional.js';
 import { behaviorItems } from '../guidance/review.js';
 import { activeDevices } from '../watch/alerts.js';
 import { assessmentWhen } from '../assessments/visits.js';
@@ -276,18 +276,8 @@ export function registerQueues(ui) {
     }
   }
   function doneModel(r) {
-    if (r.careKind) return { title: extraTitle(r.careKind, t), detail: r.note };
-    const title = r.volunteerReview
-      ? t('已审核志愿者随访', 'Volunteer call approved')
-      : r.topic
-        ? label(r.topic)
-        : r.type
-          ? t('已核对 ', 'Reviewed ') + r.type
-          : r.watch
-            ? t('手表情况已核实', 'Watch checked')
-            : r.category === 'review'
-              ? t('结局已核实', 'Outcome verified')
-              : t('电话随访已完成', 'Follow-up completed');
+    const title = handledTitle(r, ui);
+    if (r.careKind) return { title, detail: r.note };
     const detail = [
       r.scaleDate ? t('评估日期 ', 'Assessment date ') + r.scaleDate : '',
       r.question,

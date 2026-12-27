@@ -1,0 +1,68 @@
+.v-mode #main .admin-editions {
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.v-mode #main .admin-editions label {
+  min-width: 0;
+  max-width: 100%;
+}
+.v-mode .admin-home .coord-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(18rem, 1fr);
+  gap: 18px;
+}
+.v-mode .admin-home .coord-columns > section {
+  min-width: 0;
+  align-content: start;
+}
+.v-mode #main .admin-home .coord-overview {
+  gap: 12px;
+}
+.v-mode .member-overview h2 {
+  margin-block: 0;
+}
+.v-mode .member-overview > .v-between {
+  margin-bottom: 1rem;
+}
+.v-mode #main .member-load {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.v-mode #main .member-load:hover {
+  color: #0e6658;
+  background: #f2f8f5;
+}
+.v-mode .member-load span {
+  display: grid;
+  gap: 3px;
+}
+.v-mode .member-load span:nth-child(2) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.v-mode .member-load small {
+  color: #476662;
+}
+.v-mode .member-load .member-late {
+  color: #904709;
+}
+@container care-screen (width < 63rem) {
+  .v-mode .admin-home .coord-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container care-screen (width < 24rem) {
+  .v-mode #main .member-load {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr) auto;
+    gap: 6px;
+  }
+}

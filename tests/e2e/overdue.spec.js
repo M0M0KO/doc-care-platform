@@ -108,10 +108,8 @@ test('管理员可调整本地提醒时限，首页与团队按任务去重，�
   await expect(item).toContainText('求助超时');
   await expect(item).toContainText('接手超时');
   const before = await demoState(page);
-  await page.locator('.management-nav .rail-main[data-val="home"]').click();
-  await page.locator('[data-ui=role-demo]').click();
-  await page.locator('#dialog [data-ui=admin-view][data-val=staff]').click();
-  await page.locator('#review-section').selectOption('work-requests');
+  await navigate(page, 'work-requests');
+  await expect(page.locator('.v-review')).toContainText('只读');
   await act(page, 'filter', 'late').click();
   await expect(task(page, id)).toContainText('时限 6 小时');
   await act(page, 'service', id).click();

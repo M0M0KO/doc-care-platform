@@ -1,12 +1,16 @@
 import { createTimeline } from './timeline.js';
 import { registerFollowups } from './followups.js';
+import { enrollmentFields, settings } from '../shared/enrollment.js';
 import { registerCareReview } from './care-review-view.js';
 import { waitingFeedback } from './care-review.js';
 import { eligible, followStatus, scheduledTime } from './schedule.js';
 import { dialog } from '../../core/dom.js';
-import { currentPanel } from '../../core/navigation.js';
+import { currentPanel, currentRoute } from '../../core/navigation.js';
+import { patientSections } from '../../config/routes.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { listTools } from './lists.js';
+import { latestDataVisit, sectionList } from '../coordination/patient-content.js';
+import { patientEntry, patientListHeading } from '../coordination/patient-summary.js';
 import { registerQueues } from './queues.js';
 import { state } from '../../data/store.js';
 import { careJourney } from '../../legacy/journey.js';
@@ -24,7 +28,6 @@ function registerStaff(ui) {
     tag,
     opt,
     field,
-    input,
     area,
     modal,
     intro,
@@ -33,7 +36,6 @@ function registerStaff(ui) {
     hint,
     register,
     label,
-    options,
     visits,
     stageTitle,
     recent,
@@ -48,7 +50,10 @@ function registerStaff(ui) {
   const queues = registerQueues(ui);
   const { taskRows, trackHandled, resetQueues } = queues;
   registerFollowups(ui, queues);
-  const { pageBar, search } = listTools(ui);
+  const { pageBar } = listTools(ui);
+  const initial = currentRoute() === 'work-patients' && history.state?.fileSection;
+  let patientSection = patientSections.some(([id]) => id === initial) ? initial : 'overview',
+    listCounts;
   let pq = '',
     pp = 1;
   let perPage = 10,
@@ -75,22 +80,23 @@ function registerStaff(ui) {
     const select = (key, cn, en, values, current) =>
       field(
         t(cn, en),
-        `<select id="pf-${key}">${values.map(([v, name]) => opt(v, name, current)).join('')}</select>`,
+        `<select id="pf-${key}" name="${key}">${values.map(([v, name]) => opt(v, name, current)).join('')}</select>`,
       );
     const locations = [...new Set(state.patients.map(locationOf))];
     const all = ['', t('全部', 'All')];
-    return `<div class="patient-filters">
+    return `<div class="patient-filters coord-search">
+      ${field(t('查找', 'Search'), `<input type="search" id="v-patient-search" value="${h(pq)}" placeholder="${t('姓名或编号', 'Name or ID')}">`)}
       ${select('location', '照护地点', 'Care location', [all, ...locations.map((v) => [v, locationName(v)])], locationFilter)}
       ${select('status', '随访状态', 'Follow-up', [all, ...Object.entries(statuses).map(([k, v]) => [k, t(...v)])], statusFilter)}
       ${select('task', '待办情况', 'Tasks', [all, ['yes', t('有待办', 'Open tasks')], ['no', t('无待办', 'No tasks')]], taskFilter)}
       ${select(
         'size',
-        '每页人数',
+        '每页',
         'Per page',
         [5, 10, 20].map((n) => [n, n]),
         perPage,
       )}
-      ${btn('', t('重置筛选', 'Reset'), action('all-patients'), 'soft')}</div>`;
+      ${btn('', t('重置', 'Reset'), action('all-patients'), 'plain')}</div>`;
   }
   document.addEventListener('change', (e) => {
     const el = e.target;
@@ -108,10 +114,7 @@ function registerStaff(ui) {
     pp = 1;
     updatePatients();
   });
-  function patientRows() {
-    const feedback = new Set(
-      state.personalCarePlans.filter(waitingFeedback).map((plan) => plan.patientId),
-    );
+  function patientList() {
     const counts = new Map(),
       q = pq.trim().toLowerCase();
     for (const task of staffTasks()) counts.set(task.patientId, (counts.get(task.patientId) || 0) + 1);
@@ -123,35 +126,69 @@ function registerStaff(ui) {
         (!statusFilter || followStatus(p) === statusFilter) &&
         (!taskFilter || counts.has(p.id) === (taskFilter === 'yes')),
     );
-    pp = Math.max(1, Math.min(pp, Math.ceil(list.length / perPage)));
-    const total = `<span role="status" class="v-muted">${t('共 ' + list.length + ' 位患者', list.length + ' patients')}</span>`;
+    return { ...sectionList(state, list, patientSection, ui), tasks: counts };
+  }
+  ui.staffPatientCounts = () => (currentRoute() === 'work-patients' ? listCounts : patientList().counts);
+  function patientRows() {
+    const list = patientList();
+    const { rows, counts, tasks } = list;
+    listCounts = counts;
+    const feedback = new Set(
+      state.personalCarePlans.filter(waitingFeedback).map((plan) => plan.patientId),
+    );
+    const owners = new Map(ui.staffMembers().map((m) => [m.ref, m.name]));
+    const last = Math.max(1, Math.ceil(rows.length / perPage));
+    pp = Math.max(1, Math.min(pp, last));
+    const page = rows.slice((pp - 1) * perPage, pp * perPage);
     return (
-      total +
-      (list.length
-        ? list
-            .slice((pp - 1) * perPage, pp * perPage)
-            .map((p) => {
-              const count = counts.get(p.id) || 0;
-              return `<div class="v-line v-task">${pic('folder')}<div class="v-task-main"><div class="v-row"><strong>${h(ui.patientOption(p.id))}</strong>${count ? tag(t(`${count} 条待办`, `${count} open`), 'warm') : ''}${feedback.has(p.id) ? tag(t('照护反馈待回复', 'Care feedback pending'), 'warm') : ''}</div>
-        <p>${h(label(p.sex))} · ${h(p.age)} ${t('岁', 'years')} · ${h(locationName(locationOf(p)))} · ${h(t(...statuses[followStatus(p)]))}</p></div>
-        <div class="v-row task-actions">${btn('folder', t('打开档案', 'Open file'), action('patient', p.id), 'soft')}${btn('time', t('时间轴', 'Timeline'), action('timeline-open', p.id), 'plain')}</div></div>`;
-            })
-            .join('')
-        : empty(
-            'search',
-            t('未找到患者', 'No matches'),
-            '',
-            btn('menu', t('查看全部', 'See all'), action('all-patients')),
-          )) +
-      pageBar(pp, list.length, 'patients-page', perPage)
+      patientListHeading(list, pp, last, ui) +
+      (page
+        .map((p) => {
+          const status = followStatus(p);
+          const count = tasks.get(p.id) || 0;
+          const badges =
+            tag(t(...statuses[status]), status === 'overdue' ? 'warm' : '') +
+            (count ? tag(t(`${count} 条待办`, `${count} open`), 'quiet') : '') +
+            (feedback.has(p.id) ? tag(t('照护反馈待回复', 'Care feedback pending'), 'warm') : '');
+          const owner = owners.get(p.coordinator?.ref) || t('待分配', 'Unassigned');
+          const details = `<p>${h(p.group || t('未分组', 'Ungrouped'))} · ${t('档案负责人', 'Coordinator')} · ${h(owner)}</p>`;
+          const actions =
+            btn('folder', t('打开档案', 'Open file'), action('patient', p.id), 'soft') +
+            btn('time', t('时间轴', 'Timeline'), action('timeline-open', p.id), 'plain');
+          return patientEntry(state, p, list, ui, { staff: true, badges, details, actions });
+        })
+        .join('') ||
+        empty(
+          'search',
+          t('未找到患者', 'No matches'),
+          '',
+          btn('menu', t('查看全部', 'See all'), action('all-patients', 'overview')),
+        )) +
+      pageBar(pp, rows.length, 'patients-page', perPage)
     );
   }
   function updatePatients() {
     const el = document.getElementById('v-patients');
-    if (el) el.innerHTML = patientRows();
+    if (!el) return;
+    el.innerHTML = patientRows();
+    ui.updatePatientCounts(document.querySelector('.file-tabs'));
   }
-  handlers['all-patients'] = () => {
+  ui.chooseStaffSection = (key) => {
+    if (!staff() || !patientSections.some(([id]) => id === key)) return;
+    patientSection = key;
+    const here = currentRoute() === 'work-patients';
+    if (!here) ui.show('work-patients');
+    history.replaceState({ ...history.state, fileSection: key }, '');
+    if (!here) return;
+    ui.markFileSection(key);
+    updatePatients();
+  };
+  handlers['all-patients'] = (destination) => {
     resetPatients();
+    if (destination === 'overview') {
+      patientSection = 'overview';
+      history.replaceState({ ...history.state, fileSection: patientSection }, '');
+    }
     legacyHooks.render();
   };
   handlers['patients-page'] = (val) => {
@@ -170,39 +207,44 @@ function registerStaff(ui) {
       if (signing) handlers['agent-edition'](String(record));
       else handlers['collection-edit'](record);
     };
-  function openFile(id, tab) {
+  function openFile(id, tab, visit) {
     if (!staff() || !state.patients.some((p) => p.id === id && (!p.archivedAt || ui.admin()))) return;
     if (dialog.open) dialog.close();
     resetTimeline();
     const selected = state.staffWorkspace;
-    openStaffPatient(id, tab, selected.patientId === id ? selected.visitId : '');
+    openStaffPatient(id, tab, visit || (selected.patientId === id ? selected.visitId : ''));
   }
   handlers['timeline-open'] = (id) => openFile(id, 'timeline');
-  handlers.patient = (id) => openFile(id, 'overview');
+  handlers['patient-name'] = handlers.patient = (id) => {
+    if (currentRoute() !== 'work-patients') return openFile(id, 'overview');
+    const visit =
+      patientSection === 'report'
+        ? ui.patientReportEditions().get(id)?.at(-1)?.visitId
+        : patientSection === 'data'
+          ? latestDataVisit(state, id)
+          : '';
+    openFile(id, patientSection, visit);
+  };
   ui.openFile = openFile;
   register(
     'work-patients',
     () => `${intro('work-patients', 'folder', btn('plus', t('新建档案', 'Add patient'), action('new-patient'), 'solid'))}
-    <div class="v-box v-stack">${search('v-patient-search', pq, t('输入患者姓名或编号', 'Search by name or patient ID'))}${patientFilters()}<div id="v-patients" class="v-stack">${patientRows()}</div></div>`,
+    ${ui.fileTabBar(patientSection)}
+    <div class="v-box v-stack">${patientFilters()}<div id="v-patients" class="v-stack">${patientRows()}</div></div>`,
   );
-  const settings = ['居家照护', '机构照护', '住院 / 转院', '其他 / 待核实'];
   handlers['new-patient'] = () => {
     if (!staff()) return;
     modal(
       t('新建患者档案', 'New patient'),
       `<form class="v-stack" id="new-patient-form">
       ${hint(t('仅供演示，请使用虚构姓名和资料。', 'Use fictional names and details only.'))}
-      ${field(t('患者姓名', 'Patient name'), input('patientName', '', 'maxlength="32" autocomplete="off"'))}
-      <div class="v-two">${field(t('年龄', 'Age'), input('age', '', 'type="number" min="0" max="120" required'))}
-      ${field(t('性别', 'Sex'), `<select name="sex" required>${opt('', t('请选择', 'Select'))}${options(['女', '男'])}</select>`)}</div>
-      ${field(t('来源', 'Source'), `<select name="source" required>${opt('', t('请选择', 'Select'))}${options(['合作医院 A', '合作医院 B', '家属登记'])}</select>`)}
-      ${field(t('照护地点', 'Care location'), `<select name="setting">${options(settings, '其他 / 待核实')}</select>`)}
+      ${enrollmentFields(ui)}
       ${field(t('备注（选填）', 'Notes (optional)'), area('notes'))}</form>`,
       'new-patient-form',
       t('建立档案', 'Create file'),
     );
   };
-  function history(c) {
+  function followupHistory(c) {
     const p = c.patient;
     return more(
       t('随访和结局', 'Calls and outcomes'),
@@ -244,38 +286,44 @@ function registerStaff(ui) {
       'phone',
     );
   }
-  function recordPanel(c) {
-    return `${examCards(c)}${registry(c)}${assessments(c)}${assetViews(c)}
-      ${hint(t('保存文字后自动整理。照片和文件只登记信息。', 'Saving text updates the report. Files are listed only.'))}`;
+  function recordPanel(c, withCollection = false) {
+    return (
+      examCards(c) +
+      (withCollection ? ui.collectionBoard(c, true) : '') +
+      registry(c) +
+      assessments(c) +
+      assetViews(c)
+    );
   }
   register('work-records', () => {
     const c = staffContext();
     const content = currentPanel() === 'collection' ? ui.collectionBoard(c, true) : recordPanel(c);
     return intro('work-records', 'camera') + visits(c, true) + content;
   });
-  const fileTabs = [
-    ['overview', 'person', '概况', 'Overview'],
-    ['timeline', 'time', '时间轴', 'Timeline'],
-    ['care', 'heart', '照护', 'Care'],
-    ['followup', 'phone', '随访', 'Calls'],
-    ['data', 'camera', '资料', 'Records'],
-    ['report', 'file', '报告', 'Report'],
-    ['watch', 'watch', '手环', 'Band'],
-  ];
+  ui.fileTabBar = (tab) =>
+    `<div class="v-tabs file-tabs" role="group" aria-label="${t('档案分区', 'File sections')}">${patientSections
+      .map(([key, cn, en, symbol]) =>
+        btn(
+          symbol,
+          t(cn, en),
+          `${action('case-tab', key)} aria-pressed="${tab === key}"`,
+          tab === key ? 'solid' : 'plain',
+        ),
+      )
+      .join('')}</div>`;
   function fileContent(c, tab) {
     const p = c.patient;
     switch (tab) {
       case 'timeline':
         return timeline(p);
       case 'care':
-        return `${eligible(p) && ui.signedInStaff() ? `<div class="v-row">${btn('plus', t('安排照护', 'Care plan'), action('plan'), 'solid')}</div>` : ''}
-          ${careDesk(p) || hint(t('暂无个性化照护计划', 'No care plans yet'))}${ui.behaviorQueue(p.id)}${recent(p.id)}`;
+        return `${careDesk(p) || hint(t('暂无个性化照护计划', 'No care plans yet'))}${ui.behaviorQueue(p.id)}${recent(p.id)}`;
       case 'followup':
-        return `${ui.scheduleSummary(p)}${ui.recovery(p)}${history(c)}`;
+        return `${ui.scheduleSummary(p)}${ui.recovery(p)}${followupHistory(c)}`;
       case 'watch':
         return `${c.device ? `<div class="v-box v-between"><div class="v-task-lead">${pic('watch')}<div><b>${h(c.device.id)}</b><p>${c.device.wear.skinTemperature === null ? t('没有读数', 'No reading') : `${t('贴肤温度', 'Skin temperature')} · ${c.device.wear.skinTemperature} °C`}</p></div></div>${btn('watch', t('记录佩戴', 'Log wear'), action('simulate', c.device.id))}</div>` : ''}${ui.wearablePanel(c)}`;
       case 'data':
-        return ui.collectionBoard(c, true) + recordPanel(c);
+        return recordPanel(c, true);
       case 'report':
         return ui.agentWorkspace(c) + reportPanel(c);
       default: {
@@ -295,7 +343,7 @@ function registerStaff(ui) {
     const c = staffContext();
     const p = c.patient;
     const owner = ui.staffMembers().find((m) => m.ref === p.coordinator?.ref);
-    const tab = fileTabs.some(([key]) => key === state.staffWorkspace.tab)
+    const tab = patientSections.some(([key]) => key === state.staffWorkspace.tab)
       ? state.staffWorkspace.tab
       : 'overview';
     const caption = `<span class="file-owner">${ui.icon('person', 18)}${t('负责人', 'Coordinator')} · ${h(owner?.name || t('待分配', 'Unassigned'))}</span>`;
@@ -304,29 +352,24 @@ function registerStaff(ui) {
       byVisit || tab === 'watch'
         ? ''
         : `<span class="file-period">${ui.icon('calendar', 18)}${t('全部日期', 'All dates')}</span>`;
-    return `<header class="v-intro file-heading">${pic('folder')}<div><h1>${h(ui.patientOption(p.id))}</h1>
+    return `<header class="v-intro file-heading">${pic('folder')}<div><div class="file-title">${ui.fileIdentity(p)}${ui.fileNavigator(p.id)}</div>
       <div class="v-row">${caption}${period}</div></div><div class="v-row">${btn('mark', t('照护地点与出院交接', 'Location and handover'), action('journey', p.id))}</div></header>
-      <div class="v-tabs file-tabs" role="group" aria-label="${t('档案分区', 'File sections')}">${fileTabs
-        .map(([key, s, cn, en]) =>
-          btn(
-            s,
-            t(cn, en),
-            `${action('case-tab', key)} aria-pressed="${tab === key}"`,
-            tab === key ? 'solid' : 'plain',
-          ),
-        )
-        .join('')}</div>
+      ${ui.fileTabBar(tab)}
       ${byVisit ? `<div class="file-context">${visits(c, false, true)}</div>` : ''}
       ${fileContent(c, tab)}`;
   });
   handlers['case-tab'] = (tab) => {
-    if (!staff() || !fileTabs.some(([key]) => key === tab)) return;
+    if (currentRoute() === 'admin-patients') return ui.chooseFileSection(tab);
+    if (currentRoute() === 'work-patients') return ui.chooseStaffSection(tab);
+    if (!staff() || currentRoute() !== 'work-patient' || !patientSections.some(([key]) => key === tab))
+      return;
     state.staffWorkspace.tab = tab;
     legacyHooks.save();
     legacyHooks.render();
-    const current = document.querySelector('#main .file-tabs [aria-pressed=true]');
+    const current = document.querySelector('.file-tabs [aria-pressed=true]');
     current?.focus({ preventScroll: true });
-    current?.scrollIntoView({ block: 'nearest' });
+    if (current?.closest('.family-rail')) window.scrollTo(0, 0);
+    else current?.scrollIntoView({ block: 'nearest' });
   };
   function assetViews(c) {
     return more(
@@ -340,6 +383,7 @@ function registerStaff(ui) {
 
   const resetFilters = () => {
     resetPatients();
+    patientSection = 'overview';
     resetQueues();
     resetTimeline();
   };

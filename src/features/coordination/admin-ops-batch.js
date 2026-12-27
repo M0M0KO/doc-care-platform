@@ -7,6 +7,7 @@ import { applyBatch, batchScope, onLeave } from './admin-ops.js';
 export function registerBatch(ui, current) {
   const { t, h, field, area, tick, opt, action, btn, forms, handlers, modal, adminActor, error } = ui;
   const staff = () => ui.staffMembers().filter((m) => !onLeave(state, m.ref));
+  const availableVolunteers = () => ui.volunteers().filter((m) => !onLeave(state, m.ref));
   const selected = () => current().selected;
   const valid = () => adminActor() && ['admin-team', 'admin-patients'].includes(currentRoute());
   const summary = () => t('已选 ' + selected().size + ' 项', selected().size + ' selected');
@@ -53,7 +54,7 @@ export function registerBatch(ui, current) {
     </div>`;
   }
   const options = (name, members) =>
-    `<select name="${name}">${opt('', t('不调整', 'No change'))}${members.map((m) => opt(m.ref, m.name + (members.filter((x) => x.name === m.name).length > 1 ? ' · ' + m.ref.slice(-6) : ''))).join('')}</select>`;
+    `<select name="${name}">${opt('', t('不调整', 'No change'))}${members.map((m) => opt(m.ref, ui.duties.option(m, members))).join('')}</select>`;
   const scope = () => batchScope(state, staffTasks(), currentRoute(), [...selected()]);
   const stale = () =>
     error(t('任务或成员已变更，请重新选择。', 'Tasks or members changed. Select again.'));
@@ -76,7 +77,7 @@ export function registerBatch(ui, current) {
         <p class="batch-scope">${labels}</p></div>
       ${field(owners, options('owner', staff()))}
       ${s.byPatient && s.work.length ? tick('includeWork', t('同时把现有待办交给新负责人', 'Also assign open tasks to this coordinator'), '') : ''}
-      ${field(t('新增志愿者授权', 'Grant a volunteer access'), options('volunteer', ui.volunteers()))}
+      ${field(t('新增志愿者授权', 'Grant a volunteer access'), options('volunteer', availableVolunteers()))}
       <small>${t('志愿者将获得以上患者的随访权限，保留其他人的现有授权。', 'Grants follow-up access to the patients listed above. Existing access is kept.')}</small>
       ${availableCalls ? tick('dispatch', t('同时分配本轮空缺电话（' + availableCalls + ' 项）', 'Also assign open calls this round (' + availableCalls + ')'), '') : ''}
       <small>${t('保留已分给其他志愿者的电话和交接中的任务（' + unavailable + ' 项）。', 'Existing volunteer callers and pending handovers (' + unavailable + ') are preserved.')}</small>
@@ -93,7 +94,7 @@ export function registerBatch(ui, current) {
     const s = scope();
     if (!s || s.version !== pending.version) return stale();
     const owner = staff().find((m) => m.ref === val('owner'));
-    const volunteer = ui.volunteers().find((m) => m.ref === val('volunteer'));
+    const volunteer = availableVolunteers().find((m) => m.ref === val('volunteer'));
     if ((val('owner') && !owner) || (val('volunteer') && !volunteer)) return stale();
     const includeWork = !!val('includeWork'),
       dispatch = !!val('dispatch');

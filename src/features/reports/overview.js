@@ -1,6 +1,6 @@
 import { imagingKinds } from '../../config/imaging.js';
 import { dialog } from '../../core/dom.js';
-import { currentPanel } from '../../core/navigation.js';
+import { currentPanel, currentRoute } from '../../core/navigation.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { demoWorkspace, state } from '../../data/store.js';
 import { assessmentTotal, CRS_R_FIELDS } from '../assessments/scoring.js';
@@ -8,8 +8,9 @@ import { assessmentWhen, compareAssessments } from '../assessments/visits.js';
 import { patientDailyRecords } from '../../legacy/companion.js';
 import { familyContext } from '../../legacy/portal.js';
 import { sourceDifference, openProfessionalWorkspace } from '../../legacy/professional.js';
-import { inReportWindow } from './inputs.js';
+import { inReportWindow, includesFunctionalMRI } from './inputs.js';
 import { staffContext } from '../../legacy/staff.js';
+import { registerAdminDetail } from './admin-detail.js';
 
 function registerReports(ui) {
   const {
@@ -122,10 +123,6 @@ function registerReports(ui) {
   function overview(r, compact = false) {
     const scales = r.assessmentSnapshot || [],
       crs = scales.filter((a) => a.type === 'CRS-R').sort(compareAssessments);
-    const signals = r.sources
-      .filter((s) => s.group === 'mri')
-      .map((s) => s.title + ' ' + (demoWorkspace ? s.text : ''))
-      .join(' ');
     const types = [
       ['clinical', t('病历', 'History')],
       ['eeg', 'EEG'],
@@ -135,7 +132,7 @@ function registerReports(ui) {
     const missing = types
       .filter(([g]) => !r.sources.some((s) => s.group === g && s.title !== '家属日常照护记录'))
       .map((x) => x[1]);
-    const fmri = /fmri|功能磁共振/i.test(signals);
+    const fmri = includesFunctionalMRI(r, demoWorkspace);
     if (!fmri && demoWorkspace) missing.push('fMRI');
     if (!crs.length) missing.push('CRS-R');
     if (!scales.some((a) => a.type === 'SECONDs')) missing.push('SECONDs');
@@ -285,19 +282,36 @@ function registerReports(ui) {
       ${groups.map((g) => `<span>${pic(g === 'clinical' ? 'note' : g)}${h(g === 'clinical' ? t('病历与照护', 'Health and care') : ui.nameOf(g))}</span>`).join('')}
       ${scales.length ? `<span>${pic('notes')}${t('评估', 'Scores')} × ${scales.length}</span>` : ''}
       ${outcomes.length ? `<span>${pic('call')}${t('随访', 'Calls')} × ${outcomes.length}</span>` : ''}</div>`;
+    function observations(a) {
+      if (a.type !== 'SECONDs') return '';
+      const title = t('查看行为记录', 'View observations');
+      if (ui.admin()) return more(title, ui.secondsDetail(a, scales), false, 'file');
+      const present = state.assessments.some(
+        (x) =>
+          x.id === a.id &&
+          x.patientId === r.patientId &&
+          (!x.visitId || x.visitId === r.visitId) &&
+          x.score === a.score &&
+          assessmentWhen(x) === assessmentWhen(a),
+      );
+      return present ? btn('file', title, action('scale-detail', a.id), 'soft') : '';
+    }
     const detail = [
       ...scales.map(
         (a) =>
-          `<article class="v-line"><b>${h(a.type)} · ${h(assessmentLabel(a))}</b><p>${h(assessmentWhen(a))} · ${h(label(a.source))} · ${h(ui.examinerLabel(a))} · ${a.reviewed ? t('已核对', 'Reviewed') : t('待核对', 'To check')}</p>${a.type === 'SECONDs' && state.assessments.some((x) => x.id === a.id && x.patientId === r.patientId && (!x.visitId || x.visitId === r.visitId) && x.score === a.score && assessmentWhen(x) === assessmentWhen(a)) ? btn('file', t('查看行为记录', 'View observations'), action('scale-detail', a.id), 'soft') : ''}</article>`,
+          `<article class="v-line"><b>${h(a.type)} · ${h(assessmentLabel(a))}</b><p>${h(assessmentWhen(a))} · ${h(label(a.source))} · ${h(ui.examinerLabel(a))} · ${a.reviewed ? t('已核对', 'Reviewed') : t('待核对', 'To check')}</p>${observations(a)}</article>`,
       ),
       ...outcomes.map(
         (o) =>
           `<article class="v-line"><b>${h(outcomeName(o.vital))}</b><p>${h(o.date)} · ${h(label(o.source))} · ${h(o.notes)}</p></article>`,
       ),
     ].join('');
+    const patient = h(staff() ? ui.patientOption(r.patientId) : ui.displayName());
+    const heading = t('初步综合报告', 'Preliminary summary');
+    const visit = h(label(r.visitLabel)) + ' · ' + h(r.referenceDate);
     return `<article class="v-box v-stack">
-      <div class="v-between"><h2>${t('初步综合报告', 'Preliminary summary')}</h2>${tag(version(r))}</div>
-      <p class="v-muted">${h(staff() ? ui.patientOption(r.patientId) : ui.displayName())} · ${h(label(r.visitLabel))} · ${h(r.referenceDate)}</p>
+      <div class="v-between"><h2>${heading}</h2>${tag(version(r))}</div>
+      <p class="v-muted">${ui.browsingFiles() ? visit : patient + ' · ' + visit}</p>
       ${summary}
       ${overview(r)}
       ${ui.crsTrend(r.assessmentSnapshot || [])}
@@ -348,6 +362,11 @@ function registerReports(ui) {
       : t('资料关联信息已更新', 'Record details updated');
   }
   function reportPanel(c) {
+    if (ui.admin() && currentRoute() === 'work-patient') {
+      return c.reports.length
+        ? savedReportPanel(c)
+        : empty('report', t('本次暂无已保存的报告', 'No saved report for this visit'));
+    }
     const r = c.report,
       matching = c.matchingReport || c.matching,
       ready = available(c);
@@ -426,7 +445,7 @@ function registerReports(ui) {
       reportContent(r) + (!staff() ? visitQuestions(r) : ''),
       '',
       '',
-      btn('save', t('导出此版', 'Export this version'), action('export', id)),
+      ui.admin() ? '' : btn('save', t('导出此版', 'Export this version'), action('export', id)),
     );
   };
   handlers.export = (id) => {
@@ -440,6 +459,9 @@ function registerReports(ui) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  const savedReportPanel = registerAdminDetail(ui, reportContent, version, (previous, r) =>
+    differenceText(previous ? sourceDifference(previous, r) : r.update?.difference),
+  );
   register('my-report', () => {
     const c = familyContext();
     const body =
@@ -460,14 +482,17 @@ function registerReports(ui) {
           ))
       );
     if (currentPanel() === 'agents') return header + controls + ui.agentWorkspace(c, true);
+    const content =
+      header +
+      controls +
+      '<section class="v-stack" id="v-report-result">' +
+      reportPanel(c) +
+      '</section>';
+    if (ui.admin()) return content;
     const latest = new Map();
     for (const r of state.informationReports) latest.set(`${r.patientId}:${r.visitId}`, r);
-    const library = `      ${latest.size ? more(t('报告列表', 'Report library'), (demoWorkspace ? [...latest.values()].sort((a, b) => a.patientId.localeCompare(b.patientId)) : Array.from(latest.values()).reverse()).map((r) => `<div class="v-line v-between"><span>${h(staff() ? ui.patientOption(r.patientId) : ui.displayName())} · ${h(r.referenceDate)} · ${version(r)}${overview(r, true)}</span>${btn('file', t('打开', 'Open'), action('report-pick', r.id))}</div>`).join(''), ui.admin(), 'folder') : ''}`;
-    return `${header}
-      ${ui.admin() ? library : ''}
-      ${controls}
-      <section class="v-stack" id="v-report-result">${reportPanel(c)}</section>
-      ${ui.admin() ? '' : library}`;
+    const library = `      ${latest.size ? more(t('报告列表', 'Report library'), (demoWorkspace ? [...latest.values()].sort((a, b) => a.patientId.localeCompare(b.patientId)) : Array.from(latest.values()).reverse()).map((r) => `<div class="v-line v-between"><span>${h(staff() ? ui.patientOption(r.patientId) : ui.displayName())} · ${h(r.referenceDate)} · ${version(r)}${overview(r, true)}</span>${btn('file', t('打开', 'Open'), action('report-pick', r.id))}</div>`).join(''), false, 'folder') : ''}`;
+    return content + library;
   });
   handlers['report-pick'] = (id) => {
     if (!staff()) return;

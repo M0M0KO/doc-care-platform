@@ -1,6 +1,6 @@
-/* On phones and when the rail is tucked away, keep the illustrated launchers. */
+/* The illustrated launchers are for the mobile home page. */
 @media (min-width: 1100px) {
-  .v-mode #v-top:has(.family-rail[data-role='family']:not(.is-closed)) + .app-shell .family-actions {
+  .v-mode #v-top:has(.family-rail[data-role='family']) + .app-shell .family-actions {
     display: none;
   }
 }

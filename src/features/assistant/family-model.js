@@ -117,8 +117,8 @@ export function createFamilyModel(ui) {
           );
         if (hosted && !grant)
           return t(
-            '请用演示管理员在本标签页生成临时授权，再从「管理首页」的「角色演示」进入家属端。',
-            'Create access as the demo administrator in this tab, then choose a family account in Role demo on Admin home.',
+            '请用演示管理员在本标签页生成临时授权，再到「管理首页」点击「切换演示角色」，选择家属账号。',
+            'Create access as the demo administrator in this tab, then select Switch demo role on Admin home and choose a family account.',
           );
         return grant
           ? t(

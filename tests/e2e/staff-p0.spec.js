@@ -1,4 +1,4 @@
-import { test, expect, login, navigate, demoState } from './fixtures.js';
+import { test, expect, login, navigate, demoState, revealAvailable } from './fixtures.js';
 const action = (page, key, value) =>
   page.locator(`[data-ui="${key}"]${value ? '[data-val="' + value + '"]' : ''}`);
 const row = (page, id) => page.locator(`#v-results [data-task-id="${id}"]`);
@@ -55,7 +55,7 @@ test('工作人员认领后交接给同事，管理员可退回待分配并保�
   expect(assigned['FOLLOW-DOC-0001'].operator).toBe('林晓');
   await logout(page);
   await login(page, '900001');
-  await navigate(page, 'admin-team');
+  await navigate(page, 'admin-team/assign');
   await page.locator('#admin-search [name="query"]').fill('DOC-0003');
   await action(page, 'team-open', id).click();
   await form.locator('[name="target"]').selectOption('pool');
@@ -77,7 +77,7 @@ test('工作人员认领后交接给同事，管理员可退回待分配并保�
   await page.locator('#dialog [data-ui="timeline-open"]').click();
   await expect(page.locator('#dialog')).toBeHidden();
   await action(page, 'timeline-filter', 'team').click();
-  await expect(page.locator('[data-event="team"]')).toHaveCount(4);
+  await expect(page.locator('[data-event="team"]').filter({ hasText: '电话随访' })).toHaveCount(4);
   await expect(page.locator('#timeline-events')).toContainText('林晓 → 周岚');
   await expect(page.locator('#timeline-events')).toContainText('恢复待分配');
 });
@@ -88,6 +88,7 @@ test('工作人员调整他人的随访计划时不能通过排期改派任务',
   const id = 'FOLLOW-DOC-0002';
   const before = (await demoState(page)).taskAssignments[id];
   expect(before.staffRef).toBe('team-zhou');
+  expect(before.volunteer.ref).toBe('call-xu');
   await navigate(page, 'work-calls');
   await action(page, 'schedule').click();
   const form = page.locator('#schedule-form');
@@ -107,6 +108,8 @@ test('预约、改约、取消和跨天到期只作用于一条随访，不能�
   await login(page, 'staff');
   await navigate(page, 'work-calls');
   const id = 'FOLLOW-DOC-0001';
+  const before = await demoState(page);
+  const originalDue = before.patients.find((p) => p.id === 'DOC-0001').due;
   await action(page, 'schedule').click();
   const form = page.locator('#schedule-form');
   await form.locator('[name="patient"]').selectOption('DOC-0001');
@@ -143,9 +146,9 @@ test('预约、改约、取消和跨天到期只作用于一条随访，不能�
   page.once('dialog', (dialog) => dialog.accept());
   await action(page, 'cancel-slot').click();
   await expect(row(page, id)).toHaveCount(1);
-  await expect(row(page, id)).toContainText('2026-12-07');
+  await expect(row(page, id)).toContainText(originalDue);
   const saved = await demoState(page);
-  expect(saved.handledTasks || []).toHaveLength(0);
+  expect(saved.handledTasks).toEqual(before.handledTasks);
   expect(saved.patients.find((p) => p.id === 'DOC-0001').followUp).toBeUndefined();
 });
 
@@ -154,6 +157,7 @@ test('本轮完成并新约下一轮，旧随访只存一次，回拨未完成�
   await login(page, 'staff');
   await navigate(page, 'work-calls');
   await page.locator('#v-task-search').fill('DOC-0001');
+  const previous = (await demoState(page)).handledTasks;
   const form = page.locator('#followup-form');
   const call = async (result, notes) => {
     await page.locator('#v-results [data-ui="follow"]').click();
@@ -166,7 +170,8 @@ test('本轮完成并新约下一轮，旧随访只存一次，回拨未完成�
   await submit(page, 'followup-form');
   await expect(page.locator('#v-results')).toContainText('第二轮要点');
   const data = await demoState(page);
-  expect(data.handledTasks.map((r) => r.id)).toEqual(['FOLLOW-DOC-0001']);
+  expect(data.handledTasks[0].id).toBe('FOLLOW-DOC-0001');
+  expect(data.handledTasks.slice(1)).toEqual(previous);
   const id = data.patients.find((p) => p.id === 'DOC-0001').followUp.id;
   expect(data.taskAssignments[id].staffRef).toBe('team-lin');
   expect(id).not.toBe('FOLLOW-DOC-0001');
@@ -183,12 +188,15 @@ test('本轮完成并新约下一轮，旧随访只存一次，回拨未完成�
   await submit(page, 'followup-form');
   await navigate(page, 'work-history');
   await page.reload();
-  await expect(page.locator('#v-results .v-task')).toHaveCount(2);
+  await page.locator('#v-task-search').fill('DOC-0001');
+  await expect(page.locator('#v-results .v-task')).toHaveCount(3);
+  await expect(page.locator('#v-results')).toContainText('已审核志愿者随访');
   await expect(page.locator('#v-results')).toContainText('第一轮完成');
   await expect(page.locator('#v-results')).toContainText('第二轮电话完成');
   await timeline(page);
   await action(page, 'timeline-filter', 'calls').click();
-  await expect(page.locator('[data-event="calls"]')).toHaveCount(6);
+  await expect(page.locator('[data-event="calls"]')).toHaveCount(7);
+  await expect(page.locator('#timeline-events')).toContainText('许安');
   await expect(page.locator('[data-day="2026-12-01"]')).toContainText('原档案仅记录了日期');
   await expect(page.locator('#timeline-events')).toContainText('第二轮未接通');
 });
@@ -235,17 +243,17 @@ test('时间轴跨资料日期查看当时的报告和评估，查询与日期�
 test('管理员预览可以筛选时间轴，不能写入随访或认领待办', async ({ page }) => {
   await login(page, '900001');
   const before = await demoState(page);
-  await page.locator('[data-ui=role-demo]').click();
-  await page.locator('#dialog [data-ui=admin-view][data-val=staff]').click();
-  await page.locator('#review-section').selectOption('work-patients');
+  await navigate(page, 'work-patients');
+  await expect(page.locator('.v-review')).toContainText('只读');
   await action(page, 'timeline-open', 'DOC-0001').click();
   await action(page, 'timeline-filter', 'requests').click();
   await page.locator('#timeline-search').fill('报告');
   await expect(page.locator('[data-event="requests"]')).toHaveCount(1);
   await expect(action(page, 'schedule')).toBeDisabled();
-  await page.locator('#review-section').selectOption('work-today');
+  await navigate(page, 'work-today');
   await expect(action(page, 'claim')).toHaveCount(0);
   await expect(action(page, 'task-scope')).toHaveCount(0);
+  await page.locator('#v-task-search').fill('DOC-0001');
   await action(page, 'task', 'FOLLOW-DOC-0001').click();
   await expect(page.locator('#v-assign')).toHaveCount(0);
   await expect(page.locator('#dialog [data-ui="schedule"]')).toBeDisabled();
@@ -285,6 +293,7 @@ test('手表回拨的时间单独保存，今日隐藏未来联系，时间轴�
 test('志愿者只显示已分配的编号和本人通话，工作人员能接续约好的回拨', async ({ page }) => {
   await fixed(page);
   await login(page, 'volunteer');
+  await revealAvailable(page);
   await action(page, 'vol-claim', 'DOC-0001').click();
   await action(page, 'vol-note', 'DOC-0001').click();
   const form = page.locator('#vol-note');
@@ -306,7 +315,7 @@ test('志愿者只显示已分配的编号和本人通话，工作人员能接�
   await expect(row(page, 'FOLLOW-DOC-0001')).toContainText('2026-12-27 14:25');
   await timeline(page);
   await expect(page.locator('#timeline-events')).toContainText('志愿者已沟通时间');
-  await expect(page.locator('[data-event="calls"]')).toHaveCount(3);
+  await expect(page.locator('[data-event="calls"]')).toHaveCount(4);
 });
 
 test('模拟两站共享一份随访计划和分工，未上传账号，旧版姓名待确认', async ({ page }) => {
@@ -411,7 +420,7 @@ test('新增的工作人员可以接手任务，账号停用后任务回到待�
   await expect(page.locator('#dialog')).toContainText('账号已创建');
   const [id, code] = await page.locator('#dialog p b').allTextContents();
   await page.keyboard.press('Escape');
-  await navigate(page, 'admin-team');
+  await navigate(page, 'admin-team/assign');
   await page.locator('#admin-search [name="query"]').fill('DOC-0003');
   const taskId = 'FOLLOW-DOC-0003';
   const item = row(page, taskId);
@@ -453,7 +462,7 @@ test('旧 HTTP 入口可以保存回拨并在刷新后找回通话记录', async
   await fixed(page);
   await login(page, 'volunteer', entry);
   expect(await page.evaluate(() => window.isSecureContext)).toBe(false);
-  await action(page, 'vol-claim', 'DOC-0002').click();
+  await expect(action(page, 'vol-claim', 'DOC-0002')).toHaveCount(0);
   await action(page, 'vol-note', 'DOC-0002').click();
   const form = page.locator('#vol-note');
   await form.locator('label:has([value="unreachable"])').click();

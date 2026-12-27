@@ -17,6 +17,15 @@ const types = {
   synthesis: ['跨模块变化复核', 'Review recent changes'],
 };
 export const extraTitle = (kind, t) => t(...types[kind]);
+export function handledTitle(r, { t, label }) {
+  if (r.careKind) return extraTitle(r.careKind, t);
+  if (r.volunteerReview) return t('已审核志愿者随访', 'Volunteer call approved');
+  if (r.topic) return label(r.topic);
+  if (r.type) return t('已核对 ', 'Reviewed ') + r.type;
+  if (r.watch) return t('手表情况已核实', 'Watch checked');
+  if (r.category === 'review') return t('结局已核实', 'Outcome verified');
+  return t('电话随访已完成', 'Follow-up completed');
+}
 export const extraDetail = (r, t) =>
   [
     r.careKind === 'collection' ? collectionName(r.key, t) : '',

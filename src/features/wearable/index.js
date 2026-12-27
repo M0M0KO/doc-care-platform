@@ -13,7 +13,7 @@ import {
   onePatient,
   stamp,
 } from './devices.js';
-import { channels, trends, addGap, restoreGap, gapTypes } from './stream.js';
+import { channels, trends, addGap, restoreGap, gapTypes, lastReadingDay } from './stream.js';
 import { alignmentText, alignVisit, validLink, names } from './report.js';
 import { gapNames, renderSignals } from './plots.js';
 import { registerBandChecks } from './check-view.js';
@@ -325,7 +325,7 @@ export function registerWearable(ui) {
         v.date <= today() &&
         (!original.end || v.date < original.end.slice(0, 10))
           ? v.date
-          : today();
+          : (inFile() && ui.admin() && lastReadingDay(state, p)) || today();
     }
     const series = trends(state, p.id, day, range);
     const pick =

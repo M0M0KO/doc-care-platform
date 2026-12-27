@@ -1,8 +1,8 @@
-import { savedProfiles } from '../../services/agent-runtime.js';
+import { agentAvailable, savedProfiles } from '../../services/agent-runtime.js';
 import { state as workspace, persistState } from '../../data/store.js';
 import { cleanApiDefaults } from '../../services/demo-settings.js';
 import { CareCloud } from '../../services/demo-cloud.js';
-import { hostedAgentEnabled, hostedRequest } from '../../services/hosted-agent.js';
+import { hostedRequest } from '../../services/hosted-agent.js';
 import { legacyHooks } from '../../core/hooks.js';
 import { currentPanel, currentRoute } from '../../core/navigation.js';
 
@@ -28,37 +28,39 @@ function localMinute(ms) {
 export function registerAgentSettings(ui) {
   const { t, h, field, input, opt, btn, icon, forms } = ui;
   const hosted = !import.meta.env.CARE_LOCAL_TRIAL;
+  const trial = !hosted && location.pathname === '/platform/';
   const maxLifetime = (hosted ? 1 : 30) * 24 * 60 * 60 * 1000;
-  const authorized = () =>
-    currentRoute() === 'admin-settings' &&
-    currentPanel() === 'api' &&
+  const authorized = (embedded) =>
     !!ui.adminActor() &&
-    (!hosted || hostedAgentEnabled());
+    agentAvailable() &&
+    (embedded
+      ? currentRoute() === 'admin-assistants'
+      : currentRoute() === 'admin-settings' && currentPanel() === 'api');
   const providers = () => ({
     openai: 'OpenAI',
     deepseek: 'DeepSeek',
     ...(!hosted && {
       compatible: t('其他兼容接口', 'Other compatible API'),
-      file: t('沿用本机配置', 'Use local configuration'),
+      ...(trial && { file: t('沿用本机配置', 'Use local configuration') }),
     }),
   });
   const submits = new WeakMap();
   forms.agentSettings = (form, value) => submits.get(form)?.(value);
+  window.addEventListener('pagehide', () => {
+    const key = document.querySelector('#agent-settings [name="apiKey"]');
+    if (key) key.value = '';
+  });
   if (hosted) {
-    window.addEventListener('pagehide', () => {
-      const key = document.querySelector('#agent-settings [name="apiKey"]');
-      if (key) key.value = '';
-    });
     window.addEventListener('pageshow', (event) => {
-      if (event.persisted && authorized()) legacyHooks.render();
+      if (event.persisted && (authorized(false) || authorized(true))) legacyHooks.render();
     });
   }
 
-  function mount() {
+  function mount(onBack) {
     const form = document.getElementById('agent-settings');
-    if (!form || !authorized() || submits.has(form)) return;
+    if (!form || !authorized(onBack) || submits.has(form)) return;
     const active = () =>
-      authorized() && form.isConnected && form === document.getElementById('agent-settings');
+      authorized(onBack) && form.isConnected && form === document.getElementById('agent-settings');
     const find = (id) => form.querySelector('#agent-' + id);
     const { provider, baseURL, model, apiKey } = form.elements;
     const status = find('status');
@@ -66,16 +68,14 @@ export function registerAgentSettings(ui) {
     let busy = false;
     let endTimer;
 
-    if (hosted) {
-      // A timer can outlive the form when switching roles, language or routes.
-      const cleanup = new MutationObserver(() => {
-        if (form.isConnected) return;
-        apiKey.value = '';
-        clearTimeout(endTimer);
-        cleanup.disconnect();
-      });
-      cleanup.observe(document.body, { childList: true, subtree: true });
-    }
+    // A timer can outlive the form when switching roles, language or routes.
+    const cleanup = new MutationObserver(() => {
+      if (form.isConnected) return;
+      apiKey.value = '';
+      clearTimeout(endTimer);
+      cleanup.disconnect();
+    });
+    cleanup.observe(document.body, { childList: true, subtree: true });
 
     function changeProvider() {
       if (!active()) return;
@@ -88,7 +88,7 @@ export function registerAgentSettings(ui) {
         el.disabled = file;
         el.closest('label').hidden = file;
       }
-      if (!hosted) find('file-note').hidden = !file;
+      if (trial) find('file-note').hidden = !file;
       status.textContent = '';
     }
     provider.addEventListener('change', changeProvider);
@@ -136,13 +136,14 @@ export function registerAgentSettings(ui) {
       find('current').innerHTML =
         `<div class="v-row">${ui.tag(name, usable ? '' : 'warm')}<strong>${h(target)}</strong></div>
         ${details ? `<p>${h(details)}</p>` : ''}
-        ${state && !usable && !paused && (!hosted || grant) ? `<p>${h(t(state.issue || '请重新生成授权。', 'Check the settings or create a new grant.'))}</p>` : ''}`;
+        ${state && !usable && !paused && (trial || grant) ? `<p>${h(t(state.issue || '请重新生成授权。', 'Check the settings or create a new grant.'))}</p>` : ''}`;
       if (hosted) find('actions').hidden = paused;
       find('refresh').disabled = busy;
       find('configure').disabled = busy || !state?.manageTicket;
       find('revoke').disabled = busy || paused || !state?.manageTicket || (!grant && !state?.ready);
       find('ping').disabled = busy || !usable || !state?.ticket;
       find('agents').disabled = busy;
+      if (onBack) document.getElementById('agent-open-key').disabled = busy;
       find('fields').disabled = busy;
     }
 
@@ -186,7 +187,7 @@ export function registerAgentSettings(ui) {
         } else {
           const initial = !state;
           state = await request(operation, body);
-          if (!hosted && active() && initial && state.source === 'file' && state.ready) {
+          if (trial && active() && initial && state.source === 'file' && state.ready) {
             provider.value = 'file';
             changeProvider();
           }
@@ -246,14 +247,14 @@ export function registerAgentSettings(ui) {
     submits.set(form, (value) => {
       if (!active() || busy || find('configure').disabled || !form.reportValidity()) return;
       const source = value('provider');
-      if (hosted && !Object.hasOwn(providers(), source)) {
+      if (!Object.hasOwn(providers(), source)) {
         apiKey.value = '';
         status.classList.add('v-error');
         status.textContent = t('请选择可用的服务商。', 'Select an available provider.');
         return;
       }
       if (
-        hosted &&
+        source !== 'file' &&
         (/^sk-/i.test(value('model')) || (value('apiKey') && value('model').includes(value('apiKey'))))
       ) {
         apiKey.value = '';
@@ -302,7 +303,9 @@ export function registerAgentSettings(ui) {
     });
     find('ping').onclick = () => run('ping');
     find('agents').onclick = () => {
-      if (active() && !busy) ui.handlers['admin-view']('assistants');
+      if (!active() || busy) return;
+      if (onBack) onBack();
+      else ui.handlers['admin-view']('assistants');
     };
     if (hosted) {
       const saved = cleanApiDefaults(workspace.apiDefaults);
@@ -348,7 +351,7 @@ export function registerAgentSettings(ui) {
         run('revoke');
       }
     };
-    if (!hosted)
+    if (trial && !onBack)
       find('trial-link').onclick = (event) => {
         if (!active()) event.preventDefault();
       };
@@ -356,9 +359,9 @@ export function registerAgentSettings(ui) {
     run();
   }
 
-  return () => {
-    if (!authorized()) return '';
-    queueMicrotask(mount);
+  return (onBack) => {
+    if (!authorized(onBack)) return '';
+    queueMicrotask(() => mount(onBack));
     const now = Date.now();
     const options = (map) =>
       Object.entries(map)
@@ -372,8 +375,8 @@ export function registerAgentSettings(ui) {
       high: t('高', 'High'),
     };
     const guide = t(
-      '测试和智能体共用次数，失败也计次，服务商可能计费。授权后可到「管理首页」的「角色演示」切换身份。',
-      'Tests and agents share your quota. Failures count and may incur fees. After authorizing, open Role demo on Admin home.',
+      '测试连接和智能体调用共用额度，失败也计次，服务商可能计费。',
+      'Connection tests and agents share a quota. Failed requests count and may incur fees.',
     );
     const privacy = hosted
       ? t(
@@ -381,12 +384,13 @@ export function registerAgentSettings(ui) {
           'This site’s Supabase service encrypts your key. Only the encrypted grant stays in this tab. Reloading or signing out ends access. Use a short-lived, low-limit test key and fictional data only.',
         )
       : t(
-          '新填的密钥仅留在本机服务进程内存中，重启后恢复原本机配置。次数和时限只约束本次平台授权，不会创建或更改服务商密钥。',
-          'New keys stay in local server memory. A restart restores your local configuration. Limits apply only to this platform grant. Provider keys are never created or changed here.',
+          '密钥仅暂存在本机服务内存中，授权到期、停用或重启服务后清除。请使用低额度测试密钥和虚构资料。',
+          'The local server holds the key in memory until expiry, revocation or restart. Use a low-limit test key and fictional records.',
         );
+    const enabledCount = Object.values(savedProfiles()).filter((x) => x.enabled).length;
     return `<form id="agent-settings" class="v-box v-stack" data-ui-form="agentSettings" method="${hosted ? 'dialog' : 'post'}" autocomplete="off">
-      <div class="v-between"><h2>${t('智能体模型与临时授权', 'Model and temporary access')}</h2>
-        ${hosted ? ui.tag(t('仅当前标签页', 'This tab only')) : `<a id="agent-trial-link" class="v-btn soft" href="/" target="_blank" rel="noopener noreferrer">${t('打开交班测试', 'Open handover test')}${icon('arrow')}</a>`}
+      <div class="v-between"><h2>${t('模型与 API Key', 'Model & API key')}</h2>
+        ${trial && !onBack ? `<a id="agent-trial-link" class="v-btn soft" href="/" target="_blank" rel="noopener noreferrer">${t('打开交班测试', 'Open handover test')}${icon('arrow')}</a>` : ui.tag(hosted ? t('仅当前标签页', 'This tab only') : t('本机临时授权', 'Local temporary access'))}
       </div>
       <div class="agent-target">
         <div id="agent-current" aria-live="polite"></div>
@@ -395,16 +399,15 @@ export function registerAgentSettings(ui) {
           ${btn('', hosted ? t('查看余量', 'Check quota') : t('刷新状态', 'Refresh'), 'id="agent-refresh" disabled')}
           ${btn('', t('停用', 'Pause'), 'id="agent-revoke" disabled', 'plain')}
         </div>
-        <p class="v-muted">${guide}</p>
+        <small class="v-muted">${guide}</small>
       </div>
-      <div class="v-between"><span class="v-muted">${t('下次授权启用 ' + Object.values(savedProfiles()).filter((x) => x.enabled).length + ' 个智能体。共享总额度，手动点击才会调用。', Object.values(savedProfiles()).filter((x) => x.enabled).length + ' agents on the next grant. Shared quota. Calls require an explicit action.')}</span>${btn('settings', t('管理智能体', 'Manage agents'), 'id="agent-agents"', 'soft')}</div>
       <fieldset id="agent-fields" class="v-stack" disabled>
-        <legend>${t('生成临时授权', 'Create temporary access')}</legend>
+        <legend>${t('添加或更换密钥', 'Add or replace key')}</legend>
         <div class="agent-grid">
           ${field(t('服务商', 'Provider'), `<select name="provider">${options(providers())}</select>`)}
-          ${field(t('接口地址', 'API base URL'), input('baseURL', endpoints.openai, 'type="url" required readonly maxlength="512" autocomplete="off"'))}
+          ${field(t('API Key（密钥）', 'API key'), input('apiKey', '', 'type="password" autocomplete="new-password" required spellcheck="false" placeholder="' + t('粘贴服务商提供的 API Key', 'Paste your provider API key') + '"'))}${trial ? `<p class="v-muted" id="agent-file-note" hidden>${t('使用本机文件中的接口、模型和密钥。', 'Use the endpoint, model and key from local configuration.')}</p>` : ''}
           ${field(t('模型名称', 'Model ID'), input('model', 'gpt-6-luna', 'required maxlength="180" autocomplete="off"'))}
-          ${field(t('API 密钥', 'API key'), input('apiKey', '', 'type="password" autocomplete="new-password" required spellcheck="false"'))}${hosted ? '' : `<p class="v-muted" id="agent-file-note" hidden>${t('使用本机文件中的接口、模型和密钥。', 'Use the endpoint, model and key from local configuration.')}</p>`}
+          ${field(t('接口地址', 'API base URL'), input('baseURL', endpoints.openai, 'type="url" required readonly maxlength="512" autocomplete="off"'))}
           ${field(t('调用上限（次）', 'Request limit'), input('limit', 10, `type="number" min="1" max="${hosted ? 100 : 1000}" required`))}
           ${field(t('失效时间（本机时间）', 'Expires at (local time)'), input('expiresAt', localMinute(now + 3600000), `type="datetime-local" min="${localMinute(now + 60000)}" max="${localMinute(now + maxLifetime)}" required`))}
         </div>
@@ -436,8 +439,9 @@ export function registerAgentSettings(ui) {
             : ''
         }
       </fieldset>
-      <p class="${hosted ? 'agent-privacy' : 'v-muted'}">${privacy}</p>
+      <small class="${hosted ? 'agent-privacy' : 'v-muted'}">${privacy}</small>
       <div class="v-row"><button id="agent-configure" class="v-btn solid" type="submit" disabled>${icon('save')}${t('生成临时授权', 'Create grant')}</button><span id="agent-status" role="status"></span></div>
+      <div class="v-between"><small class="v-muted">${t(`本次授权包含 ${enabledCount} 个智能体，仅在手动操作时调用。`, `This grant covers ${enabledCount} agents. Calls require an explicit action.`)}</small>${btn(onBack ? 'check' : 'settings', onBack ? t('收起配置', 'Close settings') : t('管理智能体', 'Manage agents'), 'id="agent-agents"', 'soft')}</div>
     </form>`;
   };
 }

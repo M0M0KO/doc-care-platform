@@ -3,10 +3,11 @@ import { test, expect, login, navigate, demoState } from './fixtures.js';
 const launcher = (page) => page.locator('#main [data-ui=role-demo]');
 const option = (page, id) => page.locator('#demo-identity').selectOption(id);
 
-test('角色演示集中在首页，账号管理保留操作，患者姓名直达对应只读档案', async ({ page }) => {
+test('切换演示角色集中在首页，账号管理保留操作，患者姓名直达对应只读档案', async ({ page }) => {
   await login(page, '900001');
   await expect(launcher(page)).toHaveCount(1);
-  await expect(page.locator('.management-nav [data-val=staff]')).toHaveCount(0);
+  await expect(launcher(page)).toHaveAccessibleName('切换演示角色');
+  await expect(page.locator('.management-nav .rail-main[data-val=staff]')).toHaveCount(0);
   await page.locator('.rail-main[data-val=manage]').click();
   await expect(page.locator('#main [data-ui=add-account]')).toBeVisible();
   await expect(page.locator('.admin-accounts')).not.toContainText(
@@ -22,26 +23,32 @@ test('角色演示集中在首页，账号管理保留操作，患者姓名直�
   await page.locator('[data-admin-patient="DOC-0003"] .admin-file-name').click();
   await expect(page.locator('#admin-patient')).toHaveValue('DOC-0003');
   await expect(page.locator('#main h1')).toContainText('DOC-0003');
-  await expect(page.locator('.v-review')).toContainText('只读');
+  await expect(page.locator('.file-heading .v-tag').filter({ hasText: '只读' })).toBeVisible();
   await expect(page.locator('#review-section, [data-ui=try-role]')).toHaveCount(0);
   expect(await demoState(page)).toEqual(before);
 });
 
-test('选中模拟家属后可只读或切换角色，停用账号不会进入演示选择器', async ({ page }) => {
+test('三种演示角色都只提供切换操作，停用账号不会进入演示选择器', async ({ page }) => {
   await login(page, '900001');
   await navigate(page, 'account-settings');
   page.once('dialog', (dialog) => dialog.accept());
   await page.locator('[data-ui=toggle-issued][data-val=family02]').click();
   await navigate(page, 'accounts');
   await launcher(page).click();
+  await expect(page.locator('#dialog-title')).toHaveText('切换演示角色');
   await expect(page.locator('#demo-identity option[value=family02]')).toHaveCount(0);
-  await option(page, 'family04');
-  await page.locator('#demo-actions [data-ui=admin-view]').click();
-  await expect(page.locator('#admin-patient')).toHaveValue('DOC-0004');
-  await expect(page.locator('.v-review')).toContainText('家属视图');
-  await page.locator('.v-review [data-val=home]').click();
-  await launcher(page).click();
-  await option(page, 'family04');
+  const actions = page.locator('#demo-actions');
+  for (const [id, role] of [
+    ['staff', '工作人员'],
+    ['volunteer', '志愿者'],
+    ['family04', '家属'],
+  ]) {
+    await option(page, id);
+    await expect(actions.locator('button')).toHaveAccessibleName('切换为' + role);
+    await expect(actions.locator('p, [data-ui=admin-view]')).toHaveCount(0);
+    await expect(actions.locator('strong')).toContainText(id);
+  }
+  await expect(actions.locator('strong')).toContainText('DOC-0004');
   await page.locator('#demo-actions [data-ui=try-role]').click();
   await expect(page).toHaveURL(/#care-home$/);
   await expect(page.locator('.v-review')).toHaveCount(0);

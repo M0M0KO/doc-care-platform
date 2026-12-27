@@ -1,0 +1,29 @@
+.v-mode .admin-task-info {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 10px;
+}
+.v-mode [data-admin-task] .admin-task-info {
+  grid-template-columns: auto auto minmax(0, 1fr);
+}
+.v-mode .admin-task-info > :is(.batch-pick, .task-kind) {
+  grid-row: 1 / 3;
+  --size: 40px;
+}
+.v-mode .admin-task-info > .admin-task-detail {
+  grid-column: -2 / -1;
+  color: #45625c;
+}
+@container care-screen (width < 35rem) {
+  .v-mode .admin-task-info {
+    column-gap: 6px;
+  }
+  .v-mode .admin-task-info > :is(.batch-pick, .task-kind) {
+    grid-row: 1;
+    --size: 32px;
+  }
+  .v-mode .admin-task-info > .admin-task-detail {
+    grid-column: 1 / -1;
+  }
+}

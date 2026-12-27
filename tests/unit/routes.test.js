@@ -9,6 +9,7 @@ const routes = {
   'work-today': true,
   'work-patients': true,
   'work-reports': true,
+  'admin-report': true,
   'work-calls': true,
   'work-requests': true,
   'work-records': true,
@@ -58,6 +59,8 @@ const accessible = {
 test('每个角色进入自己的首页，其他页面需符合角色和注册范围', () => {
   const names = new Set([
     ...Object.values(accessible).flat(),
+    'admin-reports',
+    'admin-report',
     'budget',
     'work-unknown',
     'work-agent-structure',

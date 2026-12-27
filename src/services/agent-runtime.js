@@ -101,7 +101,12 @@ export async function agentAccess(id) {
   } catch {
     return nope('暂时无法读取授权，请稍后再试。');
   }
-  if (!allowed(id) || !access?.grant) return nope('请先在管理员的系统设置中生成临时授权。');
+  if (!allowed(id) || !access?.grant)
+    return nope(
+      currentRoute() === 'admin-assistants'
+        ? '请在本页顶部点「配置 API Key」，生成临时授权。'
+        : '请先在管理员的系统设置中生成临时授权。',
+    );
   const { grant, ticket } = access;
   const profile = grant.agents?.[id];
   if (!profile?.enabled) return nope('本次授权未启用此智能体。');

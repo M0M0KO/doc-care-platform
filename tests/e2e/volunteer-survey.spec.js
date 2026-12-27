@@ -1,4 +1,4 @@
-import { test, expect, login, demoState, navigate } from './fixtures.js';
+import { test, expect, login, demoState, navigate, revealAvailable } from './fixtures.js';
 
 const patient = 'DOC-0001';
 const action = (page, key, id = patient) => page.locator(`[data-ui="${key}"][data-val="${id}"]`);
@@ -25,6 +25,7 @@ async function openReview(page, id) {
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-26T02:00:00Z'));
   await login(page, 'volunteer');
+  await revealAvailable(page);
   await action(page, 'vol-claim').click();
 });
 
@@ -44,7 +45,8 @@ test('手机端填写问卷和转交问题，工作人员退回一项后保留�
   );
   await submit(page);
   await action(page, 'vol-section', 'history').click();
-  await expect(page.locator('#main .vol-answers')).toContainText(/家属.*不知道.*未问.*报告解读/);
+  const current = page.locator('#main .vol-record').filter({ hasText: '内部随访表备注' });
+  await expect(current.locator('.vol-answers')).toContainText(/家属.*不知道.*未问.*报告解读/);
   await expect(page.locator('#main')).not.toContainText(/王建国|林晓/);
   await page.setViewportSize({ width: 1366, height: 860 });
   await openReview(page, 'FOLLOW-' + patient);
@@ -94,7 +96,7 @@ test('切换结果后仅保留适用选项，内部重试与家属预约分开�
     callbackReason: 'records',
   });
   expect(p.followUp.kind).toBe('callback');
-  await action(page, 'vol-claim', 'DOC-0002').click();
+  await expect(action(page, 'vol-claim', 'DOC-0002')).toHaveCount(0);
   await action(page, 'vol-note', 'DOC-0002').click();
   await choose(page, 'unreachable');
   await field(page, 'unreachableReason').selectOption('offline');

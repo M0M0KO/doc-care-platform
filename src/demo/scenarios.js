@@ -3,6 +3,7 @@ import { quickTime, workTime, planCall } from '../features/staff/schedule.js';
 import { newCareId, companionNow } from '../core/records.js';
 import { demoWorkspace, state } from '../data/store.js';
 import { examples } from './patients.js';
+import { seedTeamActivity } from './team-activity.js';
 import { familySamples } from './family-records.js';
 import { CRS_R_FIELDS } from '../features/assessments/scoring.js';
 import { updatePatientInformationReport } from '../legacy/professional.js';
@@ -137,7 +138,7 @@ function createScenarios({ t, patientExists, seedSeconds }) {
     const row = r.sampleQuestion && demoQuestions.find((q) => q[0] === r.patientId);
     return row ? t(row[2], row[3]) : r.details;
   }
-  function seedRecords() {
+  function seedRecords(disabledMembers) {
     // Seed only the isolated in-memory workspace. No personal data or live integrations.
     const newReports = [];
     if (!state.dailyCareRecords.length)
@@ -215,6 +216,7 @@ function createScenarios({ t, patientExists, seedSeconds }) {
     seedDemoTasks();
     for (const [patientId, visitId] of newReports)
       updatePatientInformationReport(patientId, visitId, '家属日常照护记录');
+    if (demoWorkspace && !CareCloud.active) seedTeamActivity(state, workTime(), disabledMembers);
   }
   return { seedRecords, checkPrompt, requestDetails };
 }

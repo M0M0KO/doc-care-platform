@@ -38,3 +38,9 @@ export async function navigate(page, route, destination = route) {
 export async function demoState(page) {
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('care.demo.records')));
 }
+
+export async function revealAvailable(page) {
+  const group = page.locator('[data-vol-group="available"]');
+  await expect(group).toBeVisible();
+  if (!(await group.evaluate((el) => el.open))) await group.locator('summary').click();
+}

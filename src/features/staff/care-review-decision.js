@@ -199,6 +199,7 @@ export function registerCareDecisions(ui, errors) {
     const pending = openCareDecisions(p),
       ids = new Set(pending.map((r) => r.id));
     const closed = (p.careDecisions || []).filter((r) => !ids.has(r.id)).reverse();
+    if (!canEdit && !pending.length && !closed.length) return '';
     const entry = (r, active) => {
       const member = active && assigned(r);
       const name = active ? member?.name || t('待分配', 'Unassigned') : r.ownerName;

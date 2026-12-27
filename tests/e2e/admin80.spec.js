@@ -2,17 +2,20 @@ import { test, expect, login, navigate } from './fixtures.js';
 const link = (page, id) => page.locator('.rail-main[data-val="' + id + '"]');
 const child = (page, id) => page.locator('.rail-child[data-val="' + id + '"]');
 
-test('旧网址只清理数字版本，管理首页使用插图，账号管理不再有子项或同步按钮', async ({ page }) => {
+test('旧网址只清理数字版本，管理首页使用插图，账号管理只展开角色筛选', async ({ page }) => {
   await login(page, '900001', './?v=70&lang=zh');
   await expect(page).toHaveURL(/\?lang=zh#accounts$/);
   await expect(link(page, 'home').locator('.v-art')).toBeVisible();
   await page.goto('./?v=70#account-settings');
   await expect(page).toHaveURL(/\/#account-settings$/);
-  await expect(page.locator('.account-filters')).toBeVisible();
+  await expect(page.locator('.account-filters')).toBeHidden();
+  await expect(page.locator('#branch-manage .rail-child')).toHaveText([
+    '患者与家属',
+    '工作人员',
+    '志愿者',
+  ]);
   await expect(
-    page.locator(
-      '#branch-manage,#cloud-settings,[data-ui=try-role],#main [data-ui=admin-view]:not([data-val=home])',
-    ),
+    page.locator('#cloud-settings,[data-ui=try-role],#main [data-ui=admin-view]:not([data-val=home])'),
   ).toHaveCount(0);
   await expect(page.locator('#main [data-ui=add-account]')).toBeVisible();
   const branch = link(page, 'stats');
@@ -20,6 +23,54 @@ test('旧网址只清理数字版本，管理首页使用插图，账号管理�
   for (const button of [branch, page.locator('.rail-expand[data-val=stats]')]) {
     await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   }
+});
+
+test('账号子菜单按角色显示数量，点父菜单返回全部，手机筛选沿用当前角色', async ({ page }) => {
+  await login(page, '900001');
+  const manage = link(page, 'manage');
+  const role = (key) => page.locator(`#branch-manage .rail-child[data-val="${key}"]`);
+  const cards = page.locator('.admin-accounts .v-box h2');
+  await expect(manage).toHaveAttribute('data-count', '12');
+  await page.locator('.rail-expand[data-val=manage]').click();
+  await expect(page).toHaveURL(/#accounts$/);
+  const groups = [
+    ['family', '患者与家属', 9],
+    ['staff', '工作人员', 2],
+    ['volunteer', '志愿者', 1],
+  ];
+  for (const [id, , count] of groups) {
+    await expect(role(id)).toHaveAttribute('data-count', String(count));
+  }
+  for (const [id, label, count] of groups) {
+    await role(id).click();
+    await expect(page.locator('#branch-manage [aria-current=location]')).toHaveAttribute('data-val', id);
+    await expect(page.locator('.account-list-head')).toContainText(`共 ${count} 个账号`);
+    await expect(cards).toHaveCount(count);
+    await expect(cards.filter({ hasText: label })).toHaveCount(count);
+  }
+  await manage.click();
+  await expect(page.locator('.account-list-head')).toContainText('共 12 个账号');
+  await expect(cards).toHaveCount(12);
+  await expect(page.locator('#branch-manage [aria-current=location]')).toHaveCount(0);
+  await role('staff').click();
+  await page.reload();
+  await expect(role('staff')).toHaveAttribute('aria-current', 'location');
+  await expect(cards).toHaveCount(2);
+  await page.setViewportSize({ width: 390, height: 820 });
+  const filters = page.locator('#main .account-filters');
+  await expect(filters).toBeVisible();
+  await expect(filters.locator('button')).toHaveCount(4);
+  await expect(filters.locator('[aria-pressed=true]')).toHaveAttribute('data-val', 'staff');
+  await filters.locator('[data-val=family]').click();
+  await expect(cards).toHaveCount(9);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(filters).toBeHidden();
+  await expect(role('family')).toHaveAttribute('aria-current', 'location');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('[data-ui=toggle][data-val=family]').click();
+  await expect(page.locator('[data-ui=toggle][data-val=family]')).toContainText('恢复账号');
+  await expect(role('family')).toHaveAttribute('data-count', '9');
+  await expect(manage).toHaveAttribute('data-count', '12');
 });
 
 test('系统设置与团队分工支持独立地址、刷新和后退，收起时保留分区入口', async ({ page }) => {
@@ -39,7 +90,9 @@ test('系统设置与团队分工支持独立地址、刷新和后退，收起�
   await page.goBack();
   await expect(child(page, 'limits')).toHaveAttribute('aria-current', 'location');
   await page.locator('.rail-toggle').click();
-  await page.locator('.admin-tabs [data-val="settings:reminders"]').click();
+  await expect(page.locator('.admin-tabs')).toBeHidden();
+  await page.locator('.rail-toggle').click();
+  await child(page, 'reminders').click();
   await expect(page.locator('#admin-rules')).toBeVisible();
   await navigate(page, 'admin-team/members');
   await expect(page.locator('.team-roster')).toBeVisible();

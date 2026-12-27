@@ -1,4 +1,4 @@
-import { workTime } from '../features/staff/schedule.js';
+import { patientRecord } from '../features/shared/enrollment.js';
 import { BASE_DATE } from '../core/constants.js';
 import { escapeHtml, main, dialog } from '../core/dom.js';
 import { legacyHooks } from '../core/hooks.js';
@@ -563,31 +563,16 @@ document.addEventListener('submit', (event) => {
     return;
   }
   if (form.id === 'new-patient-form') {
-    const now = workTime();
-    const nextNumber = Math.max(0, ...state.patients.map((patient) => Number(patient.id.slice(4)))) + 1;
-    const id = `DOC-${String(nextNumber).padStart(4, '0')}`;
-    const notes = String(data.get('notes')).trim();
-    state.patients.unshift({
-      id,
-      name: String(data.get('patientName') || '')
-        .trim()
-        .slice(0, 32),
-      age: Number(data.get('age')),
-      sex: String(data.get('sex')),
-      source: String(data.get('source')),
-      setting: String(data.get('setting')),
-      enrolled: now.slice(0, 10),
-      lastFollowup: '尚未随访',
-      due: now.slice(0, 10),
-      status: 'pending',
-      device: '',
-      notes,
-      records: [{ date: now, text: `演示档案登记${notes ? `，备注：${notes}` : ''}` }],
-    });
+    const patient = patientRecord(state.patients, data);
+    if (!patient)
+      return legacyHooks.toast(
+        document.documentElement.lang === 'en' ? 'Check the patient details.' : '请核对患者信息。',
+      );
+    state.patients.unshift(patient);
     legacyHooks.save();
     dialog.close();
     legacyHooks.render();
-    legacyHooks.toast(`已登记 ${id}`);
+    legacyHooks.toast(`已登记 ${patient.id}`);
     return;
   }
   if (form.id === 'bind-device-form') {

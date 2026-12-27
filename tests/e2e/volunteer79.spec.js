@@ -1,4 +1,4 @@
-import { test, expect, login, demoState } from './fixtures.js';
+import { test, expect, login, demoState, revealAvailable } from './fixtures.js';
 
 const first = 'DOC-0001';
 const action = (page, key, value = first) => page.locator(`[data-ui="${key}"][data-val="${value}"]`);
@@ -17,23 +17,25 @@ test.beforeEach(async ({ page }) => {
 test('待认领与后续预约不计入今日，名单能展开并定位相应的回拨', async ({ page }) => {
   const offers = page.locator('[data-vol-group=available]');
   const upcoming = page.locator('[data-vol-group=upcoming]');
-  await expect(count(page, 'today')).toHaveText('0');
+  await expect(count(page, 'today')).toHaveText('1');
   await expect(count(page, 'people')).toHaveText('2');
-  await expect(offers.locator('summary')).toContainText('2');
-  await offers.locator('summary').click();
+  await expect(count(page, 'history')).toHaveText('2');
+  await expect(action(page, 'vol-note', 'DOC-0002')).toBeVisible();
+  await expect(offers.locator('summary')).toContainText('1');
+  await expect(offers).toHaveJSProperty('open', false);
   await expect(action(page, 'vol-claim')).not.toBeVisible();
   await offers.locator('summary').click();
   await action(page, 'vol-claim').click();
-  await expect(count(page, 'today')).toHaveText('1');
-  await expect(offers).toHaveJSProperty('open', false);
+  await expect(count(page, 'today')).toHaveText('2');
+  await expect(offers).toHaveCount(0);
   await expect(row(page, 'round')).toContainText('已逾期');
   await action(page, 'vol-note').click();
   await page.locator('#vol-note label:has([name=result][value=retry])').click();
   await page.locator('#vol-note [name=nextContact]').fill('2026-12-28T10:10');
   await page.locator('#vol-note [name=notes]').fill('本人回拨记录');
   await submit(page).click();
-  await expect(count(page, 'today')).toHaveText('0');
-  await expect(count(page, 'history')).toHaveText('1');
+  await expect(count(page, 'today')).toHaveText('1');
+  await expect(count(page, 'history')).toHaveText('3');
   await expect(upcoming).toHaveJSProperty('open', false);
   await expect(upcoming.locator('summary')).toContainText('1');
   await tab(page, 'people').click();
@@ -47,13 +49,15 @@ test('待认领与后续预约不计入今日，名单能展开并定位相应�
   await expect(tab(page, 'today')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('.v-lang').click();
   await expect(upcoming.locator('summary')).toContainText('Upcoming calls');
-  await expect(count(page, 'today')).toHaveText('0');
+  await expect(count(page, 'today')).toHaveText('1');
   await tab(page, 'history').click();
-  await expect(row(page, 'history')).toContainText('本人回拨记录');
-  await expect(row(page, 'history')).toContainText('Awaiting review');
+  await expect(row(page, 'history')).toHaveCount(2);
+  await expect(row(page, 'history').filter({ hasText: '本人回拨记录' })).toContainText('Awaiting review');
+  await expect(row(page, 'history').filter({ hasText: 'Approved' })).toHaveCount(1);
 });
 
 test('补交记录独立于下一通电话，退回说明只显示给本人', async ({ page }) => {
+  await revealAvailable(page);
   await action(page, 'vol-claim').click();
   const data = await demoState(page);
   const p = data.patients.find((patient) => patient.id === first);
@@ -73,8 +77,8 @@ test('补交记录独立于下一通电话，退回说明只显示给本人', as
   }
   await page.evaluate((s) => sessionStorage.setItem('care.demo.records', JSON.stringify(s)), data);
   await page.reload();
-  await expect(count(page, 'today')).toHaveText('1');
-  await expect(count(page, 'history')).toHaveText('1');
+  await expect(count(page, 'today')).toHaveText('2');
+  await expect(count(page, 'history')).toHaveText('3');
   await expect(row(page, 'fix')).toContainText('本人退回说明');
   await expect(page.locator('#main')).not.toContainText('他人退回说明');
   await expect(row(page, 'round')).not.toBeVisible();
@@ -84,15 +88,15 @@ test('补交记录独立于下一通电话，退回说明只显示给本人', as
   await row(page, 'fix').locator('button').click();
   await page.locator('#vol-note [name=addition]').fill('确认未接通');
   await submit(page).click();
-  await expect(count(page, 'today')).toHaveText('0');
+  await expect(count(page, 'today')).toHaveText('1');
   await tab(page, 'history').click();
-  await expect(row(page, 'history')).toContainText('待审核');
-  await expect(row(page, 'history')).toContainText('确认未接通');
+  await expect(row(page, 'history').filter({ hasText: '确认未接通' })).toContainText('待审核');
   await expect(page.locator('#main')).not.toContainText('他人退回说明');
 });
 
 test('转交问题与退回任务分开，手机大字下可切换并查看处理进度', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
+  await revealAvailable(page);
   await action(page, 'vol-claim').click();
   await action(page, 'vol-transfer').click();
   await expect(submit(page)).toHaveText('提交记录并转交');
@@ -102,14 +106,14 @@ test('转交问题与退回任务分开，手机大字下可切换并查看处�
   await page.locator('#vol-note label:has([name=result][value=transfer])').click();
   await page.locator('#vol-note [name=question]').fill('请解释上次检查。');
   await submit(page).click();
-  await expect(count(page, 'today')).toHaveText('0');
+  await expect(count(page, 'today')).toHaveText('1');
   await tab(page, 'people').click();
   await expect(row(page, 'round')).toContainText('等待审核');
   await row(page, 'round').locator('button').click();
-  await expect(row(page, 'history')).toBeFocused();
-  await expect(row(page, 'history')).toContainText('待接手');
-  await expect(row(page, 'history')).toContainText('待审核');
-  await expect(row(page, 'history')).toContainText('请解释上次检查。');
+  const referral = row(page, 'history').filter({ hasText: '请解释上次检查。' });
+  await expect(referral).toBeFocused();
+  await expect(referral).toContainText('待接手');
+  await expect(referral).toContainText('待审核');
   expect((await demoState(page)).taskAssignments['FOLLOW-' + first].volunteer.ref).toBe('call-xu');
   await page.evaluate(() =>
     document.documentElement.style.setProperty('font-size', '200%', 'important'),

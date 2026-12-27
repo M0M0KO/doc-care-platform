@@ -9,6 +9,70 @@ async function listen(server) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
+test('本地演示从系统设置授权，在智能体页原地管理，保留患者和资料日期', async ({ page }) => {
+  const app = createTrialServer(
+    () => {
+      throw Error('不得读取本机配置');
+    },
+    Date.now,
+    { platformRoot: true },
+  );
+  try {
+    const base = (await listen(app)) + '/';
+    await login(page, '900001', base);
+    await page.locator('.rail-main[data-val=settings]').click();
+    await page.locator('#branch-settings [data-val=api]').click();
+    await expect(page).toHaveURL(base + '#admin-settings/api');
+    const form = page.locator('#agent-settings');
+    const key = form.locator('[name=apiKey]');
+    const current = form.locator('#agent-current');
+    await expect(key).toHaveAttribute('type', 'password');
+    await expect(form.locator('[value=file], #agent-trial-link')).toHaveCount(0);
+    await expect(current).toContainText('未配置');
+    await form.locator('[name=model]').fill('test-demo-model');
+    const sample = 'mock-only-demo-key';
+    await key.fill(sample);
+    await form.locator('#agent-configure').click();
+    await expect(current).toContainText('剩余 10 / 10 次');
+    await expect(key).toHaveValue('');
+    expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(
+      sample,
+    );
+    await navigate(page, 'admin-assistants');
+    const patient = page.locator('#assistant-patient');
+    const visit = page.locator('#assistant-visit');
+    await patient.selectOption('DOC-0002');
+    const selected = await visit.inputValue();
+    const toggle = page.locator('#agent-open-key');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(toggle).toContainText('收起配置');
+    await expect(page.locator('#policy-test')).toBeDisabled();
+    await expect(current).toContainText('test-demo-model');
+    await expect(key).toHaveValue('');
+    await form.locator('#agent-revoke').click();
+    await expect(current).toContainText('已停用');
+    await form.locator('#agent-agents').click();
+    await expect(form).toHaveCount(0);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#policy-active')).toContainText('配置 API Key');
+    await expect(patient).toHaveValue('DOC-0002');
+    await expect(visit).toHaveValue(selected);
+    await expect(page).toHaveURL(base + '#admin-assistants');
+    expect((await page.goto(base + 'try.html')).ok()).toBe(true);
+  } finally {
+    app.close();
+    app.closeAllConnections();
+  }
+});
+
+test('静态本机预览说明如何开启模型配置，不接收 API Key', async ({ page }) => {
+  await login(page, '900001');
+  await navigate(page, 'admin-settings/api');
+  await expect(page.locator('#main')).toContainText('npm run demo');
+  await expect(page.locator('[name=apiKey]')).toHaveCount(0);
+});
+
 test('管理员配置的本机限额由连通测试与交班草稿共用，浏览器不留密钥', async ({ page }) => {
   const calls = [];
   const key = 'mock-settings-key-local-only';

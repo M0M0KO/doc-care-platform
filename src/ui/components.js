@@ -58,6 +58,11 @@ function createComponents({ h, t }) {
   function intro(route, art, extra = '', title = '') {
     return `<header class="v-intro">${pic(art)}<div><h1>${h(title || t(...titles[route]))}</h1></div><div class="v-row">${extra}</div></header>`;
   }
+  function patientNavigator(index, total, command) {
+    if (index < 0) return '';
+    return `<div class="file-navigation"><small class="v-muted">${index + 1} / ${total}</small>
+      ${btn('arrow', t('下一位患者', 'Next patient'), action(command) + (index + 1 === total ? ' disabled' : ''), 'soft')}</div>`;
+  }
   function empty(art, title, details = '', buttons = '') {
     return `<section class="v-box v-empty">${pic(art)}<h2>${h(title)}</h2>${details ? `<p>${h(details)}</p>` : ''}<div class="v-row">${buttons}</div></section>`;
   }
@@ -86,6 +91,7 @@ function createComponents({ h, t }) {
     modal,
     error,
     choice,
+    patientNavigator,
     intro,
     empty,
     more,

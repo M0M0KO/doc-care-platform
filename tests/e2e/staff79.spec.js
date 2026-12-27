@@ -1,4 +1,4 @@
-import { test, expect, login, navigate } from './fixtures.js';
+import { test, expect, login, navigate, revealAvailable } from './fixtures.js';
 
 const action = (page, op, value) =>
   page.locator('[data-ui="' + op + '"]' + (value ? '[data-val="' + value + '"]' : ''));
@@ -9,7 +9,10 @@ test('从筛选后的患者行进时间轴，切换七个分区和独立工具�
   await navigate(page, 'work-patients');
   await page.locator('#v-patient-search').fill('DOC-0003');
   await expect(page.locator('#v-patients .v-task')).toHaveCount(1);
-  await expect(action(page, 'rail-child', 'timeline')).toHaveCount(0);
+  await expect(page.locator('#branch-work-patients [data-val=timeline]')).toHaveAttribute(
+    'data-count',
+    '1',
+  );
   await action(page, 'timeline-open', 'DOC-0003').click();
   await expect(page.locator('#main h1')).toContainText('DOC-0003');
   await expect(page.locator('#timeline-events')).toBeVisible();
@@ -46,6 +49,75 @@ test('从筛选后的患者行进时间轴，切换七个分区和独立工具�
   await expect(page.locator('#v-patient-search')).toHaveValue('DOC-0003');
 });
 
+test('工作人员在侧栏预览七个分区人数，患者行按分区展示摘要并保留本职操作', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-26T02:00:00Z'));
+  await login(page, 'staff');
+  const branch = page.locator('#branch-work-patients');
+  const section = (key) => branch.locator(`[data-val="${key}"]`);
+  const rows = page.locator('#v-patients article[data-staff-patient]');
+  await page.locator('.rail-expand[data-val=work-patients]').click();
+  await expect(page).toHaveURL(/#work-today$/);
+  const counts = { overview: 24, timeline: 24, care: 9, followup: 24, data: 9, report: 9, watch: 12 };
+  await expect(branch.locator('.rail-child')).toHaveCount(7);
+  for (const [key, number] of Object.entries(counts)) {
+    await expect(section(key)).toHaveAttribute('data-count', String(number));
+  }
+  await section('report').click();
+  await expect(page).toHaveURL(/#work-patients$/);
+  await page.reload();
+  await expect(section('report')).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows).toHaveCount(9);
+  const first = rows.first();
+  await expect(first.locator('.patient-summary')).toContainText('第 1 版');
+  await expect(first.locator('.patient-summary')).toContainText('fMRI');
+  await expect(first.locator('.patient-file-name')).toContainText('王建国');
+  await expect(first.locator('[data-ui=patient]')).toBeVisible();
+  await expect(first.locator('[data-ui=timeline-open]')).toBeVisible();
+  await expect(page.locator('#batch-bar, [data-ui=patient-archive], [data-ui=group-edit]')).toHaveCount(
+    0,
+  );
+  await page.locator('#pf-size').selectOption('5');
+  await action(page, 'patients-page', '2').click();
+  await expect(rows).toHaveCount(4);
+  await expect(section('report')).toHaveAttribute('data-count', '9');
+  await section('data').click();
+  await expect(rows).toHaveCount(4);
+  await expect(rows.last()).toHaveAttribute('data-staff-patient', 'DOC-0010');
+  await expect(rows.last().locator('.patient-summary')).toContainText('MRI');
+  await page.locator('#v-patient-search').fill('DOC-0010');
+  await expect(section('report')).toHaveAttribute('data-count', '0');
+  await expect(section('data')).toHaveAttribute('data-count', '1');
+  await section('report').click();
+  await expect(rows).toHaveCount(0);
+  await expect(page.locator('#v-patient-search')).toHaveValue('DOC-0010');
+  await section('data').click();
+  await first.locator('.patient-file-name').click();
+  await expect(page).toHaveURL(/#work-patient$/);
+  await expect(page.locator('#main h1')).toContainText('DOC-0010');
+  await expect(section('data')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#collection-board')).toBeVisible();
+});
+
+test('手机患者列表使用同一套分区计数，筛选后打开档案直达所选分区', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await login(page, 'staff');
+  await navigate(page, 'work-patients');
+  const tabs = page.locator('#main .file-tabs');
+  await expect(tabs.locator('button[data-count]')).toHaveCount(7);
+  await page.locator('#v-patient-search').fill('DOC-0002');
+  await page.locator('#pf-task').selectOption('no');
+  await expect(tabs.locator('[data-count="0"]')).toHaveCount(7);
+  await page.locator('#pf-task').selectOption('');
+  await expect(tabs.locator('[data-val=care]')).toHaveAttribute('data-count', '1');
+  await tabs.locator('[data-val=care]').click();
+  const row = page.locator('#v-patients [data-staff-patient=DOC-0002]');
+  await expect(row.locator('.patient-summary')).toContainText('照护记录');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await row.locator('[data-ui=patient]').click();
+  await expect(page.locator('#main h1')).toContainText('DOC-0002');
+  await expect(page.locator('#care-desk')).toBeVisible();
+});
+
 test('家属求助的归属、状态和关键词可组合，离开再返回不重置', async ({ page }) => {
   await login(page, 'staff');
   await navigate(page, 'work-requests');
@@ -67,6 +139,7 @@ test('家属求助的归属、状态和关键词可组合，离开再返回不�
 
 test('志愿者审核与随访列表独立，切回列表保留原日期筛选', async ({ page }) => {
   await login(page, 'volunteer');
+  await revealAvailable(page);
   await action(page, 'vol-claim', 'DOC-0001').click();
   await action(page, 'vol-transfer', 'DOC-0001').click();
   await page.locator('#vol-note [name=notes]').fill('已联系家属');

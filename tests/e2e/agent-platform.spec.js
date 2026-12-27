@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { createTrialServer } from '../../scripts/agent-trial.mjs';
-import { test, expect, login, navigate } from './fixtures.js';
+import { test, expect, login, navigate, revealAvailable } from './fixtures.js';
 
 async function listen(server) {
   server.listen(0, '127.0.0.1');
@@ -27,7 +27,9 @@ for (const [account, branch, entry, target] of [
   });
 }
 
-test('分配智能体权限、对照固定样例并记录失败，志愿者只使用本人任务和本次选项', async ({ page }) => {
+test('按角色分配智能体权限、对比患者摘要并记录失败，志愿者只使用本人任务和本次选项', async ({
+  page,
+}) => {
   const calls = [];
   const upstream = createServer(async (req, res) => {
     let raw = '';
@@ -67,37 +69,54 @@ test('分配智能体权限、对照固定样例并记录失败，志愿者只�
       await form.locator('[type=submit]').click();
       await expect(page.locator('#policy-status')).toContainText('已保存');
     };
-    await expect(choice.locator('option')).toHaveCount(16);
+    const editor = page.locator('details:has(#policy-editor) > summary');
+    const patient = page.locator('#assistant-patient');
+    await expect(choice.locator('option')).toHaveCount(13);
+    await expect(patient.locator('option')).toHaveCount(24);
     await choice.selectOption('clinical');
+    await editor.click();
     await field('model').fill('mock-brief');
+    await patient.selectOption('DOC-0002');
+    await expect(field('model')).toHaveValue('mock-brief');
+    await patient.selectOption('DOC-0001');
     await field('effort').selectOption('low');
     await field('prompt').fill('请按时间排列');
     await field('limit').fill('2');
     await field('maxTokens').fill('256');
     await form.locator('[value=followup]').uncheck();
     await save();
+    await page.locator('.admin-tabs-assistants [data-val="assistants:volunteer"]').click();
+    await expect(choice.locator('option')).toHaveCount(2);
     await choice.selectOption('callnote');
+    await editor.click();
     await form.locator('[value=notes]').uncheck();
     await save();
+    await page.locator('.admin-tabs-assistants [data-val="assistants:staff"]').click();
     await choice.selectOption('eeg');
+    await editor.click();
     await field('enabled').uncheck();
     await save();
     await choice.selectOption('pet');
     await field('model').fill('mock-failure');
     await save();
-    await form.locator('[data-ui=admin-view]').click();
+    await page.locator('#agent-open-key').click();
+    await expect(page).toHaveURL(/#admin-assistants$/);
     await expect(page.locator('#agent-settings [name=provider]')).toHaveValue('file');
     await page.locator('#agent-configure').click();
     await expect(page.locator('#agent-status')).toContainText('已生成');
     await page.locator('#agent-agents').click();
+    await expect(page).toHaveURL(/#admin-assistants$/);
+    await expect(page.locator('#agent-settings')).toHaveCount(0);
+    await expect(choice).toHaveValue('pet');
     await choice.selectOption('eeg');
-    await page.locator('#agent-console details:has(#policy-test) > summary').click();
     const run = page.locator('#policy-test');
     await expect(run).toBeDisabled();
     await expect(page.locator('#policy-active')).toContainText('未启用');
     await choice.selectOption('clinical');
     await expect(field('model')).toHaveValue('mock-brief');
     await expect(run).toBeEnabled();
+    const preview = await page.locator('#policy-example p').allTextContents();
+    expect(preview.join(' ')).not.toMatch(/DOC-\d+|王建国|李秀兰/);
     expect(calls).toHaveLength(0);
     await run.click();
     await expect(page.locator('#policy-comparison article')).toHaveCount(1);
@@ -109,7 +128,9 @@ test('分配智能体权限、对照固定样例并记录失败，志愿者只�
     expect(calls[0].max_completion_tokens ?? calls[0].max_tokens).toBe(256);
     const payload = JSON.parse(calls[0].messages[1].content);
     expect(payload.formatPreference).toBe('请按时间排列');
-    expect(Object.keys(payload.records)).toEqual(['clinical', 'care']);
+    expect(Object.keys(payload.records).sort()).toEqual(['care', 'clinical']);
+    expect(preview).toEqual(Object.values(payload.records).flat());
+    expect(calls[0].messages[1].content).not.toMatch(/DOC-\d+|王建国|李秀兰/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await choice.selectOption('pet');
     await run.click();
@@ -122,6 +143,7 @@ test('分配智能体权限、对照固定样例并记录失败，志愿者只�
     await expect(page.locator('#account-login')).toBeVisible();
     await login(page, 'volunteer', base);
     const task = '[data-val=DOC-0001]';
+    await revealAvailable(page);
     await page.locator('[data-ui=vol-claim]' + task).click();
     await page.locator('[data-ui=vol-call]' + task).click();
     await page.locator('#vol-outline summary').click();

@@ -15,8 +15,10 @@ const panels = {
   ...workspacePanelIds,
   'volunteer-calls': ['today', 'people', 'history'],
   'admin-stats': ['quality', 'current', 'workload'],
+  'admin-research': ['overview', 'sites', 'cohort', 'activity'],
+  'admin-assistants': ['staff', 'family', 'volunteer'],
   'admin-settings': ['reminders', 'limits', 'api', 'sync'],
-  'admin-team': ['assign', 'members'],
+  'admin-team': ['members', 'assign'],
 };
 function routeFor(path) {
   const [route, panel, extra] = path.split('/');

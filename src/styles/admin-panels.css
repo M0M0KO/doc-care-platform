@@ -1,15 +1,6 @@
-/* When the active branch is visible, it already provides the page switcher. */
+/* On a desktop the sidebar owns all section changes, including when tucked away. */
 @media (min-width: 1100px) {
-  .v-mode
-    #v-top:has(.family-rail:not(.is-closed) #branch-stats:not([hidden]))
-    + .app-shell
-    #main
-    .admin-tabs-stats,
-  .v-mode
-    #v-top:has(.family-rail:not(.is-closed) #branch-settings:not([hidden]))
-    + .app-shell
-    #main
-    .admin-tabs-settings {
+  .v-mode #v-top:has(.management-nav) + .app-shell #main .admin-tabs {
     display: none;
   }
 }

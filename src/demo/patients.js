@@ -5,7 +5,7 @@ const examples = [
   ['李秀兰', 'Xiulan Li', '未提供 PET', 'No PET'],
   ['张志远', 'Zhiyuan Zhang', '有结构 MRI 和 EEG，无 PET 和 fMRI', 'Structural MRI and EEG, no PET or fMRI'],
   ['陈桂芬', 'Guifen Chen', '有 EEG 和量表，无影像检查', 'EEG, scales, history and care notes'],
-  ['刘海波', 'Haibo Liu', '有 CRS-R 和 SECONDs，无影像和脑电图', 'Both scales, no imaging or EEG'],
+  ['刘明远', 'Mingyuan Liu', '有 CRS-R 和 SECONDs，无影像和脑电图', 'Both scales, no imaging or EEG'],
   ['赵静', 'Jing Zhao', '5 次 CRS-R，无 SECONDs', '5 CRS-R assessments, no SECONDs'],
   ['吴明华', 'Minghua Wu', '2 次 CRS-R', '2 CRS-R assessments'],
   ['周丽', 'Li Zhou', '仅有病历和照护记录', 'Clinical and care notes only'],

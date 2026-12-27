@@ -1,0 +1,64 @@
+.v-mode #assistant-work {
+  container: assistant-work / inline-size;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.v-mode #assistant-work :is(.assistant-checks, .assistant-selectors) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.v-mode #assistant-work .assistant-summary {
+  background: #edf7f3;
+  border-radius: 1rem;
+  padding: 0.95rem 1.15rem;
+}
+.v-mode #assistant-work p + p {
+  margin-top: 0.4rem;
+}
+.v-mode #assistant-work .assistant-checks h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.v-mode #assistant-work .assistant-checks .v-line {
+  display: grid;
+  gap: 0.35rem;
+  padding-block: 0.7rem;
+}
+.v-mode #assistant-work .assistant-checks .v-more {
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.v-mode #assistant-work .assistant-checks .v-more > summary {
+  padding: 0.55rem 0.5rem 0.55rem 0;
+  font-size: 0.95rem;
+  min-height: 2.9rem;
+}
+.v-mode #assistant-work .assistant-checks .v-more > summary strong {
+  font-weight: 600;
+}
+.v-mode #assistant-work .assistant-checks .v-more > .v-stack {
+  background: #f7faf9;
+  padding: 0.9rem;
+  border-radius: 0.75rem;
+  font-size: 0.95rem;
+  gap: 0.35rem;
+  margin-bottom: 0.6rem;
+}
+.v-mode #assistant-work .assistant-checks .v-more > .v-stack p {
+  margin: 0;
+}
+.v-mode #assistant-work [data-assistant-report] .v-line {
+  white-space: pre-line;
+}
+@container assistant-work (width < 46rem) {
+  .v-mode #assistant-work :is(.assistant-checks, .assistant-selectors) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v-mode #assistant-work [data-assistant-report] .v-field {
+    width: 100%;
+  }
+}

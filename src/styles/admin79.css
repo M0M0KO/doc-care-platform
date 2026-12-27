@@ -1,15 +1,12 @@
-/* When the tree is open it owns navigation. Narrow screens keep the illustrated menu. */
 @media (min-width: 1100px) {
-  .v-mode
-    #v-top:has(.family-rail[data-role='admin']:not(.is-closed))
-    + .app-shell
-    .admin-home
-    .admin-group,
-  .v-mode #v-top:has(.family-rail:not(.is-closed) #branch-team:not([hidden])) + .app-shell .team-switch {
+  .v-mode .admin-accounts .account-filters {
+    display: none;
+  }
+  .v-mode #v-top:has(.management-nav) + .app-shell .team-switch {
     display: none;
   }
 }
-.v-mode #admin-results .admin-file-name {
+.v-mode .patient-entry .patient-file-name {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -25,7 +22,7 @@
   text-underline-offset: 4px;
   text-decoration-color: #a8cbc4;
 }
-.v-mode #admin-results .admin-file-name:hover {
+.v-mode .patient-entry .patient-file-name:hover {
   text-decoration-color: currentColor;
 }
 .v-mode #demo-identity {
@@ -61,16 +58,6 @@
 .v-mode #team-status {
   display: none;
 }
-.v-mode #admin-results [data-admin-task] > .v-stack {
-  gap: 5px;
-}
-.v-mode
-  #admin-results
-  :is([data-admin-task], [data-admin-patient]:has(.batch-pick))
-  > div:first-child
-  > p {
-  margin-inline-start: 54px;
-}
 .v-mode .v-admin-stats #work-stats .coord-table {
   scroll-margin-top: 8rem;
 }
@@ -85,15 +72,15 @@
   }
 }
 @container care-screen (width < 35rem) {
-  .v-mode #admin-search {
+  .v-mode :is(#admin-search, .patient-filters) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(5.25rem, 0.65fr);
     gap: 10px;
   }
-  .v-mode #admin-search > .v-field:first-child {
+  .v-mode :is(#admin-search, .patient-filters) > .v-field:first-child {
     grid-column: 1;
   }
-  .v-mode #admin-search > .v-btn {
+  .v-mode :is(#admin-search, .patient-filters) > .v-btn {
     grid-column: 2;
     grid-row: 1;
     padding-inline: 5px;
@@ -101,16 +88,9 @@
   .v-mode #batch-bar > .v-row:has([data-ui='batch-open']:disabled) {
     display: none;
   }
-  .v-mode
-    #admin-results
-    :is([data-admin-task], [data-admin-patient]:has(.batch-pick))
-    > div:first-child
-    > p {
-    margin-inline-start: 0;
-  }
   .v-mode .admin-accounts .account-filters {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .v-mode #main .admin-accounts .account-filters .v-btn {
     min-width: 0;

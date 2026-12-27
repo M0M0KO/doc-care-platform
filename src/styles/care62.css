@@ -23,3 +23,39 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.v-mode .care-task-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+.v-mode .care-task-inputs .v-field {
+  flex: 2 1 13rem;
+}
+.v-mode .care-task-inputs .v-field + .v-field {
+  flex: 1 1 9rem;
+}
+.v-mode #dialog .care-task-inputs:only-child [data-plan-remove] {
+  display: none;
+}
+.v-mode .care-task-inputs + .care-task-inputs {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.v-mode .care-review-form .care-presets,
+.v-mode .care-review-form [data-care-items] {
+  gap: 8px;
+}
+.v-mode #dialog .care-presets .v-btn,
+.v-mode #dialog .care-task-inputs .v-btn,
+.v-mode #dialog .care-review-form [data-plan-add] {
+  min-height: 44px;
+  padding: 8px 12px;
+}
+.v-mode .care-review-form [data-plan-fields],
+.v-mode .care-task-inputs,
+.v-mode #care-desk .v-between > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

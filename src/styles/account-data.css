@@ -1,0 +1,91 @@
+.admin-accounts .v-box > .v-stack:has(.account-data) {
+  flex: 1 1 27rem;
+}
+.account-data,
+.account-data ul,
+.account-data li {
+  display: flex;
+  align-items: center;
+}
+.account-data,
+.account-data ul {
+  flex-wrap: wrap;
+  gap: 0.45rem 0.95rem;
+}
+.account-data {
+  --size: 1.5rem;
+  align-items: flex-start;
+  line-height: var(--size);
+}
+.account-data ul {
+  flex: 1 1 18rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: #264e4b;
+  font-size: 0.9375rem;
+}
+.account-data li {
+  gap: 0.3rem;
+  min-width: 0;
+}
+.account-data .scale-art {
+  flex-shrink: 0;
+}
+
+.v-mode #new-account [hidden] {
+  display: none;
+}
+#new-account fieldset,
+#new-account .v-field {
+  min-width: 0;
+}
+#new-account .patient-mode,
+#new-account .new-patient-fields {
+  margin: 0;
+  padding: 0;
+}
+#new-account .patient-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#new-account .patient-mode label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-height: 46px;
+  padding: 8px;
+  gap: 6px;
+  font-weight: 620;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--primary);
+  border-radius: 14px;
+  background: #e6f3ed;
+  cursor: pointer;
+}
+#new-account .patient-mode input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+#new-account .patient-mode label:has(:checked) {
+  background: var(--primary);
+  color: white;
+}
+#new-account .patient-mode label:has(:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+@container (width < 20rem) {
+  #new-account .patient-mode .v-icon {
+    display: none;
+  }
+}
