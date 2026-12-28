@@ -4,13 +4,30 @@
 
 照护平台第 98 版 · 中文 / English · 自有域名与 GPT 演示站
 
-这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。使用登录页的演示管理员入口，可在「管理首页 → 切换演示角色」切换角色。
+这是用于体验患者与家属、志愿者、工作人员和管理员操作流程的交互原型。从登录页进入演示管理员，在演示工作区通过「管理首页 → 切换演示角色」选择已启用的示例账号。
 
 仅使用虚构资料，请勿填写真实患者信息、上传真实病历或使用真实密码。默认使用本地演示。获授权的测试人员可登录演示管理员，进入「系统设置」的「模拟库同步」连接模拟库。协作时请使用同版本页面，避免旧版写回覆盖新字段。平台不会拨打电话、发送真实通知或提供临床诊断。
 
 This interactive prototype uses synthetic data only. Do not enter real medical records or passwords. Local by default. Use the same release in every connected test session.
 
 The `docs/` directory contains the static GitHub Pages release.
+
+## 本地试用 · Local preview
+
+使用 Node.js 20.19+（20.x）或 22.12 及以上版本，先运行 `npm ci`。只体验角色流程无需配置密钥。
+Run `npm ci` with Node.js 20.19+ (20.x) or 22.12 and later. To explore roles without a key, use the demo administrator and sample accounts only.
+
+| 命令 · Command | 入口 · Entry | 用途 · Purpose |
+| --- | --- | --- |
+| `npm run dev` | Vite 终端显示的地址 · URL printed by Vite | 本地界面 · Local UI |
+| `npm run demo` | `127.0.0.1:4182/` | 平台演示 · Platform demo |
+| `npm run agent:test` | `127.0.0.1:5186/platform/` | 独立测试服务 · Separate assistant test service |
+
+仅在需要测试外部模型时生成临时授权，调用可能计费。
+Create a temporary grant only for external model tests. Calls may incur charges.
+
+<details>
+<summary>版本说明与历史操作路径 · Release notes and earlier workflows</summary>
 
 ### 第 98 版 · 按角色试用智能体 · Try assistants by role
 
@@ -43,7 +60,7 @@ In **Statistics → Team workload**, administrators can select a staff member or
 
 In **Research**, select an overview metric or a site to see matching patient visits and collection items. In **Assistants**, choose a patient and visit to review sources, gaps, released briefs and saved report versions on the same page. Reviewing records makes no model calls.
 
-Use **Administration → Switch demo role** to switch roles. On the custom domain, connect under **System settings → Demo sync** before creating a grant. Shared defaults cover care and follow-up rules, the provider, model, reasoning effort and request/output limits. Each tab needs its own grant. Saving defaults makes no model call and leaves existing access unchanged.
+In the demo workspace, sign in as the demo administrator and select an enabled sample account under **Administration → Switch demo role**. On the custom domain, connect under **System settings → Demo sync** before creating a grant. Shared defaults cover care and follow-up rules, the provider, model, reasoning effort and request/output limits. Each tab needs its own grant. Saving defaults makes no model call and leaves existing access unchanged.
 
 ### 第 72–79 版 · 四个角色的工作流程 · Releases 72–79 · Role workflows
 
@@ -69,7 +86,7 @@ On desktop, select a menu label to open its page or use the arrow to browse shor
 
 ### 第 70 版 · 多角色智能体与本机文件分析 · Release 70
 
-默认启用 16 项任务。管理员可在「智能体」分别调整模型、思考强度、提示词、资料范围、调用次数和输出上限。留空的模型沿用系统设置。修改后点「保存到下次授权」，再到「系统设置」生成临时授权。
+默认启用 16 项任务。管理员可在「智能体」分别调整模型、思考强度、提示词、资料范围、调用次数和输出上限。留空的模型沿用系统设置。修改后点「保存到下次授权」，再点本页顶部「配置 API Key」生成新的临时授权。
 
 在同一标签页从「管理首页 → 切换演示角色」切换到工作人员、志愿者或家属账号。工作人员可在档案、报告或分析工具中核对资料摘要并生成草稿。志愿者在获派随访中使用提纲和记录整理。每个任务同时受总授权和分项限额约束。
 
@@ -109,6 +126,8 @@ The observation lesson includes a silent bilingual example and practice. A check
 第 10 位模拟患者保留预置 MRI 处理示例。另可在本地演示工作区独立运行虚构文件的计算和质控。「分析工具」与「综合报告」按访视汇总已核对的各模态资料，可下载单项和综合报告，比较签发版本。新增量表会刷新草稿。工作人员可模拟医生审核，家属仅收到确认后的简报。既有资料汇总独立更新。
 
 Case 10 includes a separate preset MRI workflow. Local demo staff can run separate signal and image checks on synthetic files. Each visit keeps reviewed calculations separate from preset records. Staff can compare and download reports and simulate clinician sign-off. Only released briefs are shown to families alongside the existing record summary.
+
+</details>
 
 ## 采集与照护
 
@@ -207,7 +226,7 @@ In the local demo, open **Staff → Analysis tools → Raw data analysis**. Choo
 
 自有域名支持本地和已连接的模拟工作区，本机测试服务仅支持本地演示工作区。GPT 演示站可以浏览智能体和预览摘要，点击「在主站配置并试用」可在主站打开相同角色的智能体菜单。两站不共享密钥、授权或患者选择。
 
-1. 以演示管理员打开「智能体」，选择任务，设置开关、模型、思考强度、补充提示词、可读摘要、调用次数和单次输出上限。点「保存到下次授权」，再到「系统设置」生成临时授权。修改草案不改变已发出的授权。如需立即停止调用，在系统设置中停用当前授权。各项上限与总授权同时生效。
+1. 以演示管理员打开「智能体」，选择任务，设置开关、模型、思考强度、补充提示词、可读摘要、调用次数和单次输出上限。点「保存到下次授权」，再点本页顶部「配置 API Key」生成新的临时授权。修改草案不改变已发出的授权。如需立即停止调用，在系统设置中停用当前授权。各项上限与总授权同时生效。
 2. 在「智能体」中从 24 位内置演示患者中选择未归档的病例。工作人员问答可用全部 24 例，其他任务按资料和权限决定能否测试。可先用 DOC-0001 查看 PET，用 DOC-0010 查看弥散 MRI，或用 DOC-0002 查看志愿者随访提纲。展开摘要核对后点「测试一次」，每次占用一次额度，服务商可能计费。可对照同一任务、患者、访视和问题最近两次成功的结果。测试不会写入患者档案。「调用记录与用量」在本标签页保留最近 100 条智能体请求的任务、模型、时间、耗时、供应商返回的用量和失败类别，日志不收录问题、资料正文、回复或密钥。
 3. 从「管理首页 → 切换演示角色」切换到工作人员端。在患者档案或报告打开「AI 患者问答与报告草稿」，核对将发送的文字摘要。DOC-0001 可试临床、量表、手环、EEG、功能 MRI 和 PET，DOC-0010 可试结构与弥散 MRI 的预置质控小结。摘要限定当前患者、访视及允许的来源，每类最多 10 条，整体限制约 18 KB。未发送原始影像、脑电文件或内部自由文本。医生审核时可以编辑两版草稿，填写模拟审核人并确认签发后，家属端只显示家属简报。
 4. 志愿者只能在本人负责的本轮模拟随访里生成提纲，或根据本次已填选项与获准的补充记录生成草稿。请核对后手动追加、提交，仍需工作人员审核。转交给工作人员的家属问题单独处理。家属问答同样受各项授权和余量限制。
@@ -280,7 +299,7 @@ Connection tests, the two handover scenarios at `/` and family AI questions shar
 
 ## Development
 
-Use the [custom domain](https://momokoyjt.top/doc-care-platform/) or run `npm run agent:test` locally. Set each agent’s scopes and limits under **Agent management**, then create a new grant in **System settings**. Settings are per tab. Individual caps and the shared allowance both apply. Each manual test uses one call. Only use fictional records. Raw files are excluded from model requests.
+Use the [custom domain](https://momokoyjt.top/doc-care-platform/) or run `npm run agent:test` locally. Set each agent’s scopes and limits under **Assistants**. Save the changes for the next grant, then select **Configure API key** at the top of the page to issue it. Existing grants retain their original settings. Settings are per tab. Individual caps and the shared allowance both apply. Each manual test uses one call. Only use fictional records. Raw files are excluded from model requests.
 
 Admins assign patients and monitor workload, handovers, overdue tasks and unanswered requests. Staff can delegate calls, review submissions, and hand over one or more tasks. The current owner remains responsible until the recipient accepts. Volunteers see assigned IDs and their own calls. Questions referred to staff are separate from internal notes. Families can request a callback or a new time, read replies, ask follow-up questions and view their care history.
 
